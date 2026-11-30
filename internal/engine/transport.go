@@ -328,10 +328,10 @@ func (j NodeJSON) node() *Node {
 
 func (r *Runtime) Snapshot() ([]byte, error) {
 	type item struct {
-		ID, Type                   string
-		Bounds                     Rect
+		ID, Type                    string
+		Bounds                      Rect
 		Visible, Enabled, Focusable bool
-		Children                   []string
+		Children                    []string
 	}
 	items := []item{}
 	for n := range ordered(r.Root) {
