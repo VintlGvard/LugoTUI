@@ -13,6 +13,7 @@ func TestScrollExtent(t *testing.T) {
 		{"fits", `ui.text{text='one',height=1,shrink=0}`, 0},
 		{"overflows", `ui.text{text='one',height=15,shrink=0}`, 5},
 		{"gap and margins", `ui.text{text='one',height=6,margin=1,shrink=0},ui.text{text='two',height=6,margin=1,shrink=0}`, 8},
+		{"min height overrides basis", `ui.text{text='one',height=1,min_height=15,shrink=0}`, 5},
 		{"hidden", `ui.text{text='one',height=1,shrink=0},ui.text{text='hidden',height=100,hidden=true}`, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

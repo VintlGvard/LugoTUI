@@ -309,6 +309,23 @@ func place(n *Node, r, clip Rect) {
 		}
 		place(c, Rect{X: inner.X + int(math.Round(left)), Y: inner.Y + int(math.Round(top)), W: int(math.Round(cw)), H: int(math.Round(ch))}, childClip)
 	}
+	if n.Type == "scroll" && !row {
+		maxBottom := inner.Y
+		for i, c := range children {
+			if b := c.Rect.Y + c.Rect.H + margins[i].Bottom; b > maxBottom {
+				maxBottom = b
+			}
+		}
+		for _, c := range n.Children {
+			if flag(c, "hidden") || str(c, "position", "") != "absolute" {
+				continue
+			}
+			if b := c.Rect.Y + c.Rect.H; b > maxBottom {
+				maxBottom = b
+			}
+		}
+		n.ScrollExtent = max(inner.H, maxBottom-inner.Y)
+	}
 }
 
 func measureText(n *Node) string {
