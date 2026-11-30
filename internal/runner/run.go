@@ -344,6 +344,8 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 				case <-ticker.C:
 					fi, err := os.Stat(options.AppFile)
 					if err != nil {
+						lastMod = time.Time{}
+						lastSize = -1
 						continue
 					}
 					if !fi.ModTime().Equal(lastMod) || fi.Size() != lastSize {
@@ -600,6 +602,27 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 			}
 			reply := r.AgentReply(request.Data)
 			if hasEventHandler {
+				if batch := r.DrainEvents(); len(batch) > 0 {
+					var reqErr error
+					for _, ev := range batch {
+						if e := eventHandler(r, ev); e != nil {
+							if errors.Is(e, engine.ErrQuit) {
+								shouldQuit = true
+							} else {
+								diagnostic = e.Error()
+								if reqErr == nil {
+									reqErr = e
+								}
+							}
+						}
+					}
+					if reqErr != nil {
+						reply = engine.ReplyError(reqErr)
+					} else {
+						reply = engine.ReplyRevision(r.Revision)
+					}
+					redraw = true
+				}
 				r.Events = append(queued, r.Events...)
 			}
 			request.Reply <- reply

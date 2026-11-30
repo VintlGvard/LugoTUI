@@ -945,6 +945,7 @@ func (r *Runtime) changed(n *Node, s *WidgetState) error {
 			} else {
 				delete(r.Data, boundKey)
 			}
+			r.syncBoundWidgets()
 		}
 	}
 	action := str(n, "on_change", "")

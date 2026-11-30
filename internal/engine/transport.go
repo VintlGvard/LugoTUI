@@ -226,6 +226,14 @@ func (r *Runtime) AgentReply(data []byte) []byte {
 	}
 }
 
+func ReplyError(e error) []byte {
+	return replyJSON(nil, protocolError(CodeValidationError, e))
+}
+
+func ReplyRevision(revision uint64) []byte {
+	return replyJSON(map[string]any{"revision": revision}, nil)
+}
+
 func replyJSON(result any, e error) []byte {
 	m := map[string]any{"ok": e == nil}
 	if e != nil {

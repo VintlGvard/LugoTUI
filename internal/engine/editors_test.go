@@ -469,3 +469,34 @@ func TestStateObserverDetachedAndNoFalseNotification(t *testing.T) {
 		t.Fatal("observer mutated internal model map")
 	}
 }
+
+func TestEditorRevertsOnViewFuncError(t *testing.T) {
+	r, err := LoadViewFunc(func(rt *Runtime) *Node {
+		if rt.String("txt") == "x" {
+			return Column(
+				&Node{Type: "input", ID: "dup"},
+				&Node{Type: "input", ID: "dup"},
+			)
+		}
+		return Column(
+			&Node{Type: "input", ID: "inp", Props: map[string]any{"bind": "txt"}},
+		).SetID("root")
+	}, map[string]any{"txt": ""}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	if err := r.SetFocus("inp"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)); err == nil {
+		t.Fatal("expected ViewFunc validation error when txt == x")
+	}
+	if got := r.String("txt"); got != "" {
+		t.Fatalf("expected model txt empty, got %q", got)
+	}
+	if got := r.State["inp"].Value; got != "" {
+		t.Fatalf("expected editor state reverted to empty, got %q", got)
+	}
+}
