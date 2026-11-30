@@ -118,6 +118,8 @@ func applyRuntimeOptions(r *engine.Runtime, options Options) {
 	r.Theme = options.Theme
 	if options.Clipboard != nil {
 		r.Clipboard = options.Clipboard
+	} else if os.Getenv("LUGOTUI_SANDBOXED") == "1" {
+		r.Clipboard = engine.NewOSC52Clipboard(nil)
 	} else if r.Clipboard == nil {
 		r.Clipboard = engine.NewOSC52Clipboard(os.Stderr)
 	}

@@ -74,7 +74,7 @@ type frameReader struct {
 
 func (f *frameReader) Read(p []byte) (int, error) {
 	if !f.inFrame {
-		_ = f.conn.SetReadDeadline(time.Time{})
+		_ = f.conn.SetReadDeadline(time.Now().Add(30 * time.Second))
 	} else {
 		_ = f.conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	}
@@ -133,6 +133,8 @@ func ServeAgent(path string, requests chan<- AgentRequest, done <-chan struct{})
 				conn.Close()
 				return
 			default:
+				_ = conn.SetWriteDeadline(time.Now().Add(200 * time.Millisecond))
+				_, _ = conn.Write([]byte(`{"ok":false,"code":"busy","error":"agent connection limit reached"}` + "\n"))
 				conn.Close()
 				continue
 			}

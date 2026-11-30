@@ -58,6 +58,7 @@ func runPlatformSandbox(options Options) error {
 		"--setenv", "TERM", os.Getenv("TERM"),
 		"--setenv", "LANG", "C.UTF-8",
 		"--setenv", "GOMEMLIMIT", "512MiB",
+		"--setenv", "LUGOTUI_SANDBOXED", "1",
 		"--tmpfs", "/", "--proc", "/proc", "--dev", "/dev",
 		"--ro-bind", binary, "/app", "--chdir", "/",
 	}

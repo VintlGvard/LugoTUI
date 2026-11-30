@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -208,5 +209,43 @@ func TestStartTaskNamedCountsStillRunningWorkers(t *testing.T) {
 		return nil, nil
 	}); ErrorCode(err) != CodeTaskLimitExceeded {
 		t.Fatalf("expected CodeTaskLimitExceeded when 32 workers still running, got %v", err)
+	}
+}
+
+func TestServeAgentReturnsBusyOnFifthConnection(t *testing.T) {
+	requests := make(chan AgentRequest, 4)
+	path := shortSocketPath(t)
+	stop, err := ServeAgent(path, requests, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+
+	var conns []net.Conn
+	for i := 0; i < 4; i++ {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conns = append(conns, c)
+	}
+	defer func() {
+		for _, c := range conns {
+			c.Close()
+		}
+	}()
+
+	fifth, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fifth.Close()
+
+	line, err := bufio.NewReader(fifth).ReadString('\n')
+	if err != nil {
+		t.Fatalf("expected structured busy response, got err: %v", err)
+	}
+	if !strings.Contains(line, `"code":"busy"`) {
+		t.Fatalf("expected busy code, got %q", line)
 	}
 }
