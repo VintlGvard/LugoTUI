@@ -568,6 +568,22 @@ func (r *Runtime) restore(old *Runtime) {
 	}
 }
 
+func (r *Runtime) inScope(n *Node) bool {
+	if n == nil {
+		return false
+	}
+	scope := r.scope()
+	if scope == r.Root {
+		return true
+	}
+	for node := range ordered(scope) {
+		if node == n {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Runtime) SetFocus(id string) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
@@ -590,18 +606,8 @@ func (r *Runtime) SetFocus(id string) error {
 	if !visible {
 		return fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
 	}
-	scope := r.scope()
-	if scope != r.Root {
-		insideModal := false
-		for node := range ordered(scope) {
-			if node == n {
-				insideModal = true
-				break
-			}
-		}
-		if !insideModal {
-			return fmt.Errorf("invalid focus: %s (outside active modal)", id)
-		}
+	if !r.inScope(n) {
+		return fmt.Errorf("invalid focus: %s (outside active modal)", id)
 	}
 	r.Focus = id
 	return nil

@@ -328,13 +328,22 @@ func (j NodeJSON) node() *Node {
 
 func (r *Runtime) Snapshot() ([]byte, error) {
 	type item struct {
-		ID, Type string
-		Bounds   Rect
-		Children []string
+		ID, Type                   string
+		Bounds                     Rect
+		Visible, Enabled, Focusable bool
+		Children                   []string
 	}
 	items := []item{}
 	for n := range ordered(r.Root) {
-		i := item{ID: n.ID, Type: n.Type, Bounds: n.Rect}
+		vis := !flag(n, "hidden") && (!r.layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
+		i := item{
+			ID:        n.ID,
+			Type:      n.Type,
+			Bounds:    n.Rect,
+			Visible:   vis,
+			Enabled:   !flag(n, "disabled"),
+			Focusable: focusable(n),
+		}
 		for _, c := range n.Children {
 			i.Children = append(i.Children, c.ID)
 		}
@@ -343,7 +352,8 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 	return json.Marshal(struct {
 		ProtocolVersion int `json:"protocol_version"`
 		Revision        uint64
+		LayoutValid     bool
 		Focus           string
 		Nodes           []item
-	}{1, r.Revision, r.Focus, items})
+	}{1, r.Revision, r.layoutValid, r.Focus, items})
 }

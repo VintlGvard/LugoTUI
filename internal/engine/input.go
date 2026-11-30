@@ -859,10 +859,11 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 	}
 	r.ReconcileFocus()
 	if r.dragID != "" && e.Buttons()&tcell.Button1 != 0 {
-		if n := r.Nodes[r.dragID]; n != nil {
+		if n := r.Nodes[r.dragID]; r.inScope(n) {
 			r.mouseCursor(n, x, y)
+			return nil
 		}
-		return nil
+		r.dragID = ""
 	}
 	r.releaseMouse(e)
 	walk(r.scope(), nil)
