@@ -182,3 +182,31 @@ func TestServeAgentKeepsIdlePersistentConnectionAlive(t *testing.T) {
 		t.Fatalf("persistent agent connection dropped after 2.1s idle: %v", err)
 	}
 }
+
+func TestStartTaskNamedCountsStillRunningWorkers(t *testing.T) {
+	r, err := LoadNode(Text("ok").SetID("t"), nil, map[string]GoActionFunc{
+		"done": func(*Runtime, map[string]any) error { return nil },
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	release := make(chan struct{})
+	defer close(release)
+
+	for i := 0; i < 32; i++ {
+		if _, err := r.StartTaskNamed("job", "done", func(context.Context) (map[string]any, error) {
+			<-release
+			return nil, nil
+		}); err != nil {
+			t.Fatalf("task %d failed: %v", i, err)
+		}
+	}
+
+	if _, err := r.StartTaskNamed("job", "done", func(context.Context) (map[string]any, error) {
+		return nil, nil
+	}); ErrorCode(err) != CodeTaskLimitExceeded {
+		t.Fatalf("expected CodeTaskLimitExceeded when 32 workers still running, got %v", err)
+	}
+}

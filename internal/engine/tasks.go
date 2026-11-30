@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 )
 
@@ -22,6 +23,7 @@ type taskState struct {
 	named   map[string]uint64
 	results chan TaskResult
 	done    chan struct{}
+	running atomic.Int32
 }
 
 func (r *Runtime) StartTask(action string, work func(context.Context) (map[string]any, error)) (uint64, error) {
@@ -49,7 +51,7 @@ func (r *Runtime) startTaskAfter(action string, delay time.Duration, work func(c
 		r.tasks = &taskState{active: map[uint64]context.CancelFunc{}, timers: map[uint64]*time.Timer{}, named: map[string]uint64{}, results: make(chan TaskResult, 32), done: make(chan struct{})}
 	}
 	t := r.tasks
-	if len(t.active) >= 32 {
+	if len(t.active) >= 32 || t.running.Load() >= 32 {
 		return 0, protocolError(CodeTaskLimitExceeded, errors.New("32 task limit reached"))
 	}
 	t.next++
@@ -57,6 +59,7 @@ func (r *Runtime) startTaskAfter(action string, delay time.Duration, work func(c
 	ctx, cancel := context.WithCancel(context.Background())
 	t.active[id] = cancel
 	run := func() {
+		defer t.running.Add(-1)
 		defer cancel()
 		result := TaskResult{ID: id, Action: action, owner: t}
 		func() {
@@ -81,9 +84,11 @@ func (r *Runtime) startTaskAfter(action string, delay time.Duration, work func(c
 			if ctx.Err() != nil {
 				return
 			}
+			t.running.Add(1)
 			run()
 		})
 	} else {
+		t.running.Add(1)
 		go run()
 	}
 	return id, nil
