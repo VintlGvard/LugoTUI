@@ -2,6 +2,7 @@ package tui_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"errors"
 	"strings"
@@ -596,5 +597,62 @@ func TestProgramReloadPreservesPureGoViewFuncAndStaticView(t *testing.T) {
 		if err := <-errCh; err != nil {
 			t.Fatalf("Program.Run(reactive=%v) error: %v", reactive, err)
 		}
+	}
+}
+
+func TestProgramSingleRunAndNonBlockingControl(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	sim.SetSize(40, 6)
+
+	var p *tui.Program
+	updated := make(chan struct{})
+	p = tui.NewProgram(
+		tui.WithViewFunc(func(rt *tui.Runtime) *tui.Node {
+			return tui.Textf("S=%s", rt.String("s")).SetID("lbl")
+		}),
+		tui.WithScreen(sim),
+		tui.WithState("s", "init"),
+		tui.WithStateObserver(func(key string, _, newVal any) {
+			if key == "s" && newVal == "from_ready" {
+				close(updated)
+			}
+		}),
+		tui.WithOnReady(func(_ *tui.Runtime) {
+			if err := p.PostSet("s", "from_ready"); err != nil {
+				t.Errorf("PostSet from OnReady failed: %v", err)
+			}
+		}),
+	)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := p.SetContext(ctx, "s", "never"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded before Run, got %v", err)
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- p.Run()
+	}()
+
+	select {
+	case <-updated:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for PostSet from OnReady")
+	}
+
+	if err := p.Run(); err == nil {
+		t.Fatal("expected second Run() to fail")
+	}
+
+	p.Quit()
+	if err := <-errCh; err != nil {
+		t.Fatalf("Run() error: %v", err)
+	}
+	if err := p.PostSet("s", "after_stop"); err == nil {
+		t.Fatal("expected PostSet after stop to fail")
 	}
 }

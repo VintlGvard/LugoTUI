@@ -533,9 +533,10 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 		case result := <-r.TaskResults():
 			err = r.HandleTask(result)
 		case msg := <-options.Control:
+			const maxControlBatch = 32
 			var immediate, coalesced bool
 		drainLoop:
-			for {
+			for processed := 0; processed < maxControlBatch; processed++ {
 				q, imm, coal, ctrlErr := applyControl(msg)
 				if ctrlErr != nil {
 					err = ctrlErr
@@ -548,6 +549,9 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 						drawRuntime(options, screen, r, diagnostic)
 					}
 					return nil
+				}
+				if processed+1 >= maxControlBatch {
+					break drainLoop
 				}
 				select {
 				case msg = <-options.Control:

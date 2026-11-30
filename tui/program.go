@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 
 	"github.com/VintlGvard/LugoTUI/internal/runner"
 	"github.com/gdamore/tcell/v2"
@@ -204,11 +206,18 @@ func WithOnReady(fn func(*Runtime)) Option {
 	return func(o *Options) { o.OnReady = fn }
 }
 
+const (
+	programIdle int32 = iota
+	programRunning
+	programStopped
+)
+
 type Program struct {
 	options Options
 	control chan runner.ControlMsg
 	done    chan struct{}
 	once    sync.Once
+	state   atomic.Int32
 }
 
 func NewProgram(opts ...Option) *Program {
@@ -226,47 +235,108 @@ func NewProgram(opts ...Option) *Program {
 }
 
 func (p *Program) Run() error {
-	defer p.once.Do(func() { close(p.done) })
+	if !p.state.CompareAndSwap(programIdle, programRunning) {
+		return errors.New("program already started")
+	}
+	defer func() {
+		p.state.Store(programStopped)
+		p.once.Do(func() { close(p.done) })
+	}()
 	return runner.RunOptions(toRunnerOptions(p.options, p.control))
 }
 
-func (p *Program) sendControl(msg runner.ControlMsg) error {
+func (p *Program) sendControl(ctx context.Context, msg runner.ControlMsg) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	msg.Reply = make(chan error, 1)
 	select {
 	case <-p.done:
 		return errors.New("program stopped")
+	case <-ctx.Done():
+		return ctx.Err()
 	case p.control <- msg:
 	}
 	select {
 	case <-p.done:
 		return errors.New("program stopped")
+	case <-ctx.Done():
+		return ctx.Err()
 	case err := <-msg.Reply:
 		return err
 	}
 }
 
+func (p *Program) postControl(msg runner.ControlMsg) error {
+	select {
+	case <-p.done:
+		return errors.New("program stopped")
+	default:
+	}
+	select {
+	case <-p.done:
+		return errors.New("program stopped")
+	case p.control <- msg:
+		return nil
+	default:
+		return errors.New("program control queue full")
+	}
+}
+
 func (p *Program) Send(action string, payload map[string]any) error {
-	return p.sendControl(runner.ControlMsg{Kind: runner.ControlAction, Action: action, Payload: payload})
+	return p.SendContext(context.Background(), action, payload)
+}
+
+func (p *Program) SendContext(ctx context.Context, action string, payload map[string]any) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlAction, Action: action, Payload: payload})
+}
+
+func (p *Program) Post(action string, payload map[string]any) error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlAction, Action: action, Payload: payload})
 }
 
 func (p *Program) Set(key string, value any) error {
-	return p.sendControl(runner.ControlMsg{Kind: runner.ControlSet, Key: key, Value: value})
+	return p.SetContext(context.Background(), key, value)
+}
+
+func (p *Program) SetContext(ctx context.Context, key string, value any) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSet, Key: key, Value: value})
+}
+
+func (p *Program) PostSet(key string, value any) error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlSet, Key: key, Value: value})
 }
 
 func (p *Program) Patch(id string, props map[string]any) error {
-	return p.sendControl(runner.ControlMsg{Kind: runner.ControlPatch, ID: id, Props: props})
+	return p.PatchContext(context.Background(), id, props)
+}
+
+func (p *Program) PatchContext(ctx context.Context, id string, props map[string]any) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlPatch, ID: id, Props: props})
+}
+
+func (p *Program) PostPatch(id string, props map[string]any) error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlPatch, ID: id, Props: props})
 }
 
 func (p *Program) Reload() error {
-	return p.sendControl(runner.ControlMsg{Kind: runner.ControlReload})
+	return p.ReloadContext(context.Background())
+}
+
+func (p *Program) ReloadContext(ctx context.Context) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlReload})
+}
+
+func (p *Program) PostReload() error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlReload})
 }
 
 func (p *Program) EnterAltScreen() error {
-	return p.sendControl(runner.ControlMsg{Kind: runner.ControlAltScreen, AltScreen: true})
+	return p.sendControl(context.Background(), runner.ControlMsg{Kind: runner.ControlAltScreen, AltScreen: true})
 }
 
 func (p *Program) ExitAltScreen() error {
-	return p.sendControl(runner.ControlMsg{Kind: runner.ControlAltScreen, AltScreen: false})
+	return p.sendControl(context.Background(), runner.ControlMsg{Kind: runner.ControlAltScreen, AltScreen: false})
 }
 
 func (p *Program) Quit() {
