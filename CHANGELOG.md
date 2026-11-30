@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-11-30
+
+### Added
+- **Context & Async `Program` Control**: Added `SendContext`, `SetContext`, `PatchContext`, `ReloadContext`, and non-blocking `Post`, `PostSet`, `PostPatch`, `PostReload` methods on `tui.Program`.
+- **Extended IPC Snapshot Metadata**: Added `LayoutValid` and per-node `Visible`, `Enabled`, and `Focusable` fields to `Runtime.Snapshot()`.
+- **IPC Connection Busy Response**: Returned structured `{"ok":false,"code":"busy"}` to excess connections when all 4 IPC slots are occupied.
+
+### Changed
+- **Single-Use `Program.Run` & Strict View Source Validation**: Rejected repeated or concurrent `Program.Run()` calls, rejected conflicting view sources (`ViewFunc`, `View`, `Source`, `AppFile`) in `runner.RunOptions`, and rejected imperative `Patch`/`Replace` in reactive `ViewFunc` mode.
+- **IPC `message` & `OnEvent` Ordering**: Dispatched host events produced by IPC `message` requests synchronously before sending the reply, returning the final `revision` or `OnEvent` error.
+- **Collection & Viewport Caching**: Cached `collectionItems` (keyed by revision, node, query, `ExpandedVer`, and `show_hidden`) and `viewportLines` (keyed by text, width, and wrap), and made `scrollDigest` deterministic over tree order.
+- **Background Worker Accounting**: Tracked still-running background worker goroutines against the 32-task limit even after named task cancellation/replacement.
+
+### Fixed
+- **Action Rollback & Observer Isolation**: Snapshotted `Events` (including `host.dispatch(..., true)` payloads) on `Action` rollback, rejected nested `Action` calls, detached `StateObserver` values with `cloneValue` and `reflect.DeepEqual`, and synchronized bound editor state on failed `ViewFunc`/`ValidateModel` changes.
+- **Layout, Text & Input Edge-Cases**: Recomputed `ScrollExtent` from final placed child bounds (including `min_height` and `margin`), preserved `"\r\n"` line breaks in `viewportLines`, preserved `OSC52Clipboard` cache on write errors, kept `InputFilter` from breaking `EventPaste` framing, scoped mouse drag to the active modal, and reset hot-reload watcher metadata when a watched file is missing.
+- **Runner Batching & IPC Idle Deadline**: Capped `ControlMsg` drain loops to 32 items per cycle and enforced a 30-second idle read deadline on persistent IPC connections.
+
+### Security
+- **Windows Named Pipe ACL & Shutdown**: Enforced an owner-only current-user SDDL DACL and `PIPE_REJECT_REMOTE_CLIENTS` in `CreateNamedPipe`, and synchronized `winPipeListener.Close` with active `Accept` calls via `sync.WaitGroup`.
+- **Sandbox Clipboard Isolation**: Disabled `stderr` OSC52 clipboard emission when running inside the Linux `bubblewrap` sandbox (`LUGOTUI_SANDBOXED=1`).
+
 ## [0.2.4] - 2026-11-26
 
 ### Added

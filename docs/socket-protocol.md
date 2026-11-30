@@ -7,9 +7,9 @@ LugoTUI provides an optional Unix Domain Socket interface using a **JSON Lines**
 ## 1. Connection & Transport Security
 
 - **Socket Creation:** Configured via `--socket /path/to/socket.sock` in the CLI or `Options.SocketPath` in Go. On Windows, Named Pipes (`\\.\pipe\...`) are supported in addition to `AF_UNIX` socket paths.
-- **Filesystem Permissions:** The socket is created with strict file permissions **`0600`** (read/write only by the creating user). Existing socket paths are not overwritten.
-- **Connection Limits:** Supports up to **4 concurrent connections**.
-- **Timeouts & Keep-Alive:** Persistent connections remain open while idle (`SetReadDeadline(time.Time{})`). A 2-second timeout applies only once bytes begin arriving for an in-flight frame or write operation.
+- **Filesystem & Pipe Permissions:** On Unix, the socket is created with strict file permissions **`0600`** (read/write only by the creating user) and existing socket paths are not overwritten. On Windows, Named Pipes enforce an owner-only DACL for the current user and `PIPE_REJECT_REMOTE_CLIENTS`.
+- **Connection Limits:** Supports up to **4 concurrent connections**; additional connections receive `{"ok":false,"code":"busy","error":"agent connection limit reached"}` before closing.
+- **Timeouts & Keep-Alive:** Persistent connections use a 30-second idle read deadline between frames. A 2-second timeout applies once bytes begin arriving for an in-flight frame or write operation.
 - **Thread Safety:** Runtime message processing remains strictly serialized on the runtime owner goroutine.
 - **Lifecycle:** The managed runner automatically closes all active client connections and unlinks the socket file on shutdown.
 - **Low-level Embedding:** Embedders can decode JSON Lines and feed requests directly to `Runtime.AgentReply(data []byte) []byte` without running the network listener.
@@ -32,8 +32,9 @@ Inspect a flat semantic node list, focus, bounds, and protocol version. The curr
 Response payload includes:
 - `protocol_version`: `1`
 - `Revision`: Current integer revision counter. Use this value as lowercase `packet.revision` in an `apply` request.
+- `LayoutValid`: Boolean indicating whether layout bounds have been computed for the current tree.
 - `Focus`: ID of the focused node.
-- `Nodes`: Flat preorder list, including unnamed nodes. Each entry has `ID`, `Type`, `Bounds` (`X`, `Y`, `W`, `H`), and `Children` (child IDs, or `null` for a leaf). Unnamed IDs can be empty; this is not a complete reconstructable widget tree.
+- `Nodes`: Flat preorder list, including unnamed nodes. Each entry has `ID`, `Type`, `Bounds` (`X`, `Y`, `W`, `H`), `Visible`, `Enabled`, `Focusable`, and `Children` (child IDs, or `null` for a leaf). Unnamed IDs can be empty; this is not a complete reconstructable widget tree.
 
 The snapshot does not include widget text, arbitrary properties, or the internal model. `--snapshot` prints this snapshot object directly; the socket wraps it in `{"ok":true,"result":...}`. Do not expect lowercase `revision`, `focus`, or a `tree` field in the snapshot.
 
@@ -105,4 +106,5 @@ Every response is a JSON object with a boolean `ok` field. Clients must branch o
 | `revision_conflict` | The `revision` supplied in the `apply` packet does not match the runtime's current `Revision()`. Client must fetch a new snapshot. |
 | `lua_error` | Execution of the target Lua action failed or exceeded the 50 ms execution deadline. |
 | `task_limit_exceeded` | The engine's pending task limit (32 concurrent workers) has been reached. |
+| `busy` | All 4 concurrent agent socket connection slots are occupied. |
 | `internal_error` | Unclassified runtime or serialization failure. |
