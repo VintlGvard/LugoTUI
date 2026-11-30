@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
@@ -811,6 +812,9 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inAction {
+		return errors.New("nested action is not allowed")
+	}
 	if name == "" {
 		return nil
 	}
@@ -832,7 +836,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	oldData := r.Data
 	r.Data = cloneData(oldData)
 	oldSnap := snapshotLuaState(r.L, r.actions)
-	oldEvents := len(r.Events)
+	oldEvents := cloneEvents(r.Events)
 	r.Staged = nil
 	r.stagedFocus = nil
 	r.inAction = true
@@ -855,7 +859,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 			r.modalID = oldModal
 			r.Staged = nil
 			r.stagedFocus = nil
-			r.Events = r.Events[:oldEvents]
+			r.Events = oldEvents
 			r.Focus = oldFocus
 		}
 	}()
@@ -942,8 +946,23 @@ func equalDataVal(a, b any) bool {
 		bv, ok := b.(bool)
 		return ok && av == bv
 	default:
-		return false
+		return reflect.DeepEqual(a, b)
 	}
+}
+
+func cloneEvents(events []HostEvent) []HostEvent {
+	if len(events) == 0 {
+		return nil
+	}
+	out := make([]HostEvent, len(events))
+	for i, ev := range events {
+		cloned, err := cloneValue(ev.Payload, 0)
+		if err != nil {
+			cloned = ev.Payload
+		}
+		out[i] = HostEvent{Action: ev.Action, Payload: cloned}
+	}
+	return out
 }
 
 func cloneData(src map[string]any) map[string]any {

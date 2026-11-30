@@ -79,6 +79,15 @@ func (r *Runtime) ClipboardAdapter() Clipboard {
 }
 
 func (r *Runtime) notifyState(key string, oldVal, newVal any) {
+	if len(r.StateObservers) == 0 {
+		return
+	}
+	if cloned, err := cloneValue(oldVal, 0); err == nil {
+		oldVal = cloned
+	}
+	if cloned, err := cloneValue(newVal, 0); err == nil {
+		newVal = cloned
+	}
 	for _, fn := range r.StateObservers {
 		if fn != nil {
 			fn(key, oldVal, newVal)

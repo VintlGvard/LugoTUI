@@ -390,3 +390,82 @@ return {
 		t.Fatalf("expected non-editor global hotkeys to still fire, got %+v", ev)
 	}
 }
+
+func TestActionRollbackPreservesQueuedEventAndRejectsNested(t *testing.T) {
+	const src = `
+local ui = require("ui")
+return {
+	view = ui.text{ id = "t", text = "ok" },
+	actions = {
+		enqueue = function()
+			host.dispatch("evt", { v = "initial" })
+		end,
+		fail_replace = function()
+			host.dispatch("evt", { v = "corrupted" }, true)
+			error("boom")
+		end,
+	},
+}
+`
+	r, err := LoadWithConfig(src, "", map[string]any{"cfg": map[string]any{"k": "v"}}, map[string]GoActionFunc{
+		"nested": func(rt *Runtime, _ map[string]any) error {
+			return rt.Action("enqueue", nil)
+		},
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	if err := r.Action("enqueue", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Action("fail_replace", nil); err == nil {
+		t.Fatal("expected fail_replace to fail")
+	}
+	ev := r.DrainEvents()
+	if len(ev) != 1 {
+		t.Fatalf("expected 1 event after rollback, got %d", len(ev))
+	}
+	payload, _ := ev[0].Payload.(map[string]any)
+	if payload["v"] != "initial" {
+		t.Fatalf("expected initial payload after rollback, got %#v", ev[0].Payload)
+	}
+
+	if err := r.Action("nested", nil); err == nil {
+		t.Fatal("expected nested action to fail")
+	}
+}
+
+func TestStateObserverDetachedAndNoFalseNotification(t *testing.T) {
+	r, err := LoadNode(Text("ok").SetID("t"), map[string]any{
+		"cfg":   map[string]any{"k": "v"},
+		"other": 1,
+	}, map[string]GoActionFunc{
+		"touch_other": func(rt *Runtime, _ map[string]any) error {
+			return rt.Set("other", 2)
+		},
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	var notified []string
+	r.StateObservers = append(r.StateObservers, func(key string, _, newVal any) {
+		notified = append(notified, key)
+		if m, ok := newVal.(map[string]any); ok {
+			m["injected"] = true
+		}
+	})
+
+	if err := r.Action("touch_other", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(notified) != 1 || notified[0] != "other" {
+		t.Fatalf("expected only 'other' to notify, got %v", notified)
+	}
+	if _, leaked := r.Map("cfg")["injected"]; leaked {
+		t.Fatal("observer mutated internal model map")
+	}
+}
