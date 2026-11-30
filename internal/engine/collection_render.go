@@ -42,6 +42,26 @@ func tableTotalWidth(n *Node) int {
 	return total
 }
 
+type viewportLinesCache struct {
+	text  string
+	width int
+	wrap  bool
+	lines []viewportLine
+}
+
+func cachedViewportLines(c *collectionState, text string, width int, wrap bool) []viewportLine {
+	if c != nil {
+		if cache, ok := c.ViewportCache.(*viewportLinesCache); ok && cache.text == text && cache.width == width && cache.wrap == wrap {
+			return cache.lines
+		}
+	}
+	lines := viewportLines(text, width, wrap)
+	if c != nil {
+		c.ViewportCache = &viewportLinesCache{text: text, width: width, wrap: wrap, lines: lines}
+	}
+	return lines
+}
+
 func viewportLines(text string, width int, wrap bool) []viewportLine {
 	lines := []viewportLine{{logicalLine: 1}}
 	logical := 1
@@ -122,7 +142,7 @@ func (r *Runtime) paintTableRow(screen tcell.Screen, n *Node, value any, header 
 func (r *Runtime) paintViewport(screen tcell.Screen, n *Node, s *WidgetState, c *collectionState, st tcell.Style, cr, clip Rect) {
 	text := r.text(n)
 	gutterW, contentW := viewportGutter(text, cr.W, flag(n, "show_line_numbers"))
-	lines := viewportLines(text, contentW, flag(n, "soft_wrap"))
+	lines := cachedViewportLines(c, text, contentW, flag(n, "soft_wrap"))
 	s.Scroll = max(0, min(s.Scroll, max(0, len(lines)-cr.H)))
 	maxWidth := 0
 	for _, line := range lines {

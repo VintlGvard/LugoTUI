@@ -129,10 +129,27 @@ type Operation struct {
 }
 
 type CollectionState struct {
-	Query    string
-	Editing  bool
-	X        int
-	Expanded map[string]bool
+	Query         string
+	Editing       bool
+	X             int
+	Expanded      map[string]bool
+	ExpandedVer   uint64
+	ItemsCache    any
+	ViewportCache any
+}
+
+func (c *CollectionState) SetExpanded(id string, expanded bool) {
+	if c == nil {
+		return
+	}
+	if c.Expanded == nil {
+		c.Expanded = map[string]bool{}
+	}
+	if prev, ok := c.Expanded[id]; ok && prev == expanded {
+		return
+	}
+	c.Expanded[id] = expanded
+	c.ExpandedVer++
 }
 
 func CloneCollectionState(s *CollectionState) *CollectionState {
@@ -140,6 +157,8 @@ func CloneCollectionState(s *CollectionState) *CollectionState {
 		return nil
 	}
 	c := *s
+	c.ItemsCache = nil
+	c.ViewportCache = nil
 	c.Expanded = make(map[string]bool, len(s.Expanded))
 	for k, v := range s.Expanded {
 		c.Expanded[k] = v

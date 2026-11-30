@@ -268,9 +268,13 @@ func contentRect(n *Node) Rect {
 
 func (r *Runtime) scrollDigest() uint64 {
 	var h uint64 = 14695981039346656037
-	for _, n := range r.Nodes {
+	for n := range ordered(r.Root) {
 		if n.Type == "scroll" {
 			if st := r.State[n.ID]; st != nil {
+				for i := 0; i < len(n.ID); i++ {
+					h ^= uint64(n.ID[i])
+					h *= 1099511628211
+				}
 				h ^= uint64(st.Scroll) + 0x9e3779b97f4a7c15
 				h *= 1099511628211
 			}

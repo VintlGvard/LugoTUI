@@ -269,3 +269,70 @@ func TestCollectionValidationAndTableTitleWidth(t *testing.T) {
 		t.Fatal("expected non-boolean table cell bold to fail")
 	}
 }
+
+func TestScrollDigestDeterministicAndCollectionCacheInvalidates(t *testing.T) {
+	r, err := Load(`return {
+		view = ui.column{
+			id = "root",
+			ui.scroll{ id = "s1", ui.text{ text = "a" } },
+			ui.scroll{ id = "s2", ui.text{ text = "b" } },
+			ui.list{ id = "lst", filterable = true, items = { "alpha", "beta", "gamma" } },
+		},
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	r.State["s1"].Scroll = 1
+	r.State["s2"].Scroll = 3
+	first := r.scrollDigest()
+	for i := 0; i < 32; i++ {
+		if got := r.scrollDigest(); got != first {
+			t.Fatalf("non-deterministic scrollDigest on iter %d: %d != %d", i, got, first)
+		}
+	}
+
+	lst := r.Nodes["lst"]
+	_, c := r.collectionState(lst)
+	items1 := r.collectionItems(lst, c)
+	items2 := r.collectionItems(lst, c)
+	if len(items1) != 3 || &items1[0] != &items2[0] {
+		t.Fatal("expected collectionItems cache hit")
+	}
+	c.Query = "be"
+	items3 := r.collectionItems(lst, c)
+	if len(items3) != 1 || items3[0].text != "beta" {
+		t.Fatalf("expected cache invalidation on query change, got %+v", items3)
+	}
+}
+
+func BenchmarkCollectionItemsCached(b *testing.B) {
+	items := make([]string, 500)
+	for i := range items {
+		items[i] = "item"
+	}
+	r, err := LoadNode(List(items...).SetID("lst").Prop("filterable", true), nil, nil, false)
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer r.Close()
+	n := r.Nodes["lst"]
+	_, c := r.collectionState(n)
+	c.Query = "it"
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = r.collectionItems(n, c)
+	}
+}
+
+func BenchmarkViewportCachedLines(b *testing.B) {
+	c := &collectionState{}
+	text := strings.Repeat("hello world line\n", 200)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		_ = cachedViewportLines(c, text, 40, true)
+	}
+}

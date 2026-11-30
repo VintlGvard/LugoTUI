@@ -61,8 +61,9 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 		return true, nil
 	}
 	if n.Type == "viewport" {
-		_, contentW := viewportGutter(r.text(n), body.W, flag(n, "show_line_numbers"))
-		lines := viewportLines(r.text(n), contentW, flag(n, "soft_wrap"))
+		text := r.text(n)
+		_, contentW := viewportGutter(text, body.W, flag(n, "show_line_numbers"))
+		lines := cachedViewportLines(c, text, contentW, flag(n, "soft_wrap"))
 		switch e.Key() {
 		case tcell.KeyUp:
 			s.Scroll--
@@ -150,7 +151,7 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 			if n.Type == "tree" && len(items) > 0 {
 				it := items[s.Selected]
 				if it.branch && collectionExpanded(c, it) {
-					c.Expanded[it.id] = false
+					c.SetExpanded(it.id, false)
 					return true, nil
 				}
 			}
@@ -159,7 +160,7 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 			if n.Type == "tree" && len(items) > 0 {
 				it := items[s.Selected]
 				if it.branch && !collectionExpanded(c, it) {
-					c.Expanded[it.id] = true
+					c.SetExpanded(it.id, true)
 					return true, nil
 				}
 			}
@@ -168,7 +169,7 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 			if n.Type == "tree" && len(items) > 0 {
 				it := items[s.Selected]
 				if it.branch {
-					c.Expanded[it.id] = !collectionExpanded(c, it)
+					c.SetExpanded(it.id, !collectionExpanded(c, it))
 					return true, nil
 				}
 			}
@@ -213,12 +214,12 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 							s.Selected++
 						}
 					} else {
-						c.Expanded[it.id] = true
+						c.SetExpanded(it.id, true)
 					}
 				}
 			} else {
 				if it.branch && expanded {
-					c.Expanded[it.id] = false
+					c.SetExpanded(it.id, false)
 				} else {
 					for i := s.Selected - 1; i >= 0; i-- {
 						if items[i].depth < it.depth {
@@ -290,7 +291,7 @@ func (r *Runtime) mouseCollection(n *Node, e *tcell.EventMouse) (bool, error) {
 		it := items[index]
 		indent := max(0, int(num(n, "branch_indent", 2)))
 		if it.branch && x < body.X+it.depth*indent+2 {
-			c.Expanded[it.id] = !collectionExpanded(c, it)
+			c.SetExpanded(it.id, !collectionExpanded(c, it))
 			return true, nil
 		}
 	}

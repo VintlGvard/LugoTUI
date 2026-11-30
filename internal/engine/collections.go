@@ -403,7 +403,45 @@ func formatFileSize(b int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTPE"[exp])
 }
 
+type collectionItemsCache struct {
+	rev         uint64
+	nodeType    string
+	nodeID      string
+	query       string
+	expandedVer uint64
+	showHidden  bool
+	items       []collectionItem
+}
+
 func (r *Runtime) collectionItems(n *Node, c *collectionState) []collectionItem {
+	showHidden := flag(n, "show_hidden")
+	if c != nil {
+		if cache, ok := c.ItemsCache.(*collectionItemsCache); ok &&
+			cache.rev == r.Revision &&
+			cache.nodeType == n.Type &&
+			cache.nodeID == n.ID &&
+			cache.query == c.Query &&
+			cache.expandedVer == c.ExpandedVer &&
+			cache.showHidden == showHidden {
+			return cache.items
+		}
+	}
+	out := r.buildCollectionItems(n, c, showHidden)
+	if c != nil {
+		c.ItemsCache = &collectionItemsCache{
+			rev:         r.Revision,
+			nodeType:    n.Type,
+			nodeID:      n.ID,
+			query:       c.Query,
+			expandedVer: c.ExpandedVer,
+			showHidden:  showHidden,
+			items:       out,
+		}
+	}
+	return out
+}
+
+func (r *Runtime) buildCollectionItems(n *Node, c *collectionState, showHidden bool) []collectionItem {
 	values := r.items(n)
 	if n.Type == "table" && str(n, "source", "") == "" {
 		values, _ = collectionArray(n.Props["rows"])
@@ -454,7 +492,7 @@ func (r *Runtime) collectionItems(n *Node, c *collectionState) []collectionItem 
 				}
 			}
 		}
-		if n.Type == "filepicker" && !flag(n, "show_hidden") {
+		if n.Type == "filepicker" && !showHidden {
 			base := filepath.Base(it.path)
 			if base != "." && base != ".." && strings.HasPrefix(base, ".") {
 				continue
