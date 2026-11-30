@@ -631,6 +631,9 @@ func (r *Runtime) Patch(id string, props map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.ViewFunc != nil {
+		return errors.New("Patch is not supported in reactive ViewFunc mode")
+	}
 	r.Staged = append(r.Staged, Operation{ID: id, Props: props})
 	if r.inAction {
 		return nil
@@ -641,6 +644,9 @@ func (r *Runtime) Patch(id string, props map[string]any) error {
 func (r *Runtime) Replace(id string, subtree *Node) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.ViewFunc != nil {
+		return errors.New("Replace is not supported in reactive ViewFunc mode")
 	}
 	r.Staged = append(r.Staged, Operation{ID: id, Tree: subtree, Replace: true})
 	if r.inAction {

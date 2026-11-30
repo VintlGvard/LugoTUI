@@ -141,7 +141,27 @@ func drawRuntime(options Options, screen tcell.Screen, r *engine.Runtime, diagno
 	r.Draw(screen, diagnostic)
 }
 
+func countViewSources(options Options) int {
+	count := 0
+	if options.ViewFunc != nil {
+		count++
+	}
+	if options.View != nil {
+		count++
+	}
+	if options.Source != "" {
+		count++
+	}
+	if options.AppFile != "" {
+		count++
+	}
+	return count
+}
+
 func RunOptions(options Options) error {
+	if countViewSources(options) > 1 {
+		return errors.New("conflicting view sources: specify at most one of ViewFunc, View, Source, or AppFile")
+	}
 	if _, err := reservedKeys(options.ReservedKeys); err != nil {
 		return err
 	}

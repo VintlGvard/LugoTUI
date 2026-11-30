@@ -656,3 +656,28 @@ func TestProgramSingleRunAndNonBlockingControl(t *testing.T) {
 		t.Fatal("expected PostSet after stop to fail")
 	}
 }
+
+func TestReactiveModeRejectsPatchAndConflictingSources(t *testing.T) {
+	rt, err := tui.LoadViewFunc(func(_ *tui.Runtime) *tui.Node {
+		return tui.Text("reactive").SetID("lbl")
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+
+	if err := rt.Patch("lbl", map[string]any{"text": "imperative"}); err == nil {
+		t.Fatal("expected Patch in ViewFunc mode to fail")
+	}
+	if err := rt.Replace("lbl", tui.Text("x")); err == nil {
+		t.Fatal("expected Replace in ViewFunc mode to fail")
+	}
+
+	p := tui.NewProgram(
+		tui.WithViewFunc(func(_ *tui.Runtime) *tui.Node { return tui.Text("a") }),
+		tui.WithView(tui.Text("b")),
+	)
+	if err := p.Run(); err == nil {
+		t.Fatal("expected conflicting view sources to fail")
+	}
+}
