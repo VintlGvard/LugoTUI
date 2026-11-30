@@ -59,13 +59,13 @@ func (c *OSC52Clipboard) Write(text string) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.text = text
 	if c.out != nil {
 		encoded := base64.StdEncoding.EncodeToString([]byte(text))
 		if _, err := fmt.Fprintf(c.out, "\x1b]52;c;%s\x07", encoded); err != nil {
 			return err
 		}
 	}
+	c.text = text
 	return nil
 }
 

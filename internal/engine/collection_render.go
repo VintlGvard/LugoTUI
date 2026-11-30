@@ -47,7 +47,7 @@ func viewportLines(text string, width int, wrap bool) []viewportLine {
 	logical := 1
 	x := 0
 	for _, g := range graphemes(text) {
-		if g == "\n" {
+		if g == "\n" || g == "\r\n" {
 			logical++
 			lines = append(lines, viewportLine{logicalLine: logical})
 			x = 0

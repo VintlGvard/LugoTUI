@@ -607,53 +607,63 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 			if event == nil {
 				return nil
 			}
-			if options.InputFilter != nil {
-				event = options.InputFilter(event)
-				if event == nil {
-					continue
-				}
-			}
 			err = nil
 			userAction := false
-			switch e := event.(type) {
-			case *tcell.EventPaste:
-				paste = e.Start()
-				if paste {
+			if e, ok := event.(*tcell.EventPaste); ok {
+				if e.Start() {
+					paste = true
 					pasted.Reset()
-				} else {
-					userAction = true
-					err = r.Paste(pasted.String())
-					pasted.Reset()
-				}
-			case *tcell.EventKey:
-				if paste {
-					if pasted.Len() < 1<<20 {
-						switch e.Key() {
-						case tcell.KeyRune:
-							pasted.WriteRune(e.Rune())
-						case tcell.KeyEnter:
-							pasted.WriteByte('\n')
-						case tcell.KeyTab:
-							pasted.WriteByte('\t')
-						}
-					}
 					continue
 				}
-				if bindings[normalizeKey(e.Name())] == "quit" {
-					return nil
+				paste = false
+				text := pasted.String()
+				pasted.Reset()
+				if options.InputFilter != nil && options.InputFilter(event) == nil {
+					continue
 				}
-				if bindings[normalizeKey(e.Name())] == "reload" {
-					doReload()
-				} else {
-					userAction = true
-					err = r.Key(e)
-				}
-			case *tcell.EventMouse:
 				userAction = true
-				err = r.Mouse(e)
-			case *tcell.EventResize:
-				r.InvalidateScreen()
-				screen.Sync()
+				err = r.Paste(text)
+			} else {
+				if !paste && options.InputFilter != nil {
+					event = options.InputFilter(event)
+					if event == nil {
+						continue
+					}
+				}
+				switch e := event.(type) {
+				case *tcell.EventKey:
+					if paste {
+						if pasted.Len() < 1<<20 {
+							switch e.Key() {
+							case tcell.KeyRune:
+								pasted.WriteRune(e.Rune())
+							case tcell.KeyEnter:
+								pasted.WriteByte('\n')
+							case tcell.KeyTab:
+								pasted.WriteByte('\t')
+							}
+						}
+						continue
+					}
+					if bindings[normalizeKey(e.Name())] == "quit" {
+						return nil
+					}
+					if bindings[normalizeKey(e.Name())] == "reload" {
+						doReload()
+					} else {
+						userAction = true
+						err = r.Key(e)
+					}
+				case *tcell.EventMouse:
+					if paste {
+						continue
+					}
+					userAction = true
+					err = r.Mouse(e)
+				case *tcell.EventResize:
+					r.InvalidateScreen()
+					screen.Sync()
+				}
 			}
 			if userAction && err == nil {
 				diagnostic = ""
