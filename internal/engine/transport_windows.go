@@ -4,12 +4,14 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
 	"strings"
 	"sync"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -41,8 +43,24 @@ type winPipeListener struct {
 	closeEvent windows.Handle
 	once       sync.Once
 	mu         sync.Mutex
+	wg         sync.WaitGroup
 	closed     bool
 	firstPipe  windows.Handle
+	sd         *windows.SECURITY_DESCRIPTOR
+}
+
+func currentUserPipeSecurity() (*windows.SECURITY_DESCRIPTOR, error) {
+	token, err := windows.OpenCurrentProcessToken()
+	if err != nil {
+		return nil, err
+	}
+	defer token.Close()
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return nil, err
+	}
+	sddl := fmt.Sprintf("D:P(A;;GA;;;%s)", user.User.Sid.String())
+	return windows.SecurityDescriptorFromString(sddl)
 }
 
 func listenNamedPipe(path string) (net.Listener, error) {
@@ -50,11 +68,15 @@ func listenNamedPipe(path string) (net.Listener, error) {
 	if err != nil {
 		return nil, err
 	}
+	sd, err := currentUserPipeSecurity()
+	if err != nil {
+		return nil, err
+	}
 	closeEvent, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
 		return nil, err
 	}
-	first, err := createPipeInstance(namePtr, windows.FILE_FLAG_FIRST_PIPE_INSTANCE)
+	first, err := createPipeInstance(namePtr, windows.FILE_FLAG_FIRST_PIPE_INSTANCE, sd)
 	if err != nil {
 		windows.CloseHandle(closeEvent)
 		return nil, err
@@ -64,19 +86,27 @@ func listenNamedPipe(path string) (net.Listener, error) {
 		namePtr:    namePtr,
 		closeEvent: closeEvent,
 		firstPipe:  first,
+		sd:         sd,
 	}, nil
 }
 
-func createPipeInstance(namePtr *uint16, extraFlags uint32) (windows.Handle, error) {
+func createPipeInstance(namePtr *uint16, extraFlags uint32, sd *windows.SECURITY_DESCRIPTOR) (windows.Handle, error) {
+	var sa *windows.SecurityAttributes
+	if sd != nil {
+		sa = &windows.SecurityAttributes{
+			Length:             uint32(unsafe.Sizeof(windows.SecurityAttributes{})),
+			SecurityDescriptor: sd,
+		}
+	}
 	return windows.CreateNamedPipe(
 		namePtr,
 		windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED|extraFlags,
-		windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT,
+		windows.PIPE_TYPE_BYTE|windows.PIPE_READMODE_BYTE|windows.PIPE_WAIT|windows.PIPE_REJECT_REMOTE_CLIENTS,
 		windows.PIPE_UNLIMITED_INSTANCES,
 		4096,
 		4096,
 		0,
-		nil,
+		sa,
 	)
 }
 
@@ -86,13 +116,15 @@ func (l *winPipeListener) Accept() (net.Conn, error) {
 		l.mu.Unlock()
 		return nil, net.ErrClosed
 	}
+	l.wg.Add(1)
 	h := l.firstPipe
 	l.firstPipe = 0
 	l.mu.Unlock()
+	defer l.wg.Done()
 
 	if h == 0 {
 		var err error
-		h, err = createPipeInstance(l.namePtr, 0)
+		h, err = createPipeInstance(l.namePtr, 0, l.sd)
 		if err != nil {
 			return nil, err
 		}
@@ -147,6 +179,7 @@ func (l *winPipeListener) Close() error {
 			windows.CloseHandle(first)
 		}
 		_ = windows.SetEvent(l.closeEvent)
+		l.wg.Wait()
 		_ = windows.CloseHandle(l.closeEvent)
 	})
 	return nil
