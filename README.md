@@ -17,7 +17,7 @@ Build modern terminal interfaces in **100% Pure Go** (`QuickViewFunc`, fluent Vi
 
 * 🚀 **Pure Go or Lua:** Write 100% type-safe Go with inline closures (`OnClickDo`, `OnChangeText`, `KeyDo`), or use Lua for instant visual iteration without recompiling.
 * 🔥 **150ms Live Hot-Reload:** Edit `.lua` layouts on the fly; state, cursor position, and keyboard focus are preserved across reloads.
-* ⚡ **Sub-Millisecond Cell-Diffing:** Double-buffered `cellBuffer` renderer and layout dirty-tracking render 300 nodes in **~297 µs with 18 heap allocations**.
+* ⚡ **Sub-Millisecond Cell-Diffing:** Double-buffered `cellBuffer` renderer and layout dirty-tracking render the 60-node demo scene in **~297 µs (18 allocs)** and a 300-node scene in **~535 µs (12 allocs)**.
 * 📐 **Flexbox & 2D Spatial Nav:** Native Flexbox (`row`, `column`, `grow`, `shrink`, `gap`, `padding`), 2D arrow-key navigation, and modal focus traps.
 * 🎨 **Canvas & Custom Borders:** Draw arbitrary widgets with `Custom(func(c Canvas))`, rounded/double/thick borders, and custom button styles.
 * 🧩 **Rich Native Widgets:** Out-of-the-box `table`, `tree`, filterable `list`, `viewport`, `input`, `textarea`, `modal`, `filepicker`, and 12 `spinner` presets with mouse and Vim support.

@@ -15,7 +15,7 @@ Tested on **12th Gen Intel(R) Core(TM) i5-12450H, Linux amd64, Go 1.26**:
 | **Visible Nodes Traversal** | `9.9 µs` | `0 B` | `0 allocs` |
 | **Flexbox Layout Pass (120x40)** | `47.2 µs` | `768 B` | `11 allocs` |
 | **State Mutation (`ui.set` / `ui.patch`)** | `165.1 µs` | `55.8 KB` | `419 allocs` |
-| **Frame Render (`cellBuffer` Diff Pass)** | `297.0 µs` | `248 B` | `18 allocs` |
+| **Frame Render (60-node Demo, `cellBuffer` Diff Pass)** | `297.0 µs` | `248 B` | `18 allocs` |
 | **Cached Textarea Draw** | `194.8 µs` | `0 B` | `0 allocs` |
 | **Large Scene Render (300 nodes)** | `535.1 µs` | `50.2 KB` | `12 allocs` |
 | **Cold Start & Lua Tree Build (570 LOC)** | `4.13 ms` | `2.59 MB` | `35,525 allocs` |
