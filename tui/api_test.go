@@ -598,3 +598,45 @@ func TestLowLevelReloadProducesIndependentCandidate(t *testing.T) {
 	}
 	nextReact.Close()
 }
+
+func TestRuntimeOnUsesReloadedRuntime(t *testing.T) {
+	src1 := `local ui=require('ui'); return {view=ui.text{id='lbl',text='v1'}}`
+	src2 := `local ui=require('ui'); return {view=ui.text{id='lbl',text='v2'}}`
+	old, err := tui.Load(src1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.On("increment", func(rt *tui.Runtime, _ any) error {
+		return rt.AddInt("count", 1)
+	})
+
+	next1, err := old.Reload(src2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	if err := next1.Action("increment", nil); err != nil {
+		t.Fatalf("increment after Reload failed: %v", err)
+	}
+	if got := next1.Int("count"); got != 1 {
+		t.Fatalf("expected count=1 on next1, got %d", got)
+	}
+
+	next2, err := next1.ReloadNamed(src1, "<v3>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next1.Close()
+
+	if _, err := next2.Reload("while true do end"); err == nil {
+		t.Fatal("expected bad reload to fail")
+	}
+	if err := next2.Action("increment", nil); err != nil {
+		t.Fatalf("increment after ReloadNamed/failed reload failed: %v", err)
+	}
+	if got := next2.Int("count"); got != 2 {
+		t.Fatalf("expected count=2 on next2, got %d", got)
+	}
+	next2.Close()
+}

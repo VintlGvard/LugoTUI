@@ -395,7 +395,11 @@ func (r *Runtime) On(action string, handler ActionHandler) *Runtime {
 		return r
 	}
 	r.runtime.RegisterAction(action, func(er *engine.Runtime, payload map[string]any) error {
-		return handler(r, payload)
+		target := r
+		if er != nil && er != r.runtime {
+			target = &Runtime{runtime: er}
+		}
+		return handler(target, payload)
 	})
 	return r
 }
