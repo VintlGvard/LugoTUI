@@ -271,6 +271,9 @@ func (r *Runtime) ApplyJSON(data []byte) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.ViewFunc != nil {
+		return protocolError(CodeValidationError, errors.New("apply is not supported in reactive ViewFunc mode"))
+	}
 	var packet struct {
 		Revision   uint64 `json:"revision"`
 		Operations []struct {

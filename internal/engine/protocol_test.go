@@ -135,3 +135,38 @@ func TestTaskPanicAndLimitCodes(t *testing.T) {
 	default:
 	}
 }
+
+func TestApplyJSONRejectedInReactiveViewFuncMode(t *testing.T) {
+	r, err := LoadViewFunc(func(rt *Runtime) *Node {
+		return Column(Textf("count=%d", rt.Int("n")).SetID("lbl")).SetID("root")
+	}, map[string]any{"n": 1}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	if err := r.Patch("lbl", map[string]any{"text": "patched"}); err == nil {
+		t.Fatal("expected Patch to fail in ViewFunc mode")
+	}
+
+	revBefore := r.Revision
+	packet := fmt.Sprintf(`{"revision":%d,"operations":[{"op":"patch","id":"lbl","props":{"text":"via_ipc"}}]}`, revBefore)
+	if err := r.ApplyJSON([]byte(packet)); err == nil || ErrorCode(err) != CodeValidationError {
+		t.Fatalf("expected ApplyJSON to reject ViewFunc mode with validation_error, got: %v", err)
+	}
+	if r.Revision != revBefore || str(r.Nodes["lbl"], "text", "") != "count=1" {
+		t.Fatalf("ApplyJSON mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, str(r.Nodes["lbl"], "text", ""))
+	}
+
+	req := fmt.Sprintf(`{"method":"apply","packet":%s}`, packet)
+	var reply map[string]any
+	if err := json.Unmarshal(r.AgentReply([]byte(req)), &reply); err != nil {
+		t.Fatal(err)
+	}
+	if reply["ok"] != false || reply["code"] != CodeValidationError {
+		t.Fatalf("expected IPC apply rejection in ViewFunc mode, got: %+v", reply)
+	}
+	if r.Revision != revBefore || str(r.Nodes["lbl"], "text", "") != "count=1" {
+		t.Fatalf("IPC apply mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, str(r.Nodes["lbl"], "text", ""))
+	}
+}
