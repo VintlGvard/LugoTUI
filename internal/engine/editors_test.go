@@ -842,3 +842,46 @@ func TestBoundEditorOnChangeCannotExceedModelLimit(t *testing.T) {
 		t.Fatalf("ordinary business error altered expected editor retention: val=%q calls=%d", r.State["inp"].Value, chgCalls)
 	}
 }
+
+func TestHiddenSubtreeKeymapDoesNotInterceptWithoutFocus(t *testing.T) {
+	var log []string
+	r, err := LoadNode(Column(
+		Box(
+			Box().SetID("hidden_child").Key("y", "hidden_y"),
+		).SetID("hidden_box").Prop("hidden", true).Key("x", "hidden_x"),
+		Box().SetID("vis_box").Key("x", "vis_x"),
+	).SetID("root").Key("g", "root_g"), nil, map[string]GoActionFunc{
+		"hidden_x": func(*Runtime, map[string]any) error { log = append(log, "hidden_x"); return nil },
+		"hidden_y": func(*Runtime, map[string]any) error { log = append(log, "hidden_y"); return nil },
+		"vis_x":    func(*Runtime, map[string]any) error { log = append(log, "vis_x"); return nil },
+		"root_g":   func(*Runtime, map[string]any) error { log = append(log, "root_g"); return nil },
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'x', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'y', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'g', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(log, ",") != "vis_x,root_g" {
+		t.Fatalf("hidden subtree intercepted keys without focus: got %v, want [vis_x root_g]", log)
+	}
+
+	log = nil
+	if err := r.Patch("hidden_box", map[string]any{"hidden": false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'y', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(log, ",") != "hidden_y" {
+		t.Fatalf("unhidden subtree keymap failed: got %v, want [hidden_y]", log)
+	}
+}

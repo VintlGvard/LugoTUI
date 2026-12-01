@@ -401,13 +401,16 @@ func findAncestors(root, target *Node) []*Node {
 func (r *Runtime) bubbleAncestorKey(scope, target *Node, e *tcell.EventKey) error {
 	candidates := findAncestors(scope, target)
 	if target == nil {
-		for node := range ordered(scope) {
+		for node := range visibleNodes(scope) {
 			if node != scope {
 				candidates = append(candidates, node)
 			}
 		}
 	}
 	for _, ancestor := range candidates {
+		if flag(ancestor, "hidden") {
+			continue
+		}
 		if km, ok := ancestor.Props["keymap"].(map[string]any); ok {
 			keys := make([]string, 0, len(km))
 			for k := range km {
