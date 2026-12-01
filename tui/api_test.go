@@ -508,3 +508,93 @@ func TestHostEventQueueLimitEnforcedAcrossActionAndEmit(t *testing.T) {
 		t.Fatalf("Emit after drain unexpected: %+v", got)
 	}
 }
+
+func TestLowLevelReloadProducesIndependentCandidate(t *testing.T) {
+	oldRet, err := tui.LoadView(
+		tui.Column(tui.Input("val").SetID("inp")).SetID("root"),
+		tui.WithState("val", "hello"),
+		tui.WithState("n", 1),
+		tui.WithAction("inc", func(rt *tui.Runtime, _ any) error {
+			return rt.AddInt("n", 1)
+		}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := oldRet.SetFocus("inp"); err != nil {
+		t.Fatal(err)
+	}
+	nextRet, err := oldRet.Reload("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := nextRet.Set("isolated", "yes"); err != nil {
+		t.Fatal(err)
+	}
+	if oldRet.String("isolated") != "" {
+		t.Fatal("nextRet.Set mutated oldRet model")
+	}
+	oldRet.Close()
+	if nextRet.State("inp").Value != "hello" || nextRet.Focus() != "inp" {
+		t.Fatalf("retained Reload lost state/focus: val=%q focus=%q", nextRet.State("inp").Value, nextRet.Focus())
+	}
+	if err := nextRet.Set("k", 2); err != nil {
+		t.Fatalf("nextRet.Set failed after oldRet.Close(): %v", err)
+	}
+	if err := nextRet.Action("inc", nil); err != nil || nextRet.Int("n") != 2 {
+		t.Fatalf("nextRet.Action failed after oldRet.Close(): err=%v n=%d", err, nextRet.Int("n"))
+	}
+	nextRet2, err := nextRet.ReloadNamed("", "<retained>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nextRet.Close()
+	if err := nextRet2.Set("k", 3); err != nil {
+		t.Fatalf("nextRet2.Set failed after nextRet.Close(): %v", err)
+	}
+	nextRet2.Close()
+
+	failView := false
+	oldReact, err := tui.LoadViewFunc(
+		func(rt *tui.Runtime) *tui.Node {
+			if failView {
+				return nil
+			}
+			return tui.Column(
+				tui.Input("val").SetID("inp"),
+				tui.Textf("n=%d", rt.Int("n")).SetID("lbl"),
+			).SetID("root")
+		},
+		tui.WithState("val", "abc"),
+		tui.WithState("n", 10),
+		tui.WithAction("inc", func(rt *tui.Runtime, _ any) error {
+			return rt.AddInt("n", 1)
+		}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failView = true
+	if _, err := oldReact.Reload(""); err == nil {
+		t.Fatal("expected failed ViewFunc reload to error")
+	}
+	failView = false
+	if err := oldReact.Set("n", 11); err != nil {
+		t.Fatalf("oldReact unusable after failed reload: %v", err)
+	}
+	nextReact, err := oldReact.Reload("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldReact.Close()
+	if nextReact.State("inp").Value != "abc" || nextReact.Int("n") != 11 {
+		t.Fatalf("reactive Reload lost state: inp=%q n=%d", nextReact.State("inp").Value, nextReact.Int("n"))
+	}
+	if err := nextReact.Set("n", 42); err != nil {
+		t.Fatalf("nextReact.Set failed after oldReact.Close(): %v", err)
+	}
+	if err := nextReact.Action("inc", nil); err != nil || nextReact.Int("n") != 43 {
+		t.Fatalf("nextReact.Action failed after oldReact.Close(): err=%v n=%d", err, nextReact.Int("n"))
+	}
+	nextReact.Close()
+}

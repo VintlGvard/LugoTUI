@@ -196,6 +196,10 @@ func sanitizeGoTreeProps(root *Node) error {
 }
 
 func (r *Runtime) reconcileRoot(next *Node) error {
+	return r.reconcileWithPrevious(next, r)
+}
+
+func (r *Runtime) reconcileWithPrevious(next *Node, prev *Runtime) error {
 	if next == nil {
 		return errors.New("nil view root")
 	}
@@ -223,12 +227,16 @@ func (r *Runtime) reconcileRoot(next *Node) error {
 	candidate.Nodes = ids
 	candidate.State = map[string]*WidgetState{}
 	candidate.Data = cloneData(r.Data)
-	candidate.restore(r)
+	candidate.restore(prev)
 	if err := ValidateModel(candidate.Data); err != nil {
 		return err
 	}
 	candidate.ReconcileFocus()
-	candidate.Revision = r.Revision + 1
+	baseRev := r.Revision
+	if prev != nil {
+		baseRev = prev.Revision
+	}
+	candidate.Revision = baseRev + 1
 	candidate.layoutValid = false
 	*r = candidate
 	return nil
@@ -492,46 +500,65 @@ func (r *Runtime) Quit() error {
 	return ErrQuit
 }
 
-func (r *Runtime) Reload(source string) (*Runtime, error) {
+func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
+	if chunkName == "" {
+		chunkName = r.ChunkName
+	}
+	candidate := &Runtime{
+		Nodes:             map[string]*Node{},
+		State:             map[string]*WidgetState{},
+		Data:              cloneData(r.Data),
+		Theme:             r.Theme,
+		Revision:          r.Revision,
+		AnimationRevision: r.AnimationRevision,
+		keymap:            maps.Clone(r.keymap),
+		spatialNav:        r.spatialNav,
+		Events:            cloneEvents(r.Events),
+		modalID:           r.modalID,
+		PreviousFocus:     r.PreviousFocus,
+		ChunkName:         chunkName,
+		Clipboard:         r.Clipboard,
+		StateObservers:    append([]StateObserver(nil), r.StateObservers...),
+		Inline:            r.Inline,
+		InlineHeight:      r.InlineHeight,
+		AltScreen:         r.AltScreen,
+		GoActions:         cloneGoActions(r.GoActions),
+		inlineActionKeys:  maps.Clone(r.inlineActionKeys),
+		AllowHostActions:  r.AllowHostActions,
+		ViewFunc:          r.ViewFunc,
+	}
+	nextRoot := r.Root
+	if candidate.ViewFunc != nil {
+		nextRoot = candidate.ViewFunc(candidate)
+		if nextRoot == nil {
+			return nil, errors.New("view function returned nil root")
+		}
+	}
+	if err := candidate.reconcileWithPrevious(nextRoot, r); err != nil {
+		return nil, err
+	}
+	return candidate, nil
+}
+
+func (r *Runtime) reload(source, chunkName string) (*Runtime, error) {
 	if r.isClosed() {
 		return nil, errors.New("runtime closed")
 	}
-	if source == "" {
-		if r.ViewFunc != nil {
-			if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
-				return nil, err
-			}
-			return r, nil
-		}
-		if r.L == nil && r.Root != nil {
-			if err := r.reconcileRoot(r.Root); err != nil {
-				return nil, err
-			}
-			return r, nil
-		}
+	if chunkName == "" {
+		chunkName = r.ChunkName
 	}
-	return loadRuntime(source, r.ChunkName, r)
+	if source == "" && (r.ViewFunc != nil || (r.L == nil && r.Root != nil)) {
+		return r.reloadGoRuntime(chunkName)
+	}
+	return loadRuntime(source, chunkName, r)
+}
+
+func (r *Runtime) Reload(source string) (*Runtime, error) {
+	return r.reload(source, "")
 }
 
 func (r *Runtime) ReloadNamed(source, chunkName string) (*Runtime, error) {
-	if r.isClosed() {
-		return nil, errors.New("runtime closed")
-	}
-	if source == "" {
-		if r.ViewFunc != nil {
-			if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
-				return nil, err
-			}
-			return r, nil
-		}
-		if r.L == nil && r.Root != nil {
-			if err := r.reconcileRoot(r.Root); err != nil {
-				return nil, err
-			}
-			return r, nil
-		}
-	}
-	return loadRuntime(source, chunkName, r)
+	return r.reload(source, chunkName)
 }
 
 func (r *Runtime) Close() {
