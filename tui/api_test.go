@@ -2,6 +2,7 @@ package tui_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -295,5 +296,69 @@ func TestTreeShapeLimitsBeforeClone(t *testing.T) {
 	root := rtDAG.Node("dag_root")
 	if root == nil || len(root.Children) != 2 || root.Children[0].ID == root.Children[1].ID {
 		t.Fatalf("valid small DAG not expanded cleanly: %+v", root)
+	}
+}
+
+func TestActionRollbackRestoresMutatedWidgetState(t *testing.T) {
+	var actErr error
+	var observerCalls int
+	rt, err := tui.LoadView(
+		tui.Column(
+			tui.NewNode("input").SetID("other"),
+			tui.Input("bound_key").SetID("bound_inp"),
+			tui.Button("Go").SetID("btn").OnClick("fail_paste"),
+		).SetID("root"),
+		tui.WithState("bound_key", "seed"),
+		tui.WithStateObserver(func(string, any, any) {
+			observerCalls++
+		}),
+		tui.WithAction("fail_paste", func(r *tui.Runtime, _ any) error {
+			if err := r.SetFocus("other"); err != nil {
+				return err
+			}
+			if err := r.Paste("EXTRA"); err != nil {
+				return err
+			}
+			if err := r.SetFocus("bound_inp"); err != nil {
+				return err
+			}
+			if err := r.Paste("MUT"); err != nil {
+				return err
+			}
+			return actErr
+		}),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+
+	if err := rt.SetFocus("other"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Paste("init"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModShift)); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.SetFocus("btn"); err != nil {
+		t.Fatal(err)
+	}
+	before := rt.State("other")
+	beforeBound := rt.State("bound_inp")
+	revBefore := rt.Revision()
+	focusBefore := rt.Focus()
+	observerCalls = 0
+	actErr = errors.New("boom")
+
+	if err := rt.Action("fail_paste", nil); err == nil {
+		t.Fatal("expected action error")
+	}
+	after := rt.State("other")
+	afterBound := rt.State("bound_inp")
+	if !reflect.DeepEqual(after, before) || !reflect.DeepEqual(afterBound, beforeBound) || rt.String("bound_key") != "seed" || rt.Revision() != revBefore || rt.Focus() != focusBefore || observerCalls != 0 {
+		t.Fatalf("Action rollback leaked WidgetState mutation: after=%+v before=%+v bound=%+v/%+v model=%q rev=%d/%d focus=%q/%q observers=%d",
+			after, before, afterBound, beforeBound, rt.String("bound_key"), rt.Revision(), revBefore, rt.Focus(), focusBefore, observerCalls)
 	}
 }

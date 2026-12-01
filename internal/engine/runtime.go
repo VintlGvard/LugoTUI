@@ -840,7 +840,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	}
 	oldRoot := r.Root
 	oldNodes := r.Nodes
-	oldState := r.State
+	oldState := cloneStateMap(r.State)
 	oldRevision := r.Revision
 	oldLayoutValid := r.layoutValid
 	oldAltScreen := r.AltScreen
@@ -990,6 +990,14 @@ func cloneData(src map[string]any) map[string]any {
 		} else {
 			out[k] = v
 		}
+	}
+	return out
+}
+
+func cloneStateMap(src map[string]*WidgetState) map[string]*WidgetState {
+	out := make(map[string]*WidgetState, len(src))
+	for id, s := range src {
+		out[id] = cloneWidgetState(s)
 	}
 	return out
 }

@@ -957,6 +957,9 @@ func (r *Runtime) changed(n *Node, s *WidgetState) error {
 				return err
 			}
 		}
+		if r.inAction {
+			return nil
+		}
 		if r.ViewFunc != nil {
 			if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
 				restoreBound()
