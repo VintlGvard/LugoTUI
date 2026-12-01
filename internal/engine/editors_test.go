@@ -716,3 +716,81 @@ func TestRemovedInlineActionsAreUnregistered(t *testing.T) {
 		t.Fatal("explicit user action with __inline prefix was deleted by Replace")
 	}
 }
+
+func TestBoundEditorsSyncWithoutOnChange(t *testing.T) {
+	r, err := LoadNode(Column(
+		&Node{Type: "input", ID: "inp1", Props: map[string]any{"bind": "shared"}},
+		&Node{Type: "input", ID: "inp2", Props: map[string]any{"bind": "shared"}},
+		&Node{Type: "text", ID: "lbl", Props: map[string]any{"bind": "shared"}},
+	).SetID("root"), map[string]any{"shared": ""}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	var observerCalls int
+	r.StateObservers = append(r.StateObservers, func(string, any, any) {
+		observerCalls++
+	})
+
+	if err := r.SetFocus("inp1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'a', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if r.Data["shared"] != "a" || r.State["inp1"].Value != "a" || r.State["inp2"].Value != "a" || observerCalls != 1 {
+		t.Fatalf("Key did not sync sibling bound editor: data=%v inp1=%q inp2=%q obs=%d",
+			r.Data["shared"], r.State["inp1"].Value, r.State["inp2"].Value, observerCalls)
+	}
+
+	if err := r.Paste("bc"); err != nil {
+		t.Fatal(err)
+	}
+	if r.Data["shared"] != "abc" || r.State["inp1"].Value != "abc" || r.State["inp2"].Value != "abc" || observerCalls != 2 {
+		t.Fatalf("Paste did not sync sibling bound editor: data=%v inp1=%q inp2=%q obs=%d",
+			r.Data["shared"], r.State["inp1"].Value, r.State["inp2"].Value, observerCalls)
+	}
+
+	if err := r.Key(tcell.NewEventKey(tcell.KeyCtrlZ, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if r.Data["shared"] != "a" || r.State["inp1"].Value != "a" || r.State["inp2"].Value != "a" || observerCalls != 3 {
+		t.Fatalf("Undo did not sync sibling bound editor: data=%v inp1=%q inp2=%q obs=%d",
+			r.Data["shared"], r.State["inp1"].Value, r.State["inp2"].Value, observerCalls)
+	}
+
+	if err := r.SetFocus("inp2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyEnd, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'z', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if r.Data["shared"] != "az" || r.State["inp1"].Value != "az" || r.State["inp2"].Value != "az" || observerCalls != 4 {
+		t.Fatalf("Edit in second bound editor did not sync first: data=%v inp1=%q inp2=%q obs=%d",
+			r.Data["shared"], r.State["inp1"].Value, r.State["inp2"].Value, observerCalls)
+	}
+
+	rr, err := LoadViewFunc(func(*Runtime) *Node {
+		return Column(
+			&Node{Type: "input", ID: "r1", Props: map[string]any{"bind": "shared"}},
+			&Node{Type: "input", ID: "r2", Props: map[string]any{"bind": "shared"}},
+		).SetID("root")
+	}, map[string]any{"shared": ""}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rr.Close()
+	if err := rr.SetFocus("r1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rr.Key(tcell.NewEventKey(tcell.KeyRune, 'q', 0)); err != nil {
+		t.Fatal(err)
+	}
+	if rr.State["r1"].Value != "q" || rr.State["r2"].Value != "q" {
+		t.Fatalf("reactive bound editors out of sync: r1=%q r2=%q", rr.State["r1"].Value, rr.State["r2"].Value)
+	}
+}

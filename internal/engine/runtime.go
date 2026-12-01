@@ -592,8 +592,11 @@ func (r *Runtime) restore(old *Runtime) {
 		r.State[id] = s
 		if b := str(n, "bind", ""); b != "" {
 			if v, ok := r.Data[b].(string); ok {
-				s.Value = v
-				s.Cursor = max(0, min(s.Cursor, len(graphemes(v))))
+				if v != s.Value {
+					s.Value = v
+					s.Cursor = max(0, min(s.Cursor, len(graphemes(v))))
+					s.Anchor = -1
+				}
 			} else if _, exists := r.Data[b]; !exists {
 				if old != nil && old.Nodes[id] != nil && str(old.Nodes[id], "bind", "") == b {
 					s.Value = ""

@@ -958,6 +958,7 @@ func (r *Runtime) changed(n *Node, s *WidgetState) error {
 			}
 		}
 		if r.inAction {
+			r.syncBoundWidgets()
 			return nil
 		}
 		if r.ViewFunc != nil {
@@ -966,6 +967,7 @@ func (r *Runtime) changed(n *Node, s *WidgetState) error {
 				return err
 			}
 		} else {
+			r.syncBoundWidgets()
 			r.Revision++
 		}
 		if boundKey != "" && (!hadBound || !equalDataVal(oldBound, s.Value)) {
