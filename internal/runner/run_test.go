@@ -571,6 +571,7 @@ func TestSandboxRejectsHostOptions(t *testing.T) {
 		{InitialData: map[string]any{"k": "v"}},
 		{Inline: true, InlineHeight: 5},
 		{FPS: 30},
+		{Control: make(chan ControlMsg)},
 	} {
 		if err := Sandbox(options); err == nil || !strings.Contains(err.Error(), "cannot serialize") {
 			t.Fatal(err)

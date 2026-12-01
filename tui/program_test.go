@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -779,5 +781,17 @@ func TestProgramSetAndRequestRenderAfterQuit(t *testing.T) {
 
 	if err := p.RequestRender(); err == nil || err.Error() != "program stopped" {
 		t.Fatalf("expected RequestRender after stop to return 'program stopped', got %v", err)
+	}
+}
+
+func TestProgramRejectsSandboxBeforeLaunch(t *testing.T) {
+	appFile := filepath.Join(t.TempDir(), "app.lua")
+	if err := os.WriteFile(appFile, []byte(`local ui=require('ui'); return {view=ui.text{id='t',text='ok'}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := tui.NewProgram(tui.WithAppFile(appFile), tui.WithSandbox(), tui.WithCheck())
+	err := p.Run()
+	if err == nil || !strings.Contains(err.Error(), "cannot serialize") {
+		t.Fatalf("expected Program + WithSandbox to fail upfront with cannot serialize error, got: %v", err)
 	}
 }
