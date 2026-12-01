@@ -28,6 +28,27 @@ func FindNode(root *Node, id string) *Node {
 	return nil
 }
 
+func CheckTreeShape(root *Node) error {
+	count := 0
+	var walk func(*Node, int) error
+	walk = func(n *Node, depth int) error {
+		if n == nil {
+			return errors.New("nil node")
+		}
+		count++
+		if count > MaxNodes || depth > MaxDepth {
+			return errors.New("tree exceeds limits")
+		}
+		for _, child := range n.Children {
+			if err := walk(child, depth+1); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return walk(root, 0)
+}
+
 func CloneNode(n *Node) *Node {
 	if n == nil {
 		return nil

@@ -29,6 +29,7 @@ func focusable(n *Node) bool                            { return core.Focusable(
 func cloneValue(v any, depth int) (any, error)          { return core.CloneValue(v) }
 func CopyValue(v any) any                               { return core.CopyValue(v) }
 func cloneNode(n *Node) *Node                           { return core.CloneNode(n) }
+func checkTreeShape(n *Node) error                      { return core.CheckTreeShape(n) }
 func findNode(root *Node, id string) *Node              { return core.FindNode(root, id) }
 func ordered(n *Node) iter.Seq[*Node]                   { return core.Ordered(n) }
 func finite(v float64) bool                             { return core.Finite(v) }

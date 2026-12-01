@@ -34,7 +34,7 @@ func (r *Runtime) navRuntime() *Runtime {
 			continue
 		}
 		if op.Replace {
-			if op.Tree == nil {
+			if checkTreeShape(op.Tree) != nil {
 				continue
 			}
 			var replace func(**Node)

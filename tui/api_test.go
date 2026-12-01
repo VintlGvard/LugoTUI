@@ -1,10 +1,14 @@
 package tui_test
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/VintlGvard/LugoTUI/tui"
 	"github.com/gdamore/tcell/v2"
@@ -195,5 +199,101 @@ func TestPatchAndReplaceAcceptGoInts(t *testing.T) {
 	}
 	if err := r.Replace("child", &tui.Node{Type: "box", ID: "child", Props: map[string]any{"width": 5, "grow": 1}}); err != nil {
 		t.Fatalf("Replace rejected Go int numeric props: %v", err)
+	}
+}
+
+func TestTreeShapeLimitsBeforeClone(t *testing.T) {
+	if mode := os.Getenv("LUGOTUI_TEST_CYCLE"); mode != "" {
+		cycle := tui.Box().SetID("cycle")
+		cycle.Children = append(cycle.Children, cycle)
+		switch mode {
+		case "loadview":
+			if rt, err := tui.LoadView(cycle); err == nil {
+				rt.Close()
+				t.Fatal("LoadView accepted cyclic tree")
+			}
+		case "loadviewfunc":
+			if rt, err := tui.LoadViewFunc(func(*tui.Runtime) *tui.Node { return cycle }); err == nil {
+				rt.Close()
+				t.Fatal("LoadViewFunc accepted cyclic tree")
+			}
+		case "reconcile":
+			rt, err := tui.LoadView(tui.Text("ok").SetID("root"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rt.Close()
+			if err := rt.ReconcileTree(cycle); err == nil {
+				t.Fatal("ReconcileTree accepted cyclic tree")
+			}
+		default:
+			t.Fatalf("unknown mode %q", mode)
+		}
+		return
+	}
+
+	for _, mode := range []string{"loadview", "loadviewfunc", "reconcile"} {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestTreeShapeLimitsBeforeClone$")
+		cmd.Env = append(os.Environ(), "LUGOTUI_TEST_CYCLE="+mode)
+		out, err := cmd.CombinedOutput()
+		cancel()
+		if err != nil {
+			t.Fatalf("%s cyclic tree failed (crashed/timed out): %v\n%s", mode, err, out)
+		}
+	}
+
+	makeChain := func(depth int) *tui.Node {
+		cur := tui.Text("leaf")
+		for i := 0; i < depth; i++ {
+			cur = tui.Box(cur)
+		}
+		return cur
+	}
+	if rt, err := tui.LoadView(makeChain(64)); err != nil {
+		t.Fatalf("boundary depth 64 rejected: %v", err)
+	} else {
+		rt.Close()
+	}
+	if rt, err := tui.LoadView(makeChain(65)); err == nil {
+		rt.Close()
+		t.Fatal("depth 65 accepted")
+	}
+
+	dag := tui.Text("leaf")
+	for i := 0; i < 14; i++ {
+		dag = tui.Column(dag, dag)
+	}
+	if rt, err := tui.LoadView(dag); err == nil {
+		rt.Close()
+		t.Fatal("oversized DAG accepted")
+	}
+	if rt, err := tui.LoadViewFunc(func(*tui.Runtime) *tui.Node { return dag }); err == nil {
+		rt.Close()
+		t.Fatal("LoadViewFunc accepted oversized DAG")
+	}
+
+	rt, err := tui.LoadView(tui.Text("ok").SetID("base"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	if err := rt.ReconcileTree(dag); err == nil {
+		t.Fatal("ReconcileTree accepted oversized DAG")
+	}
+	if rt.Node("base") == nil {
+		t.Fatal("failed ReconcileTree corrupted existing tree")
+	}
+
+	shared := tui.Text("shared")
+	smallDAG := tui.Column(shared, shared).SetID("dag_root")
+	rtDAG, err := tui.LoadView(smallDAG)
+	if err != nil {
+		t.Fatalf("valid small DAG rejected: %v", err)
+	}
+	defer rtDAG.Close()
+	root := rtDAG.Node("dag_root")
+	if root == nil || len(root.Children) != 2 || root.Children[0].ID == root.Children[1].ID {
+		t.Fatalf("valid small DAG not expanded cleanly: %+v", root)
 	}
 }

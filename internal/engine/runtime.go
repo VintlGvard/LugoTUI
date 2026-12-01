@@ -120,6 +120,9 @@ func LoadNode(root *Node, data map[string]any, goActions map[string]func(*Runtim
 	if root == nil {
 		return nil, errors.New("view root is nil")
 	}
+	if err := checkTreeShape(root); err != nil {
+		return nil, err
+	}
 	clonedRoot := cloneNode(root)
 	AutoAssignIDs(clonedRoot)
 	r := &Runtime{
@@ -192,6 +195,9 @@ func sanitizeGoTreeProps(root *Node) error {
 func (r *Runtime) reconcileRoot(next *Node) error {
 	if next == nil {
 		return errors.New("nil view root")
+	}
+	if err := checkTreeShape(next); err != nil {
+		return err
 	}
 	cloned := cloneNode(next)
 	AutoAssignIDs(cloned)
@@ -701,24 +707,7 @@ func (r *Runtime) Commit() error {
 			return fmt.Errorf("operations[%d]: unknown id %q", i+1, op.ID)
 		}
 		if op.Replace {
-			count := 0
-			var checkShape func(*Node, int) error
-			checkShape = func(node *Node, depth int) error {
-				if node == nil {
-					return errors.New("nil node")
-				}
-				count++
-				if count > maxNodes || depth > 64 {
-					return errors.New("tree exceeds limits")
-				}
-				for _, child := range node.Children {
-					if err := checkShape(child, depth+1); err != nil {
-						return err
-					}
-				}
-				return nil
-			}
-			if err := checkShape(op.Tree, 0); err != nil {
+			if err := checkTreeShape(op.Tree); err != nil {
 				return fmt.Errorf("operations[%d]: %w", i+1, err)
 			}
 			var replace func(**Node)
