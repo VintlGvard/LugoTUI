@@ -949,14 +949,14 @@ func (r *Runtime) changed(n *Node, s *WidgetState) error {
 			r.syncBoundWidgets()
 		}
 	}
+	if boundKey != "" {
+		if err := ValidateModel(r.Data); err != nil {
+			restoreBound()
+			return err
+		}
+	}
 	action := str(n, "on_change", "")
 	if action == "" {
-		if boundKey != "" {
-			if err := ValidateModel(r.Data); err != nil {
-				restoreBound()
-				return err
-			}
-		}
 		if r.inAction {
 			r.syncBoundWidgets()
 			return nil

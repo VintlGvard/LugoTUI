@@ -794,3 +794,51 @@ func TestBoundEditorsSyncWithoutOnChange(t *testing.T) {
 		t.Fatalf("reactive bound editors out of sync: r1=%q r2=%q", rr.State["r1"].Value, rr.State["r2"].Value)
 	}
 }
+
+func TestBoundEditorOnChangeCannotExceedModelLimit(t *testing.T) {
+	pad := strings.Repeat("p", MaxText-100)
+	var onChangeErr error
+	var chgCalls int
+	r, err := LoadNode(Column(
+		&Node{Type: "input", ID: "inp", Props: map[string]any{"bind": "txt", "on_change": "chg"}},
+	).SetID("root"), map[string]any{
+		"pad": pad,
+		"txt": "",
+	}, map[string]GoActionFunc{
+		"chg": func(*Runtime, map[string]any) error {
+			chgCalls++
+			return onChangeErr
+		},
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	if err := r.SetFocus("inp"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Paste(strings.Repeat("x", 200)); err == nil {
+		t.Fatal("expected Paste exceeding aggregate model limit to fail")
+	}
+	if err := ValidateModel(r.Data); err != nil {
+		t.Fatalf("model left invalid after failed Paste with on_change: %v", err)
+	}
+	if r.Data["txt"] != "" || r.State["inp"].Value != "" {
+		t.Fatalf("oversized input leaked into model/editor: data=%q state=%q", r.Data["txt"], r.State["inp"].Value)
+	}
+	if err := r.Set("other", "ok"); err != nil {
+		t.Fatalf("subsequent valid Set failed because model stayed oversized: %v", err)
+	}
+
+	onChangeErr = fmt.Errorf("business rejection")
+	if err := r.Paste("ab"); err == nil {
+		t.Fatal("expected business error")
+	}
+	if err := ValidateModel(r.Data); err != nil {
+		t.Fatalf("model invalid after business error: %v", err)
+	}
+	if r.State["inp"].Value != "ab" || chgCalls == 0 {
+		t.Fatalf("ordinary business error altered expected editor retention: val=%q calls=%d", r.State["inp"].Value, chgCalls)
+	}
+}
