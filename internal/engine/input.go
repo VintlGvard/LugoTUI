@@ -800,7 +800,7 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 			if len(items) > 0 {
 				value = items[s.Selected]
 			}
-			return r.Action(str(n, "on_select", ""), map[string]any{"id": n.ID, "index": s.Selected + 1, "value": value})
+			return r.Action(str(n, "on_select", ""), collectionEventPayload(n, s.Selected+1, value))
 		}
 		return nil
 	}
@@ -906,7 +906,7 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 				return nil
 			}
 			s.Selected = index
-			return r.Action(str(hit, "on_select", ""), map[string]any{"id": hit.ID, "index": index + 1, "value": items[index]})
+			return r.Action(str(hit, "on_select", ""), collectionEventPayload(hit, index+1, items[index]))
 		}
 	}
 	if hit.Type == "scroll" {

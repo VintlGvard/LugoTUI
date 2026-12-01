@@ -181,7 +181,7 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 		if n.Type == "filepicker" && e.Modifiers()&tcell.ModCtrl != 0 && len(items) > 0 {
 			it := items[s.Selected]
 			if collectionFileAllowed(n, it) {
-				return true, r.Action(str(n, "on_select", ""), map[string]any{"id": n.ID, "index": it.index, "value": it.value})
+				return true, r.Action(str(n, "on_select", ""), collectionEventPayload(n, it.index, it.value))
 			}
 			return true, nil
 		}
@@ -237,7 +237,7 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 		if changeAction := str(n, "on_change", ""); changeAction != "" {
 			if s.Selected >= 0 && s.Selected < len(items) {
 				it := items[s.Selected]
-				err := r.Action(changeAction, map[string]any{"id": n.ID, "index": it.index, "value": it.value})
+				err := r.Action(changeAction, collectionEventPayload(n, it.index, it.value))
 				if err != nil {
 					s.Selected = oldSelected
 				}
@@ -299,7 +299,7 @@ func (r *Runtime) mouseCollection(n *Node, e *tcell.EventMouse) (bool, error) {
 		if changeAction := str(n, "on_change", ""); changeAction != "" {
 			if s.Selected >= 0 && s.Selected < len(items) {
 				it := items[s.Selected]
-				if err := r.Action(changeAction, map[string]any{"id": n.ID, "index": it.index, "value": it.value}); err != nil {
+				if err := r.Action(changeAction, collectionEventPayload(n, it.index, it.value)); err != nil {
 					s.Selected = oldSelected
 					return true, err
 				}

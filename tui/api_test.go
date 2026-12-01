@@ -362,3 +362,101 @@ func TestActionRollbackRestoresMutatedWidgetState(t *testing.T) {
 			after, before, afterBound, beforeBound, rt.String("bound_key"), rt.Revision(), revBefore, rt.Focus(), focusBefore, observerCalls)
 	}
 }
+
+func TestCollectionPayloadMutationIsolatedFromModelAndTree(t *testing.T) {
+	mutatePayload := func(payload any, fail bool) error {
+		p, _ := payload.(map[string]any)
+		val, _ := p["value"].(map[string]any)
+		if val != nil {
+			val["text"] = "hacked"
+			if children, ok := val["children"].([]any); ok && len(children) > 0 {
+				if child, ok := children[0].(map[string]any); ok {
+					child["text"] = "dirty_child"
+				}
+			}
+		}
+		if fail {
+			return errors.New("reject")
+		}
+		return nil
+	}
+
+	rt, err := tui.LoadView(
+		tui.Column(
+			tui.List().SetID("filt_list").Source("items").Filterable(true).OnSelect("sel_fail").OnChange("chg_fail"),
+			tui.List().SetID("plain_list").Prop("items", []any{
+				map[string]any{"text": "static", "description": "clean"},
+			}).OnSelect("sel_ok"),
+			tui.Tree().SetID("tree_widget").Source("nodes").OnSelect("sel_fail"),
+		).SetID("root"),
+		tui.WithState("items", []any{
+			map[string]any{"text": "first", "description": "clean"},
+			map[string]any{"text": "second", "description": "clean"},
+		}),
+		tui.WithState("nodes", []any{
+			map[string]any{
+				"id":   "n1",
+				"text": "parent",
+				"children": []any{
+					map[string]any{"id": "n1a", "text": "clean_child"},
+				},
+			},
+		}),
+		tui.WithAction("sel_fail", func(_ *tui.Runtime, p any) error { return mutatePayload(p, true) }),
+		tui.WithAction("chg_fail", func(_ *tui.Runtime, p any) error { return mutatePayload(p, true) }),
+		tui.WithAction("sel_ok", func(_ *tui.Runtime, p any) error { return mutatePayload(p, false) }),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+
+	checkItemsClean := func(ctx string) {
+		t.Helper()
+		raw, _ := rt.Model("items").([]any)
+		for i, item := range raw {
+			m := item.(map[string]any)
+			if m["text"] == "hacked" {
+				t.Fatalf("%s: model item %d mutated via payload: %+v", ctx, i, m)
+			}
+		}
+	}
+
+	if err := rt.SetFocus("filt_list"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Key(tcell.NewEventKey(tcell.KeyEnter, 0, 0)); err == nil {
+		t.Fatal("expected on_select error")
+	}
+	checkItemsClean("after failed on_select")
+
+	if err := rt.Key(tcell.NewEventKey(tcell.KeyDown, 0, 0)); err == nil {
+		t.Fatal("expected on_change error")
+	}
+	checkItemsClean("after failed on_change")
+
+	if err := rt.SetFocus("tree_widget"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Key(tcell.NewEventKey(tcell.KeyEnter, 0, 0)); err == nil {
+		t.Fatal("expected tree on_select error")
+	}
+	nodes := rt.Model("nodes").([]any)
+	n1 := nodes[0].(map[string]any)
+	child := n1["children"].([]any)[0].(map[string]any)
+	if n1["text"] != "parent" || child["text"] != "clean_child" {
+		t.Fatalf("tree model mutated via payload: %+v", n1)
+	}
+
+	if err := rt.SetFocus("plain_list"); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Key(tcell.NewEventKey(tcell.KeyEnter, 0, 0)); err != nil {
+		t.Fatalf("plain_list on_select failed: %v", err)
+	}
+	staticItems := rt.Node("plain_list").Props["items"].([]any)
+	staticItem := staticItems[0].(map[string]any)
+	if staticItem["text"] != "static" || staticItem["description"] != "clean" {
+		t.Fatalf("static node item mutated via payload: %+v", staticItem)
+	}
+}

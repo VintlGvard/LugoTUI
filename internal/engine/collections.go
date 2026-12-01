@@ -615,6 +615,13 @@ func collectionFileAllowed(n *Node, it collectionItem) bool {
 	return false
 }
 
+func collectionEventPayload(n *Node, index int, value any) map[string]any {
+	if cloned, err := cloneValue(value, 0); err == nil {
+		value = cloned
+	}
+	return map[string]any{"id": n.ID, "index": index, "value": value}
+}
+
 func (r *Runtime) collectionActivate(n *Node, s *WidgetState, c *collectionState, items []collectionItem) error {
 	if len(items) == 0 {
 		return nil
@@ -629,5 +636,5 @@ func (r *Runtime) collectionActivate(n *Node, s *WidgetState, c *collectionState
 			return nil
 		}
 	}
-	return r.Action(str(n, "on_select", ""), map[string]any{"id": n.ID, "index": it.index, "value": it.value})
+	return r.Action(str(n, "on_select", ""), collectionEventPayload(n, it.index, it.value))
 }
