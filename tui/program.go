@@ -246,6 +246,11 @@ func (p *Program) Run() error {
 }
 
 func (p *Program) sendControl(ctx context.Context, msg runner.ControlMsg) error {
+	select {
+	case <-p.done:
+		return errors.New("program stopped")
+	default:
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -329,6 +334,10 @@ func (p *Program) ReloadContext(ctx context.Context) error {
 
 func (p *Program) PostReload() error {
 	return p.postControl(runner.ControlMsg{Kind: runner.ControlReload})
+}
+
+func (p *Program) RequestRender() error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlRender})
 }
 
 func (p *Program) EnterAltScreen() error {

@@ -681,3 +681,103 @@ func TestReactiveModeRejectsPatchAndConflictingSources(t *testing.T) {
 		t.Fatal("expected conflicting view sources to fail")
 	}
 }
+
+func TestProgramSetAndRequestRenderAfterQuit(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	sim.SetSize(40, 10)
+
+	ready := make(chan struct{})
+	draws := make(chan struct{}, 8)
+	var p *tui.Program
+	p = tui.NewProgram(
+		tui.WithViewFunc(func(rt *tui.Runtime) *tui.Node {
+			return tui.Textf("tick=%d", rt.Int("tick")).SetID("lbl")
+		}),
+		tui.WithScreen(sim),
+		tui.WithState("tick", 0),
+		tui.WithRendererFunc(func(screen tcell.Screen, rt *tui.Runtime, diagnostic string) {
+			rt.Draw(screen, diagnostic)
+			select {
+			case draws <- struct{}{}:
+			default:
+			}
+		}),
+		tui.WithOnReady(func(_ *tui.Runtime) {
+			close(ready)
+		}),
+	)
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- p.Run()
+	}()
+
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for OnReady")
+	}
+
+	if err := p.RequestRender(); err != nil {
+		t.Fatalf("RequestRender while running failed: %v", err)
+	}
+	select {
+	case <-draws:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for RequestRender draw")
+	}
+
+	stopTicker := make(chan struct{})
+	tickerDone := make(chan error, 1)
+	go func() {
+		ticker := time.NewTicker(2 * time.Millisecond)
+		defer ticker.Stop()
+		for i := 1; ; i++ {
+			select {
+			case <-stopTicker:
+				tickerDone <- nil
+				return
+			case <-ticker.C:
+				if err := p.Set("tick", i); err != nil {
+					tickerDone <- err
+					return
+				}
+			}
+		}
+	}()
+
+	p.Quit()
+	if err := <-errCh; err != nil {
+		t.Fatalf("Run() error: %v", err)
+	}
+
+	select {
+	case err := <-tickerDone:
+		if err == nil || err.Error() != "program stopped" {
+			t.Fatalf("expected ticker Set to stop with 'program stopped', got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		close(stopTicker)
+		t.Fatal("ticker Set blocked after Program.Run exited")
+	}
+
+	setDone := make(chan error, 1)
+	go func() {
+		setDone <- p.Set("tick", 999)
+	}()
+	select {
+	case err := <-setDone:
+		if err == nil || err.Error() != "program stopped" {
+			t.Fatalf("expected Set after stop to return 'program stopped', got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Set blocked after Program.Run exited")
+	}
+
+	if err := p.RequestRender(); err == nil || err.Error() != "program stopped" {
+		t.Fatalf("expected RequestRender after stop to return 'program stopped', got %v", err)
+	}
+}

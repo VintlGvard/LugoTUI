@@ -12,6 +12,9 @@ import (
 
 func TestRectSidesAndBorderSides(t *testing.T) {
 	a := Rect{X: 2, Y: 3, W: 10, H: 6}
+	if a.Width() != 10 || a.Height() != 6 {
+		t.Fatalf("Rect Width/Height = (%d, %d), want (10, 6)", a.Width(), a.Height())
+	}
 	b := Rect{X: 5, Y: 4, W: 12, H: 3}
 	if got, want := a.Intersect(b), (Rect{X: 5, Y: 4, W: 7, H: 3}); got != want {
 		t.Fatalf("Intersect = %+v, want %+v", got, want)

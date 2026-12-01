@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-01
+
+### Added
+- **`Program.RequestRender()`**: Added non-blocking `RequestRender()` method on `tui.Program` (backed by `ControlRender` in `internal/runner`) to schedule coalesced redraws from background goroutines.
+- **`Rect.Width()` & `Rect.Height()`**: Added `Width()` and `Height()` helper methods on `core.Rect` (`lugotui.Rect` / `tui.Rect`) alongside existing `W` and `H` fields for consistency with `Canvas`.
+
+### Fixed
+- **Deterministic `sendControl` Stop Check**: Added an upfront non-blocking `<-p.done` check in `Program.sendControl` so calls after `Program.Run()` exits deterministically return `"program stopped"` without enqueuing into `p.control`.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added

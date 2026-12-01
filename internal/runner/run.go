@@ -35,6 +35,7 @@ const (
 	ControlReload
 	ControlQuit
 	ControlAltScreen
+	ControlRender
 )
 
 type ControlMsg struct {
@@ -510,6 +511,8 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 			r.InvalidateScreen()
 			screen.Sync()
 			immediate = true
+		case ControlRender:
+			coalesced = true
 		}
 		if msg.Reply != nil {
 			msg.Reply <- ctrlErr

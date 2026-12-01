@@ -12,6 +12,10 @@ type Rect struct {
 	X, Y, W, H int
 }
 
+func (r Rect) Width() int { return r.W }
+
+func (r Rect) Height() int { return r.H }
+
 func (r Rect) Intersect(other Rect) Rect {
 	x, y := max(r.X, other.X), max(r.Y, other.Y)
 	return Rect{
