@@ -67,7 +67,7 @@ func Focusable(n *Node) bool {
 	if n == nil {
 		return false
 	}
-	return !Flag(n, "disabled") && !Flag(n, "hidden") && (n.Type == "input" || n.Type == "textarea" || n.Type == "button" || n.Type == "list" || n.Type == "scroll" || n.Type == "table" || n.Type == "viewport" || n.Type == "tree" || n.Type == "filepicker" || n.Type == "paginator" || n.Type == "timer" || n.Type == "stopwatch" || n.Type == "help" || n.Type == "cursor" || Flag(n, "focusable") || n.RawKey != nil)
+	return !Flag(n, "disabled") && !Flag(n, "hidden") && (n.Type == "input" || n.Type == "textarea" || n.Type == "button" || n.Type == "list" || n.Type == "scroll" || n.Type == "table" || n.Type == "viewport" || n.Type == "tree" || n.Type == "filepicker" || n.Type == "paginator" || n.Type == "timer" || n.Type == "stopwatch" || n.Type == "help" || n.Type == "cursor" || Flag(n, "focusable") || n.RawKey != nil || n.PasteFn != nil)
 }
 
 func estimateStringBytes(s string) int {

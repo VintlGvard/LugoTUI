@@ -104,6 +104,7 @@ type Node struct {
 	InlineActions       map[string]any
 	CustomPaint         func(c Canvas)
 	RawKey              func(e *tcell.EventKey) bool
+	PasteFn             func(text string) bool
 }
 
 type NodeError struct {

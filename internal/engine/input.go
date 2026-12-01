@@ -1034,6 +1034,9 @@ func (r *Runtime) Paste(text string) error {
 	}
 	r.ReconcileFocus()
 	n := r.Nodes[r.Focus]
+	if n != nil && !flag(n, "disabled") && n.PasteFn != nil && n.PasteFn(text) {
+		return nil
+	}
 	if n == nil || (n.Type != "input" && n.Type != "textarea") {
 		return nil
 	}

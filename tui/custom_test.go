@@ -3,6 +3,7 @@ package tui_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/VintlGvard/LugoTUI/tui"
 	"github.com/gdamore/tcell/v2"
@@ -234,5 +235,64 @@ func TestOnRawKeyInterception(t *testing.T) {
 	}
 	if !rawHandled {
 		t.Fatalf("expected OnRawKey to intercept and handle rune 'x'")
+	}
+}
+
+func TestOnPasteInterception(t *testing.T) {
+	pastedCh := make(chan string, 1)
+	customWidget := tui.Custom(func(c tui.Canvas) {
+		c.Print(0, 0, "Paste target")
+	}).SetID("custom_paste").OnPaste(func(text string) bool {
+		pastedCh <- text
+		return true
+	})
+
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	sim.SetSize(40, 5)
+
+	ready := make(chan struct{})
+	p := tui.NewProgram(
+		tui.WithView(customWidget),
+		tui.WithScreen(sim),
+		tui.WithPaste(true),
+		tui.WithOnReady(func(rt *tui.Runtime) {
+			if rt.Focus() != "custom_paste" {
+				t.Errorf("expected focus on custom_paste, got %q", rt.Focus())
+			}
+			close(ready)
+		}),
+	)
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- p.Run()
+	}()
+
+	select {
+	case <-ready:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for OnReady")
+	}
+
+	sim.PostEventWait(tcell.NewEventPaste(true))
+	sim.PostEventWait(tcell.NewEventKey(tcell.KeyRune, 'h', 0))
+	sim.PostEventWait(tcell.NewEventKey(tcell.KeyRune, 'i', 0))
+	sim.PostEventWait(tcell.NewEventPaste(false))
+
+	select {
+	case got := <-pastedCh:
+		if got != "hi" {
+			t.Fatalf("expected OnPaste to receive %q, got %q", "hi", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for OnPaste")
+	}
+
+	p.Quit()
+	if err := <-errCh; err != nil {
+		t.Fatalf("Run() error: %v", err)
 	}
 }

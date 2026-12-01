@@ -134,6 +134,11 @@ func (n *Node) OnRawKey(keyFn func(e *tcell.EventKey) bool) *Node {
 	return n
 }
 
+func (n *Node) OnPaste(pasteFn func(text string) bool) *Node {
+	n.PasteFn = pasteFn
+	return n
+}
+
 func (n *Node) FG(color string) *Node        { return n.Prop("fg", color) }
 func (n *Node) BG(color string) *Node        { return n.Prop("bg", color) }
 func (n *Node) Color(fg, bg string) *Node    { return n.Prop("fg", fg).Prop("bg", bg) }
