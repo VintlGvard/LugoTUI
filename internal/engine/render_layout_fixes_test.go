@@ -342,3 +342,60 @@ return {
 
 	_ = core.Sides{}
 }
+
+type countingScreen struct {
+	tcell.SimulationScreen
+	setCalls int
+}
+
+func (c *countingScreen) SetContent(x, y int, mainc rune, combc []rune, style tcell.Style) {
+	c.setCalls++
+	c.SimulationScreen.SetContent(x, y, mainc, combc, style)
+}
+
+func TestInvalidateScreenForcesFullRedraw(t *testing.T) {
+	r, err := LoadNode(Column(Text("HELLO WORLD").SetID("t")).SetID("root"), nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(20, 5)
+	cs := &countingScreen{SimulationScreen: sim}
+
+	r.Draw(cs, "")
+	if cs.setCalls == 0 {
+		t.Fatal("expected initial Draw to write cells")
+	}
+
+	sim.SetContent(2, 0, 'X', nil, tcell.StyleDefault)
+	cs.setCalls = 0
+	r.Draw(cs, "")
+	if cs.setCalls != 0 {
+		t.Fatalf("expected unchanged diff Draw to skip writes, got %d", cs.setCalls)
+	}
+	if ch, _, _, _ := sim.GetContent(2, 0); ch != 'X' {
+		t.Fatalf("expected corrupted interior cell before InvalidateScreen, got %q", ch)
+	}
+
+	r.InvalidateScreen()
+	cs.setCalls = 0
+	r.Draw(cs, "")
+	if ch, _, _, _ := sim.GetContent(2, 0); ch != 'L' {
+		t.Fatalf("InvalidateScreen + Draw did not restore interior cell: got %q, want 'L'", ch)
+	}
+	if cs.setCalls == 0 {
+		t.Fatal("expected InvalidateScreen + Draw to flush cells")
+	}
+
+	cs.setCalls = 0
+	r.Draw(cs, "")
+	if cs.setCalls != 0 {
+		t.Fatalf("expected subsequent Draw without InvalidateScreen to diff with 0 writes, got %d", cs.setCalls)
+	}
+}

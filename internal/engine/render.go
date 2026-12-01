@@ -62,7 +62,7 @@ func (cb *cellBuffer) begin(s tcell.Screen, w, h int) {
 	cb.Screen = s
 	w, h = max(0, w), max(0, h)
 	size := w * h
-	needReset := cb.lastScreen != s || cb.w != w || cb.h != h || len(cb.front) != size
+	needReset := cb.forceAll || cb.lastScreen != s || cb.w != w || cb.h != h || len(cb.front) != size
 	if !needReset && size > 0 {
 		mc0, _, st0, _ := s.GetContent(0, 0)
 		mcN, _, stN, _ := s.GetContent(w-1, h-1)
@@ -147,6 +147,7 @@ func (cb *cellBuffer) flush(s tcell.Screen) bool {
 			s.SetContent(x, y, c.mainc, comb, c.style)
 		}
 	}
+	cb.forceAll = false
 	return changed
 }
 
