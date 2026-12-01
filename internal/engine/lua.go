@@ -245,7 +245,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 				}
 			}
 		}
-		if len(r.Events) >= 256 {
+		if len(r.Events) >= maxHostEvents {
 			L.RaiseError("host event queue full")
 		}
 		r.Events = append(r.Events, HostEvent{action, v})
@@ -294,7 +294,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	L.SetField(ui, "enter_alt_screen", L.NewFunction(func(_ *lua.LState) int {
 		r.AltScreen = true
 		r.Inline = false
-		if len(r.Events) < 256 {
+		if len(r.Events) < maxHostEvents {
 			r.Events = append(r.Events, HostEvent{Action: "__alt_screen", Payload: true})
 		}
 		return 0
@@ -302,7 +302,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	L.SetField(ui, "exit_alt_screen", L.NewFunction(func(_ *lua.LState) int {
 		r.AltScreen = false
 		r.Inline = true
-		if len(r.Events) < 256 {
+		if len(r.Events) < maxHostEvents {
 			r.Events = append(r.Events, HostEvent{Action: "__alt_screen", Payload: false})
 		}
 		return 0

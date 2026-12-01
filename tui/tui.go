@@ -401,7 +401,10 @@ func (r *Runtime) On(action string, handler ActionHandler) *Runtime {
 }
 
 func (r *Runtime) Emit(action string, payload any) {
-	r.runtime.Events = append(r.runtime.Events, HostEvent{Action: action, Payload: engine.CopyValue(payload)})
+	if r == nil || r.runtime == nil {
+		return
+	}
+	r.runtime.Emit(action, payload)
 }
 
 func (r *Runtime) ReconcileTree(root *Node) error {

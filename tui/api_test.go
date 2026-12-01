@@ -460,3 +460,51 @@ func TestCollectionPayloadMutationIsolatedFromModelAndTree(t *testing.T) {
 		t.Fatalf("static node item mutated via payload: %+v", staticItem)
 	}
 }
+
+func TestHostEventQueueLimitEnforcedAcrossActionAndEmit(t *testing.T) {
+	noop := tui.WithOnEvent(func(*tui.Runtime, tui.HostEvent) error { return nil })
+
+	rtAction, err := tui.LoadView(tui.Text("ok").SetID("root"), noop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rtAction.Close()
+
+	for i := 0; i < 256; i++ {
+		if err := rtAction.Action("host.ev", map[string]any{"i": i}); err != nil {
+			t.Fatalf("action %d failed: %v", i, err)
+		}
+	}
+	if err := rtAction.Action("host.ev", map[string]any{"i": 256}); err == nil {
+		t.Fatal("257th fallback Action bypassed 256 host event limit")
+	}
+	if got := len(rtAction.DrainEvents()); got != 256 {
+		t.Fatalf("drained %d events, want 256", got)
+	}
+	if err := rtAction.Action("host.after", nil); err != nil {
+		t.Fatalf("action after drain failed: %v", err)
+	}
+	if got := len(rtAction.DrainEvents()); got != 1 {
+		t.Fatalf("expected 1 event after drain, got %d", got)
+	}
+
+	rtEmit, err := tui.LoadView(tui.Text("ok").SetID("root"), noop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rtEmit.Close()
+
+	for i := 0; i < 260; i++ {
+		rtEmit.Emit("emit.ev", map[string]any{"i": i})
+	}
+	if err := rtEmit.Action("host.after_emit", nil); err == nil {
+		t.Fatal("fallback Action accepted event when Emit filled queue")
+	}
+	if got := len(rtEmit.DrainEvents()); got != 256 {
+		t.Fatalf("Emit bypassed 256 host event limit: got %d events", got)
+	}
+	rtEmit.Emit("emit.after_drain", nil)
+	if got := rtEmit.DrainEvents(); len(got) != 1 || got[0].Action != "emit.after_drain" {
+		t.Fatalf("Emit after drain unexpected: %+v", got)
+	}
+}

@@ -549,7 +549,34 @@ func (r *Runtime) Close() {
 	}
 }
 
+const maxHostEvents = 256
+
 func (r *Runtime) DrainEvents() []HostEvent { events := r.Events; r.Events = nil; return events }
+
+func (r *Runtime) EnqueueEvent(action string, payload any) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if action == "" {
+		return errors.New("empty event action")
+	}
+	if len(r.Events) >= maxHostEvents {
+		return errors.New("host event queue full")
+	}
+	cloned, err := cloneValue(payload, 0)
+	if err != nil {
+		return err
+	}
+	r.Events = append(r.Events, HostEvent{Action: action, Payload: cloned})
+	return nil
+}
+
+func (r *Runtime) Emit(action string, payload any) {
+	if r.isClosed() || action == "" || len(r.Events) >= maxHostEvents {
+		return
+	}
+	r.Events = append(r.Events, HostEvent{Action: action, Payload: CopyValue(payload)})
+}
 
 func Demo() string { return assets.DemoSource }
 
@@ -916,11 +943,9 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 		ranAny = true
 	}
 	if !ranAny && r.AllowHostActions {
-		clonedEvent, err := cloneValue(event, 0)
-		if err != nil {
+		if err := r.EnqueueEvent(name, event); err != nil {
 			return err
 		}
-		r.Events = append(r.Events, HostEvent{Action: name, Payload: clonedEvent})
 	}
 	if e := ValidateModel(r.Data); e != nil {
 		return e
