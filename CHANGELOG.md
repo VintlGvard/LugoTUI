@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-02
+
+### Fixed
+- **Pre-Clone Tree Shape & Atomic Transactions**: Validated tree node/depth limits via `core.CheckTreeShape` before cloning in `Commit` and `ValidateTree`; rolled back `WidgetState` (preserving editor cursor/selection and bound editor synchronization across `Set`, `Update`, `Action`, and non-`on_change` edits), deferred `notifyState` notifications until transaction commit, validated aggregate model limits before `on_change` commits, cloned collection item payloads before dispatching Go actions, and iteratively snapshotted deep Lua tables, non-string table keys, and nested upvalues in `Action` (bounded by `maxLuaSnapshotEntries`).
+- **Action Registry, Reload & Event Queue Bounds**: Scoped removed inline action cleanup without colliding on shared prefixes (`SetInlineAction`), bounded `Action` / `Emit` / `EnqueueEvent` host event queues to `maxHostEvents` (256), returned an independent candidate runtime wrapper on Go `Reload` / `reloadGoRuntime`, and routed `Runtime.On` handlers to the active reloaded wrapper.
+- **Render, Layout & Snapshot Consistency**: Invalidated `layoutValid` on tree/state mutations until re-laid out, inherited ancestor `hidden` visibility in `Runtime.Snapshot()`, preserved `InvalidateScreen` full-redraw tracking across `cellBuffer.begin`, synchronized cached layout text and draw/snapshot geometry on `Runtime.Layout`, restricted collection mouse clicks to rendered page rows, skipped hidden subtrees during unfocused keymap fallback, and normalized CRLF line breaks in `paintViewport`.
+- **IPC, Runner Watcher & Sandbox Contracts**: Rejected imperative `ApplyJSON` operations in reactive `ViewFunc` mode, anchored hot-reload `fileStamp` tracking to the initial loaded file even on identical-timestamp modifications, and rejected non-nil `Program` control channels in `Sandbox` before launch.
+- **Documentation Accuracy**: Clarified 60-node bundled demo vs. 300-node synthetic benchmark attributions in `README.md` and `docs/benchmarks.md`, documented `Commit` cloning, 1 MiB Lua source limits, and `internal/core` / `internal/text` layout in `docs/architecture.md`.
+
 ## [0.3.2] - 2026-12-01
 
 ### Added

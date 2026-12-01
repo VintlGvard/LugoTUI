@@ -32,6 +32,15 @@ internal/engine/
   transport.go             Unix socket, JSON operations and snapshots
   tasks.go                 worker lifecycle, cancellation and timer-first debouncing
   *_test.go                engine unit tests, widgets, layout, limits and transport
+internal/core/
+  node.go                  chainable Node builder setters
+  tree.go                  node types, property validation, tree shape limits and cloning
+  types.go                 core geometry, styles, WidgetState, focus/layout types
+  values.go                numeric, dimension, value cloning and JSON helpers
+  core_test.go             core tree, validation and value tests
+internal/text/
+  text.go                  Unicode width, grapheme stepping, wrapping and byte/grapheme offsets
+  wrap_test.go             text wrapping and width tests
 internal/assets/
   demo.lua                 bundled catalog Lua source
   assets.go                embed.FS and string exports for embedded resources
@@ -50,7 +59,8 @@ internal/runner/
 Users import `github.com/VintlGvard/LugoTUI` (root facade) or `github.com/VintlGvard/LugoTUI/tui`. Dependencies are strictly one-way:
 - Public facade (`lugotui` / `tui`) depends on `internal/runner` and `internal/engine`.
 - `internal/runner` depends on `internal/engine`.
-- `internal/engine` embeds assets via `internal/assets`.
+- `internal/engine` depends on `internal/core`, `internal/text`, and embeds assets via `internal/assets`.
+- `internal/core` depends on `internal/text`.
 - `internal/engine` does **not** parse CLI flags, open application files, subscribe to OS signals, or own the terminal loop.
 - Engine modules remain in one package because they share the same mutable node tree and single-goroutine ownership.
 - The public runtime wraps the private engine; getters return detached data copies, and mutations use validated methods.
