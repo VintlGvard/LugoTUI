@@ -969,6 +969,7 @@ func (r *Runtime) changed(n *Node, s *WidgetState) error {
 		} else {
 			r.syncBoundWidgets()
 			r.Revision++
+			r.layoutValid = false
 		}
 		if boundKey != "" && (!hadBound || !equalDataVal(oldBound, s.Value)) {
 			r.notifyState(boundKey, oldBound, s.Value)

@@ -343,6 +343,7 @@ func (r *Runtime) Set(key string, value any) error {
 		}
 	} else {
 		r.Revision++
+		r.layoutValid = false
 	}
 	if !existed || !equalDataVal(oldVal, cloned) {
 		r.notifyState(key, oldVal, cloned)
@@ -396,6 +397,7 @@ func (r *Runtime) Update(patch map[string]any) error {
 		}
 	} else {
 		r.Revision++
+		r.layoutValid = false
 	}
 	for k := range patch {
 		oldVal := oldData[k]
@@ -880,6 +882,9 @@ func (r *Runtime) Commit() error {
 			}
 		}
 	}
+	if len(r.Staged) > 0 {
+		candidate.layoutValid = false
+	}
 	candidate.Revision++
 	*r = candidate
 	return nil
@@ -990,6 +995,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	}
 	r.syncBoundWidgets()
 	r.Revision = oldRevision + 1
+	r.layoutValid = false
 	committed = true
 	if len(r.StateObservers) > 0 {
 		for k, v := range r.Data {

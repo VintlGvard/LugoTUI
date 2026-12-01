@@ -336,6 +336,7 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 		Visible, Enabled, Focusable bool
 		Children                    []string
 	}
+	layoutValid := r.layoutValid && r.lastLayoutRev == r.Revision && r.lastScrollDigest == r.scrollDigest()
 	items := []item{}
 	var walk func(*Node, bool)
 	walk = func(n *Node, ancestorHidden bool) {
@@ -343,7 +344,7 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 			return
 		}
 		hidden := ancestorHidden || flag(n, "hidden")
-		vis := !hidden && (!r.layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
+		vis := !hidden && (!layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
 		i := item{
 			ID:        n.ID,
 			Type:      n.Type,
@@ -367,5 +368,5 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 		LayoutValid     bool
 		Focus           string
 		Nodes           []item
-	}{1, r.Revision, r.layoutValid, r.Focus, items})
+	}{1, r.Revision, layoutValid, r.Focus, items})
 }

@@ -253,3 +253,95 @@ func TestSnapshotInheritsHiddenFromAncestors(t *testing.T) {
 		t.Fatalf("expected hidden subtree invisible after Draw: %+v", vis)
 	}
 }
+
+func TestSnapshotLayoutValidInvalidatedBeforeNextDraw(t *testing.T) {
+	r, err := LoadNode(Column(
+		Box(Button("Reveal").SetID("rev_btn")).SetID("box").Prop("hidden", true),
+		Text("old").SetID("lbl").Prop("bind", "txt"),
+		Scroll(
+			Text("a").SetID("sa").Height(1),
+			Text("b").SetID("sb").Height(1),
+		).SetID("scr").Height(1),
+	).SetID("root"), map[string]any{"txt": "old"}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(40, 10)
+	r.Draw(s, "")
+
+	readSnap := func() (bool, map[string]bool) {
+		t.Helper()
+		b, err := r.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snap struct {
+			LayoutValid bool
+			Nodes       []struct {
+				ID      string
+				Visible bool
+			}
+		}
+		if err := json.Unmarshal(b, &snap); err != nil {
+			t.Fatal(err)
+		}
+		m := make(map[string]bool, len(snap.Nodes))
+		for _, n := range snap.Nodes {
+			m[n.ID] = n.Visible
+		}
+		return snap.LayoutValid, m
+	}
+
+	if valid, _ := readSnap(); !valid {
+		t.Fatal("expected LayoutValid=true after Draw")
+	}
+
+	if err := r.Patch("box", map[string]any{"hidden": false}); err != nil {
+		t.Fatal(err)
+	}
+	valid, vis := readSnap()
+	if valid {
+		t.Fatal("expected LayoutValid=false immediately after Patch before next Draw")
+	}
+	if !vis["box"] || !vis["rev_btn"] {
+		t.Fatalf("expected unhidden subtree visible in pre-Draw snapshot: %+v", vis)
+	}
+
+	r.Draw(s, "")
+	if valid, _ := readSnap(); !valid {
+		t.Fatal("expected LayoutValid=true after redraw")
+	}
+
+	if err := r.Set("txt", "updated text"); err != nil {
+		t.Fatal(err)
+	}
+	if valid, _ := readSnap(); valid {
+		t.Fatal("expected LayoutValid=false after retained Set before next Draw")
+	}
+
+	r.Draw(s, "")
+	if err := r.Replace("lbl", Text("replaced").SetID("lbl")); err != nil {
+		t.Fatal(err)
+	}
+	if valid, _ := readSnap(); valid {
+		t.Fatal("expected LayoutValid=false after Replace before next Draw")
+	}
+
+	r.Draw(s, "")
+	if err := r.SetFocus("scr"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyDown, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if valid, _ := readSnap(); valid {
+		t.Fatal("expected LayoutValid=false after Scroll change before next Draw")
+	}
+}
