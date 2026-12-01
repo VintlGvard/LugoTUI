@@ -240,7 +240,7 @@ func main() {
 | --- | --- |
 | Max Tree Nodes | 4,096 nodes |
 | Max Tree Depth | 64 levels |
-| Max Lua Script Size | 1 MiB + 1 byte (startup & reload) |
+| Max Lua Script Size | 1 MiB (1,048,576 bytes; startup & reload) |
 | Max Model Storage | 1 MiB serialized / 1,024 keys |
 | Max Pending Host Events | 256 events |
 | Max Undo Stack | 64 entries (~1 MiB total) |
@@ -287,7 +287,7 @@ BenchmarkTextareaCachedDraw-12    	    6106	    194894 ns/op	       0 B/op	     
 ```
 
 #### Technical Rationale for Performance
-1. **In-Memory Retained Tree:** Direct pointer traversal (`*Node`) eliminates IPC and JSON serialization overhead during frame updates. Tree mutations clone only modified subtrees transactionally.
+1. **In-Memory Retained Tree:** Direct pointer traversal (`*Node`) eliminates IPC and JSON serialization overhead during frame updates. Tree mutations clone the candidate tree transactionally before committing.
 2. **Zero Reflection in Hot Paths:** Traversal, layout calculations, and rendering use typed switch dispatch and fast property accessors without Go runtime `reflect.Value` costs.
 3. **Double-Buffered Cell Diffing (`cellBuffer` + `tcell`):** Writes characters to an in-memory double-buffer diff matrix. Only mutated cells are sent to `tcell` and emitted over stdout as terminal escape sequences.
 4. **Layout Dirty Cache:** Unchanged frames skip expensive Flexbox calculations via `scrollDigest` and `layoutValid` state tracking.
