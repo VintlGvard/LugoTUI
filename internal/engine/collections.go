@@ -536,6 +536,10 @@ func collectionPageSize(n *Node, cr Rect) int {
 	return max(1, cr.H)
 }
 
+func collectionVisiblePage(n *Node, body Rect, stride int) int {
+	return min(collectionPageSize(n, body), max(1, body.H/stride))
+}
+
 func collectionBody(n *Node, cr Rect) Rect {
 	if n.Type == "table" {
 		if collectionOption(n, "show_header", true) {

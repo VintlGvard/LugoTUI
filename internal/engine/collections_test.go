@@ -397,3 +397,112 @@ func TestViewportCRLFMatchesLF(t *testing.T) {
 		t.Fatalf("expected highlight reverse attribute on CRLF viewport, got rev=%v rows=%q", rev, crlfHL)
 	}
 }
+
+func TestCollectionMouseIgnoresClicksBeyondRenderedPage(t *testing.T) {
+	items := make([]string, 10)
+	for i := range items {
+		items[i] = string(rune('A' + i))
+	}
+	var chgCalls, selCalls int
+	r, err := LoadNode(Column(
+		List(items...).SetID("lst").
+			Prop("filterable", true).
+			Prop("page_size", 2).
+			Prop("show_title", false).
+			Prop("show_status", false).
+			Prop("show_help", false).
+			Prop("show_pagination", false).
+			OnChange("chg").
+			OnSelect("sel").
+			Size(20, 8),
+	).SetID("root"), nil, map[string]GoActionFunc{
+		"chg": func(*Runtime, map[string]any) error { chgCalls++; return nil },
+		"sel": func(*Runtime, map[string]any) error { selCalls++; return nil },
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(20, 8)
+	r.Draw(s, "")
+
+	click := func(x, y int) {
+		t.Helper()
+		if err := r.Mouse(tcell.NewEventMouse(x, y, tcell.Button1, 0)); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.Mouse(tcell.NewEventMouse(x, y, tcell.ButtonNone, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	click(1, 2)
+	if r.State["lst"].Selected != 1 || chgCalls != 1 || selCalls != 1 {
+		t.Fatalf("click on 2nd rendered row failed: selected=%d chg=%d sel=%d", r.State["lst"].Selected, chgCalls, selCalls)
+	}
+
+	chgCalls, selCalls = 0, 0
+	click(1, 3)
+	if r.State["lst"].Selected != 1 || chgCalls != 0 || selCalls != 0 {
+		t.Fatalf("click below rendered page selected hidden row: selected=%d chg=%d sel=%d", r.State["lst"].Selected, chgCalls, selCalls)
+	}
+
+	r.State["lst"].Scroll = 3
+	r.State["lst"].Selected = 3
+	r.Draw(s, "")
+	chgCalls, selCalls = 0, 0
+	click(1, 3)
+	if r.State["lst"].Selected != 3 || chgCalls != 0 || selCalls != 0 {
+		t.Fatalf("scrolled click below rendered page selected hidden row: selected=%d chg=%d sel=%d", r.State["lst"].Selected, chgCalls, selCalls)
+	}
+
+	r2, err := LoadNode(Column(
+		List().SetID("desc_lst").
+			Prop("filterable", true).
+			Prop("show_title", false).
+			Prop("show_status", false).
+			Prop("show_help", false).
+			Prop("show_pagination", false).
+			Prop("items", []any{
+				map[string]any{"text": "one", "description": "d1"},
+				map[string]any{"text": "two", "description": "d2"},
+				map[string]any{"text": "three", "description": "d3"},
+			}).
+			OnChange("chg").
+			OnSelect("sel").
+			Size(20, 4),
+	).SetID("root"), nil, map[string]GoActionFunc{
+		"chg": func(*Runtime, map[string]any) error { chgCalls++; return nil },
+		"sel": func(*Runtime, map[string]any) error { selCalls++; return nil },
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r2.Close()
+	s.SetSize(20, 4)
+	r2.Draw(s, "")
+
+	chgCalls, selCalls = 0, 0
+	if err := r2.Mouse(tcell.NewEventMouse(1, 2, tcell.Button1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	_ = r2.Mouse(tcell.NewEventMouse(1, 2, tcell.ButtonNone, 0))
+	if r2.State["desc_lst"].Selected != 0 || selCalls != 1 {
+		t.Fatalf("click on visible description row failed: selected=%d sel=%d", r2.State["desc_lst"].Selected, selCalls)
+	}
+
+	chgCalls, selCalls = 0, 0
+	if err := r2.Mouse(tcell.NewEventMouse(1, 3, tcell.Button1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	_ = r2.Mouse(tcell.NewEventMouse(1, 3, tcell.ButtonNone, 0))
+	if r2.State["desc_lst"].Selected != 0 || chgCalls != 0 || selCalls != 0 {
+		t.Fatalf("click on unrendered trailing stride row selected item: selected=%d chg=%d sel=%d", r2.State["desc_lst"].Selected, chgCalls, selCalls)
+	}
+}

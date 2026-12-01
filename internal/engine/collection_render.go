@@ -213,7 +213,7 @@ func (r *Runtime) paintCollection(screen tcell.Screen, n *Node, st tcell.Style, 
 	items := r.collectionItems(n, c)
 	body := collectionBody(n, cr)
 	stride := collectionStride(n, items)
-	page := min(collectionPageSize(n, body), max(1, body.H/stride))
+	page := collectionVisiblePage(n, body, stride)
 	collectionReveal(s, len(items), page)
 	if n.Type == "table" {
 		c.X = max(0, min(c.X, max(0, tableTotalWidth(n)-body.W)))

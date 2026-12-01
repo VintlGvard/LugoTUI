@@ -19,7 +19,7 @@ func (r *Runtime) keyCollection(n *Node, e *tcell.EventKey) (bool, error) {
 	s, c := r.collectionState(n)
 	items := r.collectionItems(n, c)
 	body := collectionBody(n, contentRect(n))
-	page := min(collectionPageSize(n, body), max(1, body.H/collectionStride(n, items)))
+	page := collectionVisiblePage(n, body, collectionStride(n, items))
 	if c.Editing && (n.Type == "list" || n.Type == "filepicker") {
 		old := c.Query
 		switch e.Key() {
@@ -281,8 +281,11 @@ func (r *Runtime) mouseCollection(n *Node, e *tcell.EventMouse) (bool, error) {
 		return true, nil
 	}
 	items := r.collectionItems(n, c)
-	index := s.Scroll + (y-body.Y)/collectionStride(n, items)
-	if index >= len(items) {
+	stride := collectionStride(n, items)
+	page := collectionVisiblePage(n, body, stride)
+	row := (y - body.Y) / stride
+	index := s.Scroll + row
+	if row < 0 || row >= page || row*stride >= body.H || index >= len(items) {
 		return true, nil
 	}
 	oldSelected := s.Selected
