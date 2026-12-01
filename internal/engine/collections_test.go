@@ -336,3 +336,64 @@ func BenchmarkViewportCachedLines(b *testing.B) {
 		_ = cachedViewportLines(c, text, 40, true)
 	}
 }
+
+func TestViewportCRLFMatchesLF(t *testing.T) {
+	renderViewport := func(txt string, h int, scrollEnd bool, hl ...HighlightSpan) ([]string, bool) {
+		t.Helper()
+		r, err := LoadNode(Column(
+			Viewport(txt, hl...).SetID("vp").Prop("show_line_numbers", true).Prop("soft_wrap", true).Size(30, h),
+		).SetID("root"), nil, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		s := tcell.NewSimulationScreen("UTF-8")
+		if err := s.Init(); err != nil {
+			t.Fatal(err)
+		}
+		defer s.Fini()
+		s.SetSize(30, h)
+		if scrollEnd {
+			if err := r.SetFocus("vp"); err != nil {
+				t.Fatal(err)
+			}
+			r.Draw(s, "")
+			if err := r.Key(tcell.NewEventKey(tcell.KeyRune, 'G', 0)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.Draw(s, "")
+		rows := make([]string, h)
+		hasReverse := false
+		for y := 0; y < h; y++ {
+			var b strings.Builder
+			for x := 0; x < 30; x++ {
+				ch, _, st, _ := s.GetContent(x, y)
+				_, _, attrs := st.Decompose()
+				if attrs&tcell.AttrReverse != 0 {
+					hasReverse = true
+				}
+				b.WriteRune(ch)
+			}
+			rows[y] = strings.TrimRight(b.String(), " ")
+		}
+		return rows, hasReverse
+	}
+
+	lf, _ := renderViewport("alpha\nbeta\ngamma", 5, false)
+	crlf, _ := renderViewport("alpha\r\nbeta\r\ngamma", 5, false)
+	if strings.Join(lf, "|") != strings.Join(crlf, "|") {
+		t.Fatalf("CRLF render mismatch:\nLF:   %q\nCRLF: %q", lf, crlf)
+	}
+
+	lfEnd, _ := renderViewport("alpha\nbeta\ngamma", 2, true)
+	crlfEnd, _ := renderViewport("alpha\r\nbeta\r\ngamma", 2, true)
+	if strings.Join(lfEnd, "|") != strings.Join(crlfEnd, "|") {
+		t.Fatalf("CRLF scrolled render mismatch:\nLF:   %q\nCRLF: %q", lfEnd, crlfEnd)
+	}
+
+	crlfHL, rev := renderViewport("alpha\r\nbeta\r\ngamma", 5, false, HighlightSpan{Start: 7, End: 10})
+	if !rev || len(crlfHL) == 0 {
+		t.Fatalf("expected highlight reverse attribute on CRLF viewport, got rev=%v rows=%q", rev, crlfHL)
+	}
+}

@@ -168,7 +168,7 @@ func (r *Runtime) paintViewport(screen tcell.Screen, n *Node, s *WidgetState, c 
 	gs := graphemes(text)
 	x, y := 0, 0
 	for i, g := range gs {
-		if g == "\n" {
+		if g == "\n" || g == "\r\n" {
 			x = 0
 			y++
 			continue
