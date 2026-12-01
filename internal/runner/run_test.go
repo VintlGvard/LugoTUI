@@ -280,6 +280,57 @@ func TestFileWatcherAutoReload(t *testing.T) {
 	}
 }
 
+func TestFileWatcherReloadsChangesMadeDuringOnReady(t *testing.T) {
+	dir := t.TempDir()
+	appFile := filepath.Join(dir, "app.lua")
+	v1 := "local ui=require('ui'); return {view=ui.text{id='t',text='version-one'}}"
+	v2 := "local ui=require('ui'); return {view=ui.text{id='t',text='version-two-updated-from-ready'}}"
+	if err := os.WriteFile(appFile, []byte(v1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := &observedScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8"), shows: make(chan string, 128)}
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	s.SetSize(60, 8)
+	done := make(chan error, 1)
+	go func() {
+		done <- RunOptions(Options{
+			AppFile:      appFile,
+			Screen:       s,
+			ReservedKeys: testKeys(),
+			OnReady: func(*engine.Runtime) {
+				tmp := appFile + ".tmp"
+				if err := os.WriteFile(tmp, []byte(v2), 0600); err != nil {
+					t.Errorf("write tmp: %v", err)
+					return
+				}
+				if err := os.Rename(tmp, appFile); err != nil {
+					t.Errorf("rename tmp: %v", err)
+				}
+			},
+		})
+	}()
+	defer func() {
+		s.PostEventWait(tcell.NewEventKey(tcell.KeyExit, 0, 0))
+		if err := receive(t, done); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	deadline := time.After(1500 * time.Millisecond)
+	for {
+		select {
+		case frame := <-s.shows:
+			if strings.Contains(frame, "version-two-updated-from-ready") {
+				return
+			}
+		case <-deadline:
+			t.Fatal("file watcher missed update made before watcher started")
+		}
+	}
+}
+
 func TestReadSource(t *testing.T) {
 	path := t.TempDir() + "/app.lua"
 	for _, size := range []int{0, 1 << 20, 1<<20 + 1} {

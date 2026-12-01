@@ -173,9 +173,10 @@ func RunOptions(options Options) error {
 	}
 	allowHost := options.AllowHostActions || options.OnEvent != nil || len(options.Middlewares) > 0
 	var (
-		r          *engine.Runtime
-		err        error
-		loadSource func() (string, error)
+		r            *engine.Runtime
+		err          error
+		loadSource   func() (string, error)
+		initialStamp fileStamp
 	)
 	switch {
 	case options.ViewFunc != nil:
@@ -195,7 +196,11 @@ func RunOptions(options Options) error {
 			return readSource(options.AppFile)
 		}
 		var source string
-		source, err = loadSource()
+		if options.Source != "" {
+			source, err = loadSource()
+		} else {
+			source, initialStamp, err = readSourceWithStamp(options.AppFile)
+		}
 		if err != nil {
 			return err
 		}
@@ -237,27 +242,42 @@ func RunOptions(options Options) error {
 			return err
 		}
 	}
-	return runScreen(options, screen, r, loadSource)
+	return runScreenWithStamp(options, screen, r, loadSource, initialStamp)
+}
+
+type fileStamp struct {
+	mod   time.Time
+	size  int64
+	valid bool
 }
 
 func readSource(path string) (string, error) {
+	source, _, err := readSourceWithStamp(path)
+	return source, err
+}
+
+func readSourceWithStamp(path string) (string, fileStamp, error) {
 	if path == "" {
-		return engine.Demo(), nil
+		return engine.Demo(), fileStamp{}, nil
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return "", fileStamp{}, err
 	}
 	defer file.Close()
+	var stamp fileStamp
+	if info, statErr := file.Stat(); statErr == nil {
+		stamp = fileStamp{mod: info.ModTime(), size: info.Size(), valid: true}
+	}
 	const limit = 1 << 20
 	data, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if err != nil {
-		return "", err
+		return "", fileStamp{}, err
 	}
 	if len(data) > limit {
-		return "", fmt.Errorf("application source exceeds 1 MiB: %s", path)
+		return "", fileStamp{}, fmt.Errorf("application source exceeds 1 MiB: %s", path)
 	}
-	return string(data), nil
+	return string(data), stamp, nil
 }
 
 func buildEventHandler(options Options) EventHandler {
@@ -274,7 +294,11 @@ func buildEventHandler(options Options) EventHandler {
 	return h
 }
 
-func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSource func() (string, error)) (runErr error) {
+func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSource func() (string, error)) error {
+	return runScreenWithStamp(options, screen, r, readSource, fileStamp{})
+}
+
+func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime, readSource func() (string, error), initialStamp fileStamp) (runErr error) {
 	defer func() {
 		screen.HideCursor()
 		screen.DisableMouse()
@@ -336,29 +360,38 @@ func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSour
 			defer ticker.Stop()
 			var lastMod time.Time
 			var lastSize int64
-			if fi, err := os.Stat(options.AppFile); err == nil {
+			if initialStamp.valid {
+				lastMod = initialStamp.mod
+				lastSize = initialStamp.size
+			} else if fi, err := os.Stat(options.AppFile); err == nil {
 				lastMod = fi.ModTime()
 				lastSize = fi.Size()
+			}
+			checkFile := func() {
+				fi, err := os.Stat(options.AppFile)
+				if err != nil {
+					lastMod = time.Time{}
+					lastSize = -1
+					return
+				}
+				if !fi.ModTime().Equal(lastMod) || fi.Size() != lastSize {
+					lastMod = fi.ModTime()
+					lastSize = fi.Size()
+					select {
+					case ch <- struct{}{}:
+					default:
+					}
+				}
+			}
+			if initialStamp.valid {
+				checkFile()
 			}
 			for {
 				select {
 				case <-done:
 					return
 				case <-ticker.C:
-					fi, err := os.Stat(options.AppFile)
-					if err != nil {
-						lastMod = time.Time{}
-						lastSize = -1
-						continue
-					}
-					if !fi.ModTime().Equal(lastMod) || fi.Size() != lastSize {
-						lastMod = fi.ModTime()
-						lastSize = fi.Size()
-						select {
-						case ch <- struct{}{}:
-						default:
-						}
-					}
+					checkFile()
 				}
 			}
 		}()
