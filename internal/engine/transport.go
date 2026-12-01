@@ -337,8 +337,13 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 		Children                    []string
 	}
 	items := []item{}
-	for n := range ordered(r.Root) {
-		vis := !flag(n, "hidden") && (!r.layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
+	var walk func(*Node, bool)
+	walk = func(n *Node, ancestorHidden bool) {
+		if n == nil {
+			return
+		}
+		hidden := ancestorHidden || flag(n, "hidden")
+		vis := !hidden && (!r.layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
 		i := item{
 			ID:        n.ID,
 			Type:      n.Type,
@@ -351,7 +356,11 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 			i.Children = append(i.Children, c.ID)
 		}
 		items = append(items, i)
+		for _, c := range n.Children {
+			walk(c, hidden)
+		}
 	}
+	walk(r.Root, false)
 	return json.Marshal(struct {
 		ProtocolVersion int `json:"protocol_version"`
 		Revision        uint64

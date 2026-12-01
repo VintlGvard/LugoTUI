@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gdamore/tcell/v2"
 )
 
 func protocolRuntime(t *testing.T) *Runtime {
@@ -168,5 +170,86 @@ func TestApplyJSONRejectedInReactiveViewFuncMode(t *testing.T) {
 	}
 	if r.Revision != revBefore || str(r.Nodes["lbl"], "text", "") != "count=1" {
 		t.Fatalf("IPC apply mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, str(r.Nodes["lbl"], "text", ""))
+	}
+}
+
+func TestSnapshotInheritsHiddenFromAncestors(t *testing.T) {
+	r, err := LoadNode(Column(
+		Box(
+			Column(
+				Button("HiddenChild").SetID("hidden_btn"),
+			).SetID("nested_col"),
+		).SetID("hidden_box").Prop("hidden", true),
+		Button("Visible").SetID("vis_btn"),
+		Scroll(
+			Text("line1").SetID("s1").Height(1),
+			Text("line2").SetID("s2").Height(1),
+		).SetID("scr").Height(1),
+	).SetID("root"), nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	readSnap := func() (bool, map[string]bool) {
+		t.Helper()
+		b, err := r.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snap struct {
+			LayoutValid bool
+			Nodes       []struct {
+				ID      string
+				Visible bool
+			}
+		}
+		if err := json.Unmarshal(b, &snap); err != nil {
+			t.Fatal(err)
+		}
+		m := make(map[string]bool, len(snap.Nodes))
+		for _, n := range snap.Nodes {
+			m[n.ID] = n.Visible
+		}
+		return snap.LayoutValid, m
+	}
+
+	valid, vis := readSnap()
+	if valid {
+		t.Fatal("expected LayoutValid=false before Draw")
+	}
+	if vis["hidden_box"] || vis["nested_col"] || vis["hidden_btn"] || !vis["vis_btn"] {
+		t.Fatalf("unexpected pre-Draw visibility: %+v", vis)
+	}
+
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(40, 10)
+	r.Draw(s, "")
+
+	valid, vis = readSnap()
+	if !valid || vis["hidden_box"] || vis["nested_col"] || vis["hidden_btn"] || !vis["vis_btn"] || !vis["s1"] || vis["s2"] {
+		t.Fatalf("unexpected post-Draw visibility (valid=%v): %+v", valid, vis)
+	}
+
+	if err := r.Patch("hidden_box", map[string]any{"hidden": false}); err != nil {
+		t.Fatal(err)
+	}
+	r.Draw(s, "")
+	_, vis = readSnap()
+	if !vis["hidden_box"] || !vis["nested_col"] || !vis["hidden_btn"] {
+		t.Fatalf("expected unhidden subtree visible after Draw: %+v", vis)
+	}
+
+	if err := r.Patch("hidden_box", map[string]any{"hidden": true}); err != nil {
+		t.Fatal(err)
+	}
+	r.Draw(s, "")
+	_, vis = readSnap()
+	if vis["hidden_box"] || vis["nested_col"] || vis["hidden_btn"] {
+		t.Fatalf("expected hidden subtree invisible after Draw: %+v", vis)
 	}
 }
