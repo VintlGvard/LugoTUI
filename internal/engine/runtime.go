@@ -263,6 +263,28 @@ func (r *Runtime) ReconcileTree(next *Node) error {
 	return r.reconcileRoot(next)
 }
 
+func (r *Runtime) snapshotBoundStates() map[string]*WidgetState {
+	if r.ViewFunc == nil {
+		return nil
+	}
+	var snap map[string]*WidgetState
+	for id, n := range r.Nodes {
+		if (n.Type == "input" || n.Type == "textarea") && str(n, "bind", "") != "" && r.State[id] != nil {
+			if snap == nil {
+				snap = make(map[string]*WidgetState)
+			}
+			snap[id] = cloneWidgetState(r.State[id])
+		}
+	}
+	return snap
+}
+
+func (r *Runtime) restoreBoundStates(snap map[string]*WidgetState) {
+	for id, s := range snap {
+		r.State[id] = s
+	}
+}
+
 func (r *Runtime) Set(key string, value any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
@@ -296,6 +318,7 @@ func (r *Runtime) Set(key string, value any) error {
 		}
 		return err
 	}
+	boundSnap := r.snapshotBoundStates()
 	r.syncBoundWidgets()
 	if r.ViewFunc != nil {
 		if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
@@ -304,7 +327,7 @@ func (r *Runtime) Set(key string, value any) error {
 			} else {
 				delete(r.Data, key)
 			}
-			r.syncBoundWidgets()
+			r.restoreBoundStates(boundSnap)
 			return err
 		}
 	} else {
@@ -352,11 +375,12 @@ func (r *Runtime) Update(patch map[string]any) error {
 		r.Data = oldData
 		return err
 	}
+	boundSnap := r.snapshotBoundStates()
 	r.syncBoundWidgets()
 	if r.ViewFunc != nil {
 		if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
 			r.Data = oldData
-			r.syncBoundWidgets()
+			r.restoreBoundStates(boundSnap)
 			return err
 		}
 	} else {
@@ -533,15 +557,7 @@ func (r *Runtime) restore(old *Runtime) {
 			s.Value = ""
 		}
 		if old != nil && old.Nodes[id] != nil && old.Nodes[id].Type == n.Type && old.State[id] != nil {
-			copy := *old.State[id]
-			copy.Undo = append([]string(nil), copy.Undo...)
-			copy.Redo = append([]string(nil), copy.Redo...)
-			copy.Collection = cloneCollectionState(copy.Collection)
-			copy.Primitive = clonePrimitiveState(copy.Primitive)
-			copy.Clusters = nil
-			copy.Positions = nil
-			copy.Indexed = false
-			s = &copy
+			s = cloneWidgetState(old.State[id])
 		}
 		r.State[id] = s
 		if b := str(n, "bind", ""); b != "" {

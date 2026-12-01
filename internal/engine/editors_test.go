@@ -500,3 +500,69 @@ func TestEditorRevertsOnViewFuncError(t *testing.T) {
 		t.Fatalf("expected editor state reverted to empty, got %q", got)
 	}
 }
+
+func TestSetAndUpdateRollbackPreservesCursorAndAnchor(t *testing.T) {
+	r, err := LoadViewFunc(func(rt *Runtime) *Node {
+		if rt.String("txt") == "a" {
+			return Column(
+				&Node{Type: "input", ID: "dup"},
+				&Node{Type: "input", ID: "dup"},
+			)
+		}
+		return Column(
+			&Node{Type: "input", ID: "inp", Props: map[string]any{"bind": "txt"}},
+		).SetID("root")
+	}, map[string]any{"txt": "abcdef"}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	var observerCalls int
+	r.StateObservers = append(r.StateObservers, func(string, any, any) {
+		observerCalls++
+	})
+
+	if err := r.SetFocus("inp"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyEnd, 0, tcell.ModNone)); err != nil {
+		t.Fatal(err)
+	}
+	for range 4 {
+		if err := r.Key(tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModShift)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := *r.State["inp"]
+	if before.Value != "abcdef" || before.Cursor != 2 || before.Anchor != 6 {
+		t.Fatalf("unexpected initial selection state: %+v", before)
+	}
+	revBefore := r.Revision
+	focusBefore := r.Focus
+
+	if err := r.Set("txt", "a"); err == nil {
+		t.Fatal("expected Set to fail on invalid ViewFunc tree")
+	}
+	afterSet := r.State["inp"]
+	if r.String("txt") != "abcdef" || afterSet.Value != before.Value || afterSet.Cursor != before.Cursor || afterSet.Anchor != before.Anchor || r.Revision != revBefore || r.Focus != focusBefore || observerCalls != 0 {
+		t.Fatalf("Set rollback corrupted state: txt=%q got=%+v want=%+v rev=%d/%d focus=%q/%q observers=%d",
+			r.String("txt"), afterSet, before, r.Revision, revBefore, r.Focus, focusBefore, observerCalls)
+	}
+
+	if err := r.Update(map[string]any{"txt": "a"}); err == nil {
+		t.Fatal("expected Update to fail on invalid ViewFunc tree")
+	}
+	afterUpdate := r.State["inp"]
+	if r.String("txt") != "abcdef" || afterUpdate.Value != before.Value || afterUpdate.Cursor != before.Cursor || afterUpdate.Anchor != before.Anchor || r.Revision != revBefore || r.Focus != focusBefore || observerCalls != 0 {
+		t.Fatalf("Update rollback corrupted state: txt=%q got=%+v want=%+v rev=%d/%d focus=%q/%q observers=%d",
+			r.String("txt"), afterUpdate, before, r.Revision, revBefore, r.Focus, focusBefore, observerCalls)
+	}
+
+	if err := r.Set("txt", "x"); err != nil {
+		t.Fatalf("valid Set failed: %v", err)
+	}
+	if got := r.State["inp"]; got.Value != "x" || got.Cursor != 1 || got.Anchor != -1 || observerCalls != 1 {
+		t.Fatalf("valid Set did not sync editor cleanly: %+v observers=%d", got, observerCalls)
+	}
+}

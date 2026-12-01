@@ -210,6 +210,21 @@ type WidgetState struct {
 	Positions                        [][2]int
 }
 
+func CloneWidgetState(s *WidgetState) *WidgetState {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	cp.Undo = append([]string(nil), s.Undo...)
+	cp.Redo = append([]string(nil), s.Redo...)
+	cp.Collection = CloneCollectionState(s.Collection)
+	cp.Primitive = ClonePrimitiveState(s.Primitive)
+	cp.Clusters = nil
+	cp.Positions = nil
+	cp.Indexed = false
+	return &cp
+}
+
 func EditorPositions(g []string, width int, multiline bool) [][2]int {
 	p := make([][2]int, len(g)+1)
 	x, y := 0, 0
