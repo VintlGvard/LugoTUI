@@ -130,6 +130,10 @@ func (r *Runtime) bindInlineActions(root *Node) error {
 	if r.GoActions == nil {
 		r.GoActions = map[string]GoActionFunc{}
 	}
+	for k := range r.inlineActionKeys {
+		delete(r.GoActions, k)
+	}
+	nextInline := map[string]struct{}{}
 	seen := map[*Node]bool{}
 	var walk func(*Node, int) error
 	walk = func(n *Node, depth int) error {
@@ -162,10 +166,12 @@ func (r *Runtime) bindInlineActions(root *Node) error {
 					}
 					km[key] = actName
 					r.GoActions[actName] = fn
+					nextInline[actName] = struct{}{}
 				} else {
 					actName := "__inline:" + n.ID + ":" + prop
 					n.Props[prop] = actName
 					r.GoActions[actName] = fn
+					nextInline[actName] = struct{}{}
 				}
 			}
 		}
@@ -176,5 +182,9 @@ func (r *Runtime) bindInlineActions(root *Node) error {
 		}
 		return nil
 	}
-	return walk(root, 0)
+	if err := walk(root, 0); err != nil {
+		return err
+	}
+	r.inlineActionKeys = nextInline
+	return nil
 }

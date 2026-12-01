@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -645,5 +646,73 @@ func TestSetAndUpdateRollbackPreservesCursorAndAnchor(t *testing.T) {
 	}
 	if got := r.State["inp"]; got.Value != "x" || got.Cursor != 1 || got.Anchor != -1 || observerCalls != 1 {
 		t.Fatalf("valid Set did not sync editor cleanly: %+v observers=%d", got, observerCalls)
+	}
+}
+
+func TestRemovedInlineActionsAreUnregistered(t *testing.T) {
+	var userCalls, manualPrefixCalls, reuseVer int
+	r, err := LoadViewFunc(func(rt *Runtime) *Node {
+		step := rt.Int("step")
+		ver := step
+		return Column(
+			Button(fmt.Sprintf("B%d", step)).SetID(fmt.Sprintf("btn_%d", step)).OnClickDo(func() {}),
+			Button("Reuse").SetID("btn_reuse").OnClickDo(func() { reuseVer = ver }),
+		).SetID("root")
+	}, map[string]any{"step": 0}, map[string]GoActionFunc{
+		"user_act":                 func(*Runtime, map[string]any) error { userCalls++; return nil },
+		"__inline:manual:on_click": func(*Runtime, map[string]any) error { manualPrefixCalls++; return nil },
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	firstInline := r.Nodes["btn_0"].Props["on_click"].(string)
+	initialCount := len(r.GoActions)
+
+	for step := 1; step <= 10; step++ {
+		if err := r.Set("step", step); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := r.Action(firstInline, nil); err == nil {
+		t.Fatalf("removed inline action %q remained callable", firstInline)
+	}
+	if r.GoActions[firstInline] != nil {
+		t.Fatalf("removed inline action %q still retained in GoActions", firstInline)
+	}
+	if len(r.GoActions) != initialCount {
+		t.Fatalf("GoActions leaked across reconciles: got %d, want %d", len(r.GoActions), initialCount)
+	}
+	if err := r.Action("user_act", nil); err != nil || userCalls != 1 {
+		t.Fatalf("user_act broken: err=%v calls=%d", err, userCalls)
+	}
+	if err := r.Action("__inline:manual:on_click", nil); err != nil || manualPrefixCalls != 1 {
+		t.Fatalf("user action with __inline prefix broken: err=%v calls=%d", err, manualPrefixCalls)
+	}
+	reuseAct := r.Nodes["btn_reuse"].Props["on_click"].(string)
+	if err := r.Action(reuseAct, nil); err != nil || reuseVer != 10 {
+		t.Fatalf("reused ID callback stale: err=%v ver=%d", err, reuseVer)
+	}
+
+	rRet, err := LoadNode(Column(
+		Button("Old").SetID("old_btn").OnClickDo(func() {}),
+	).SetID("root"), nil, map[string]GoActionFunc{
+		"__inline:manual:on_click": func(*Runtime, map[string]any) error { return nil },
+	}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rRet.Close()
+	oldInline := rRet.Nodes["old_btn"].Props["on_click"].(string)
+	if err := rRet.Replace("old_btn", Button("New").SetID("new_btn").OnClickDo(func() {})); err != nil {
+		t.Fatal(err)
+	}
+	if rRet.GoActions[oldInline] != nil {
+		t.Fatalf("replaced node inline action %q remained in GoActions", oldInline)
+	}
+	if rRet.GoActions["__inline:manual:on_click"] == nil {
+		t.Fatal("explicit user action with __inline prefix was deleted by Replace")
 	}
 }

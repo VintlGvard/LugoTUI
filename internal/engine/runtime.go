@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"time"
 
@@ -43,6 +44,7 @@ type Runtime struct {
 	closed                         bool
 	inAction                       bool
 	GoActions                      map[string]func(*Runtime, map[string]any) error
+	inlineActionKeys               map[string]struct{}
 	AllowHostActions               bool
 	ViewFunc                       func(*Runtime) *Node
 	cellBuf                        *cellBuffer
@@ -93,6 +95,7 @@ func (r *Runtime) RegisterAction(name string, fn func(*Runtime, map[string]any) 
 	if r.GoActions == nil {
 		r.GoActions = map[string]func(*Runtime, map[string]any) error{}
 	}
+	delete(r.inlineActionKeys, name)
 	r.GoActions[name] = fn
 }
 
@@ -851,6 +854,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	oldInline := r.Inline
 	oldInlineHeight := r.InlineHeight
 	oldGoActions := cloneGoActions(r.GoActions)
+	oldInlineKeys := maps.Clone(r.inlineActionKeys)
 	oldFocus := r.Focus
 	oldPrevious := r.PreviousFocus
 	oldModal := r.modalID
@@ -873,6 +877,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 			r.Inline = oldInline
 			r.InlineHeight = oldInlineHeight
 			r.GoActions = oldGoActions
+			r.inlineActionKeys = oldInlineKeys
 			r.Data = oldData
 			restoreLuaState(r.L, oldSnap)
 			r.PreviousFocus = oldPrevious

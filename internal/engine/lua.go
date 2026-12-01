@@ -33,6 +33,9 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.InlineHeight = old.InlineHeight
 		r.AltScreen = old.AltScreen
 		r.GoActions = cloneGoActions(old.GoActions)
+		for k := range old.inlineActionKeys {
+			delete(r.GoActions, k)
+		}
 		r.AllowHostActions = old.AllowHostActions
 		r.ViewFunc = old.ViewFunc
 	}
