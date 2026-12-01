@@ -331,6 +331,87 @@ return {
 	}
 }
 
+func TestLuaTransactionRollsBackDeepTablesKeysAndUpvalues(t *testing.T) {
+	src := `
+local ui = require('ui')
+local function makeChain(depth, leaf)
+	local cur = { val = leaf }
+	for i = 1, depth do
+		cur = { next = cur }
+	end
+	return cur
+end
+local function readLeaf(root, depth)
+	local cur = root
+	for i = 1, depth do
+		cur = cur.next
+	end
+	return cur
+end
+
+gchain = makeChain(20, 'clean')
+local lchain = makeChain(20, 'clean')
+local deepChain = makeChain(100, 'deep')
+local sharedLeaf = { tag = 'same' }
+gshared = makeChain(18, sharedLeaf)
+local lshared = makeChain(18, sharedLeaf)
+
+local secret = 'ok'
+local function bumpSecret() secret = 'dirty' end
+local function readSecret() return secret end
+local hiddenHolder = makeChain(20, { bump = bumpSecret, read = readSecret })
+local keyTbl = { tag = 'clean' }
+local dict = { [keyTbl] = 'entry' }
+local cyc = { v = 'ok' }
+cyc.self = cyc
+
+return {
+	view = ui.text{ id = 't', text = 'ok' },
+	actions = {
+		fail = function()
+			readLeaf(gchain, 20).val = 'dirty'
+			readLeaf(lchain, 20).val = 'dirty'
+			readLeaf(deepChain, 100).val = 'dirty'
+			readLeaf(gshared, 18).val.tag = 'mutated'
+			readLeaf(hiddenHolder, 20).val.bump()
+			keyTbl.tag = 'dirty'
+			cyc.self.v = 'dirty'
+			error('boom')
+		end,
+		read = function()
+			ui.set('deep_global', readLeaf(gchain, 20).val)
+			ui.set('deep_local', readLeaf(lchain, 20).val)
+			ui.set('deep_100', readLeaf(deepChain, 100).val)
+			ui.set('alias_same', readLeaf(gshared, 18).val == readLeaf(lshared, 18).val)
+			ui.set('alias_tag', readLeaf(lshared, 18).val.tag)
+			ui.set('deep_upval', readLeaf(hiddenHolder, 20).val.read())
+			local keyTag = ''
+			for k, _ in pairs(dict) do
+				keyTag = k.tag
+			end
+			ui.set('key_tag', keyTag)
+			ui.set('cyc_v', cyc.self.v)
+		end,
+	},
+}
+`
+	r, err := Load(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+
+	if err := r.Action("fail", nil); err == nil {
+		t.Fatal("expected fail action error")
+	}
+	if err := r.Action("read", nil); err != nil {
+		t.Fatal(err)
+	}
+	if r.Data["deep_global"] != "clean" || r.Data["deep_local"] != "clean" || r.Data["deep_100"] != "deep" || r.Data["alias_same"] != true || r.Data["alias_tag"] != "same" || r.Data["deep_upval"] != "ok" || r.Data["key_tag"] != "clean" || r.Data["cyc_v"] != "ok" {
+		t.Fatalf("deep lua rollback leaked: %+v", r.Data)
+	}
+}
+
 func TestFocusedEditorConsumesTypingBeforeGlobalKeymap(t *testing.T) {
 	src := `
 local ui = require('ui')

@@ -838,6 +838,10 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	if !r.hasAction(name) {
 		return fmt.Errorf("unknown action %s", name)
 	}
+	oldSnap, err := snapshotLuaState(r.L, r.actions)
+	if err != nil {
+		return err
+	}
 	oldRoot := r.Root
 	oldNodes := r.Nodes
 	oldState := cloneStateMap(r.State)
@@ -852,7 +856,6 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	oldModal := r.modalID
 	oldData := r.Data
 	r.Data = cloneData(oldData)
-	oldSnap := snapshotLuaState(r.L, r.actions)
 	oldEvents := cloneEvents(r.Events)
 	r.Staged = nil
 	r.stagedFocus = nil
@@ -1002,37 +1005,114 @@ func cloneStateMap(src map[string]*WidgetState) map[string]*WidgetState {
 	return out
 }
 
+const maxLuaSnapshotEntries = 262144
+
 type luaStateSnapshot struct {
 	globals  map[lua.LValue]lua.LValue
 	upvalues map[*lua.Upvalue]lua.LValue
 }
 
-func snapshotLuaState(L *lua.LState, actions *lua.LTable) luaStateSnapshot {
+func snapshotLuaState(L *lua.LState, actions *lua.LTable) (luaStateSnapshot, error) {
 	if L == nil || L.G == nil || L.G.Global == nil {
-		return luaStateSnapshot{}
+		return luaStateSnapshot{}, nil
 	}
 	cloned := make(map[*lua.LTable]*lua.LTable)
+	var pending []*lua.LTable
+	entries := 0
 	snap := luaStateSnapshot{
 		globals:  make(map[lua.LValue]lua.LValue),
 		upvalues: make(map[*lua.Upvalue]lua.LValue),
 	}
+	var cloneErr error
+	cloneVal := func(v lua.LValue) lua.LValue {
+		if cloneErr != nil {
+			return v
+		}
+		t, ok := v.(*lua.LTable)
+		if !ok || t == nil || t == L.G.Global {
+			return v
+		}
+		if existing, ok := cloned[t]; ok {
+			return existing
+		}
+		entries++
+		if entries > maxLuaSnapshotEntries {
+			cloneErr = errors.New("lua state exceeds snapshot limit")
+			return v
+		}
+		copyTbl := L.NewTable()
+		cloned[t] = copyTbl
+		pending = append(pending, t)
+		return copyTbl
+	}
+	drainPending := func() error {
+		for len(pending) > 0 {
+			if cloneErr != nil {
+				return cloneErr
+			}
+			src := pending[len(pending)-1]
+			pending = pending[:len(pending)-1]
+			dst := cloned[src]
+			if src.Metatable != nil && src.Metatable != lua.LNil {
+				dst.Metatable = cloneVal(src.Metatable)
+				if cloneErr != nil {
+					return cloneErr
+				}
+			}
+			src.ForEach(func(k, val lua.LValue) {
+				if cloneErr != nil {
+					return
+				}
+				entries++
+				if entries > maxLuaSnapshotEntries {
+					cloneErr = errors.New("lua state exceeds snapshot limit")
+					return
+				}
+				ck := cloneVal(k)
+				cv := cloneVal(val)
+				if cloneErr != nil {
+					return
+				}
+				dst.RawSet(ck, cv)
+			})
+		}
+		return cloneErr
+	}
 	L.G.Global.ForEach(func(k, v lua.LValue) {
-		snap.globals[k] = cloneLuaValue(L, v, 0, cloned)
-	})
-	visitedTables := make(map[*lua.LTable]struct{})
-	visitedFuncs := make(map[*lua.LFunction]struct{})
-	var collect func(lua.LValue, int)
-	collect = func(v lua.LValue, depth int) {
-		if depth > 16 || v == nil {
+		if cloneErr != nil {
 			return
 		}
+		ck := cloneVal(k)
+		cv := cloneVal(v)
+		if cloneErr == nil {
+			snap.globals[ck] = cv
+		}
+	})
+	if err := drainPending(); err != nil {
+		return luaStateSnapshot{}, err
+	}
+	visitedTables := make(map[*lua.LTable]struct{})
+	visitedFuncs := make(map[*lua.LFunction]struct{})
+	var queue []lua.LValue
+	enqueue := func(v lua.LValue) {
+		if v != nil && v != lua.LNil {
+			queue = append(queue, v)
+		}
+	}
+	if actions != nil {
+		enqueue(actions)
+	}
+	enqueue(L.G.Global)
+	for len(queue) > 0 {
+		v := queue[len(queue)-1]
+		queue = queue[:len(queue)-1]
 		switch x := v.(type) {
 		case *lua.LFunction:
-			if x.IsG {
-				return
+			if x == nil || x.IsG {
+				continue
 			}
 			if _, ok := visitedFuncs[x]; ok {
-				return
+				continue
 			}
 			visitedFuncs[x] = struct{}{}
 			for _, uv := range x.Upvalues {
@@ -1043,28 +1123,30 @@ func snapshotLuaState(L *lua.LState, actions *lua.LTable) luaStateSnapshot {
 					continue
 				}
 				val := uv.Value()
-				snap.upvalues[uv] = cloneLuaValue(L, val, 0, cloned)
-				collect(val, depth+1)
+				snap.upvalues[uv] = cloneVal(val)
+				if err := drainPending(); err != nil {
+					return luaStateSnapshot{}, err
+				}
+				enqueue(val)
 			}
 		case *lua.LTable:
+			if x == nil {
+				continue
+			}
 			if _, ok := visitedTables[x]; ok {
-				return
+				continue
 			}
 			visitedTables[x] = struct{}{}
 			if x.Metatable != nil && x.Metatable != lua.LNil {
-				collect(x.Metatable, depth+1)
+				enqueue(x.Metatable)
 			}
 			x.ForEach(func(k, val lua.LValue) {
-				collect(k, depth+1)
-				collect(val, depth+1)
+				enqueue(k)
+				enqueue(val)
 			})
 		}
 	}
-	if actions != nil {
-		collect(actions, 0)
-	}
-	collect(L.G.Global, 0)
-	return snap
+	return snap, nil
 }
 
 func restoreLuaState(L *lua.LState, snap luaStateSnapshot) {
@@ -1088,26 +1170,4 @@ func restoreLuaState(L *lua.LState, snap luaStateSnapshot) {
 	for uv, val := range snap.upvalues {
 		uv.SetValue(val)
 	}
-}
-
-func cloneLuaValue(L *lua.LState, v lua.LValue, depth int, cloned map[*lua.LTable]*lua.LTable) lua.LValue {
-	if depth > 16 {
-		return v
-	}
-	t, ok := v.(*lua.LTable)
-	if !ok || t == L.G.Global {
-		return v
-	}
-	if existing, ok := cloned[t]; ok {
-		return existing
-	}
-	copyTbl := L.NewTable()
-	cloned[t] = copyTbl
-	if t.Metatable != nil && t.Metatable != lua.LNil {
-		copyTbl.Metatable = cloneLuaValue(L, t.Metatable, depth+1, cloned)
-	}
-	t.ForEach(func(k, val lua.LValue) {
-		copyTbl.RawSet(k, cloneLuaValue(L, val, depth+1, cloned))
-	})
-	return copyTbl
 }
