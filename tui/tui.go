@@ -455,7 +455,7 @@ func (r *Runtime) Close() { r.runtime.Close() }
 
 func (r *Runtime) Draw(screen tcell.Screen, diagnostic string) { r.runtime.Draw(screen, diagnostic) }
 
-func (r *Runtime) Layout(w, h int) error { return engine.Layout(r.runtime.Root, w, h) }
+func (r *Runtime) Layout(w, h int) error { return r.runtime.Layout(w, h) }
 
 func (r *Runtime) Key(event *tcell.EventKey) error { return r.runtime.Key(event) }
 

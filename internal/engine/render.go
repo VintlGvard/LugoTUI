@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -392,15 +393,13 @@ func (r *Runtime) InvalidateScreen() {
 	}
 }
 
-func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
-	w, h := s.Size()
-	if r.Inline && r.InlineHeight > 0 && r.InlineHeight < h {
-		h = r.InlineHeight
-	}
-	sd := r.scrollDigest()
+func (r *Runtime) syncLayoutText() bool {
 	textChanged := false
 	var bindText func(*Node)
 	bindText = func(n *Node) {
+		if n == nil {
+			return
+		}
 		var bound string
 		var isBound bool
 		if n.Type == "text" || n.Type == "button" {
@@ -418,14 +417,34 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 		}
 	}
 	bindText(r.Root)
+	return textChanged
+}
+
+func (r *Runtime) Layout(w, h int) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	w, h = max(0, w), max(0, h)
+	r.syncLayoutText()
+	Layout(r.Root, w, h)
+	r.applyScroll(r.Root)
+	r.layoutValid = true
+	r.lastLayoutW = w
+	r.lastLayoutH = h
+	r.lastLayoutRev = r.Revision
+	r.lastScrollDigest = r.scrollDigest()
+	return nil
+}
+
+func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
+	w, h := s.Size()
+	if r.Inline && r.InlineHeight > 0 && r.InlineHeight < h {
+		h = r.InlineHeight
+	}
+	sd := r.scrollDigest()
+	textChanged := r.syncLayoutText()
 	if textChanged || !r.layoutValid || r.lastLayoutW != w || r.lastLayoutH != h || r.lastLayoutRev != r.Revision || r.lastScrollDigest != sd {
-		Layout(r.Root, w, h)
-		r.applyScroll(r.Root)
-		r.layoutValid = true
-		r.lastLayoutW = w
-		r.lastLayoutH = h
-		r.lastLayoutRev = r.Revision
-		r.lastScrollDigest = r.scrollDigest()
+		_ = r.Layout(w, h)
 	}
 	r.ReconcileFocus()
 	if r.cellBuf == nil {

@@ -2,6 +2,7 @@ package tui_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -639,4 +640,79 @@ func TestRuntimeOnUsesReloadedRuntime(t *testing.T) {
 		t.Fatalf("expected count=2 on next2, got %d", got)
 	}
 	next2.Close()
+}
+
+func TestManualLayoutUpdatesDrawCacheAndSnapshot(t *testing.T) {
+	makeRT := func() *tui.Runtime {
+		rt, err := tui.LoadView(tui.Row(
+			tui.Text("LEFT").Grow(1).SetID("a"),
+			tui.Text("RIGHT").Grow(1).SetID("b"),
+		).SetID("root"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rt
+	}
+	r1 := makeRT()
+	defer r1.Close()
+	r2 := makeRT()
+	defer r2.Close()
+
+	s1 := tcell.NewSimulationScreen("UTF-8")
+	if err := s1.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s1.Fini()
+	s1.SetSize(80, 20)
+
+	s2 := tcell.NewSimulationScreen("UTF-8")
+	if err := s2.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Fini()
+	s2.SetSize(80, 20)
+
+	r1.Draw(s1, "")
+	if err := r1.Layout(10, 5); err != nil {
+		t.Fatal(err)
+	}
+	r1.Draw(s1, "")
+	r2.Draw(s2, "")
+
+	if got, want := r1.Node("b").Rect, r2.Node("b").Rect; got != want {
+		t.Fatalf("Draw after manual Layout used stale bounds: got %+v, want %+v", got, want)
+	}
+	c1, _, _, _ := s1.GetContent(40, 0)
+	c2, _, _, _ := s2.GetContent(40, 0)
+	if c1 != c2 || c1 != 'R' {
+		t.Fatalf("Draw after manual Layout rendered stale positions: got %q, want %q ('R')", c1, c2)
+	}
+
+	r3 := makeRT()
+	defer r3.Close()
+	if err := r3.Layout(20, 6); err != nil {
+		t.Fatal(err)
+	}
+	snapBytes, err := r3.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap struct {
+		LayoutValid bool
+		Nodes       []struct {
+			ID     string
+			Bounds tui.Rect
+		}
+	}
+	if err := json.Unmarshal(snapBytes, &snap); err != nil {
+		t.Fatal(err)
+	}
+	if !snap.LayoutValid {
+		t.Fatal("expected Snapshot LayoutValid=true after manual Layout")
+	}
+	for _, n := range snap.Nodes {
+		if n.ID == "b" && n.Bounds.W != 10 {
+			t.Fatalf("expected Snapshot bounds W=10 after Layout(20, 6), got %+v", n.Bounds)
+		}
+	}
 }
