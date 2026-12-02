@@ -1,0 +1,292 @@
+package lua
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	glua "github.com/yuin/gopher-lua"
+)
+
+const MaxValues = core.MaxNodes * 64
+
+type Budget struct {
+	Nodes, Values, Text int
+}
+
+func NewBudget() *Budget { return &Budget{} }
+
+func (b *Budget) take(v glua.LValue) error {
+	if b.Values >= MaxValues {
+		return errors.New("expanded values exceed limit")
+	}
+	b.Values++
+	if s, ok := v.(glua.LString); ok {
+		if len(s) > core.MaxText-b.Text {
+			return errors.New("text exceeds 1 MiB")
+		}
+		b.Text += len(s)
+	}
+	return nil
+}
+
+func LuaPlain(v glua.LValue, depth int) (any, error) {
+	return LuaPlainBudget(v, depth, &Budget{})
+}
+
+func LuaPlainBudget(v glua.LValue, depth int, budget *Budget) (any, error) {
+	if err := budget.take(v); err != nil {
+		return nil, err
+	}
+	if depth > 32 {
+		return nil, errors.New("value nesting exceeds 32")
+	}
+	switch x := v.(type) {
+	case *glua.LNilType:
+		return nil, nil
+	case glua.LBool:
+		return bool(x), nil
+	case glua.LString:
+		return string(x), nil
+	case glua.LNumber:
+		if math.IsNaN(float64(x)) || math.IsInf(float64(x), 0) {
+			return nil, errors.New("nonfinite number")
+		}
+		return float64(x), nil
+	case *glua.LTable:
+		if x.Len() > core.MaxNodes {
+			return nil, errors.New("table too large")
+		}
+		if x.Len() > 0 {
+			count := 0
+			var err error
+			x.ForEach(func(k, _ glua.LValue) {
+				if err == nil {
+					err = budget.take(k)
+				}
+				count++
+			})
+			if err != nil {
+				return nil, err
+			}
+			if count != x.Len() {
+				return nil, errors.New("mixed or sparse table")
+			}
+			if x.Len() > MaxValues-budget.Values {
+				return nil, errors.New("expanded values exceed limit")
+			}
+			a := make([]any, x.Len())
+			for i := range a {
+				v, e := LuaPlainBudget(x.RawGetInt(i+1), depth+1, budget)
+				if e != nil {
+					return nil, e
+				}
+				a[i] = v
+			}
+			return a, nil
+		}
+		m := map[string]any{}
+		var err error
+		x.ForEach(func(k, v glua.LValue) {
+			if err != nil {
+				return
+			}
+			s, ok := k.(glua.LString)
+			if !ok {
+				err = errors.New("string keys required")
+				return
+			}
+			if len(m) >= core.MaxNodes {
+				err = errors.New("table too large")
+				return
+			}
+			if err = budget.take(k); err != nil {
+				return
+			}
+			var value any
+			value, err = LuaPlainBudget(v, depth+1, budget)
+			if err == nil {
+				m[string(s)] = value
+			}
+		})
+		return m, err
+	default:
+		return nil, fmt.Errorf("unsupported value %s", v.Type())
+	}
+}
+
+func ParseNode(t *glua.LTable, depth int) (*widgets.Node, error) {
+	return ParseNodeBudget(t, depth, &Budget{})
+}
+
+func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, error) {
+	if depth > 64 {
+		return nil, errors.New("tree depth exceeds 64")
+	}
+	if budget.Nodes >= core.MaxNodes {
+		return nil, errors.New("tree exceeds 4096 nodes")
+	}
+	budget.Nodes++
+	if err := budget.take(t); err != nil {
+		return nil, err
+	}
+	n := &widgets.Node{Props: map[string]any{}}
+	kind, ok := t.RawGetString("type").(glua.LString)
+	if !ok {
+		return nil, fmt.Errorf("node id=%q: type must be string", t.RawGetString("id"))
+	}
+	if err := budget.take(kind); err != nil {
+		return nil, err
+	}
+	n.Type = string(kind)
+	if id := t.RawGetString("id"); id != glua.LNil {
+		s, ok := id.(glua.LString)
+		if !ok {
+			return nil, fmt.Errorf("node type=%q: id must be string", n.Type)
+		}
+		if err := budget.take(s); err != nil {
+			return nil, err
+		}
+		n.ID = string(s)
+	}
+	var err error
+	t.ForEach(func(k, v glua.LValue) {
+		if err != nil {
+			return
+		}
+		if err = budget.take(k); err != nil {
+			return
+		}
+		key, ok := k.(glua.LString)
+		if !ok {
+			return
+		}
+		switch string(key) {
+		case "type", "id", "children":
+		default:
+			if key == "items" || key == "spans" || key == "columns" || key == "rows" || key == "frames" || key == "keys" || key == "highlights" || key == "suggestions" || key == "allowed_extensions" {
+				if table, ok := v.(*glua.LTable); ok && table.Len() == 0 {
+					empty := true
+					table.ForEach(func(glua.LValue, glua.LValue) { empty = false })
+					if empty {
+						if err = budget.take(table); err == nil {
+							n.Props[string(key)] = []any{}
+						}
+						return
+					}
+				}
+			}
+			n.Props[string(key)], err = LuaPlainBudget(v, 0, budget)
+			if err != nil {
+				err = fmt.Errorf("node id=%q type=%q property %q: %w", n.ID, n.Type, key, err)
+			}
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	children := t
+	if value := t.RawGetString("children"); value != glua.LNil {
+		c, ok := value.(*glua.LTable)
+		if !ok {
+			return nil, fmt.Errorf("node id=%q type=%q property children: must be table", n.ID, n.Type)
+		}
+		if err = budget.take(c); err != nil {
+			return nil, err
+		}
+		children = c
+		c.ForEach(func(key, _ glua.LValue) {
+			if err != nil {
+				return
+			}
+			if err = budget.take(key); err != nil {
+				return
+			}
+			i, ok := key.(glua.LNumber)
+			if !ok || i < 1 || i > glua.LNumber(c.Len()) || math.Trunc(float64(i)) != float64(i) {
+				err = fmt.Errorf("node id=%q type=%q property children: expected dense array, invalid key %s", n.ID, n.Type, key)
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if children.Len() > core.MaxNodes {
+		return nil, fmt.Errorf("node id=%q type=%q: too many children", n.ID, n.Type)
+	}
+	if children.Len() > core.MaxNodes-budget.Nodes {
+		return nil, errors.New("tree exceeds 4096 nodes")
+	}
+	for i := 1; i <= children.Len(); i++ {
+		c, ok := children.RawGetInt(i).(*glua.LTable)
+		if !ok {
+			return nil, fmt.Errorf("node id=%q type=%q children[%d]: child must be node table", n.ID, n.Type, i)
+		}
+		node, e := ParseNodeBudget(c, depth+1, budget)
+		if e != nil {
+			return nil, fmt.Errorf("node id=%q type=%q children[%d]: %w", n.ID, n.Type, i, e)
+		}
+		n.Children = append(n.Children, node)
+	}
+	return n, nil
+}
+
+func ToLua(L *glua.LState, v any, path string) (glua.LValue, error) {
+	return toLuaDepth(L, v, path, 0)
+}
+
+func toLuaDepth(L *glua.LState, v any, path string, depth int) (glua.LValue, error) {
+	if depth > 32 {
+		return nil, fmt.Errorf("%s: value nesting exceeds 32", path)
+	}
+	switch x := v.(type) {
+	case nil:
+		return glua.LNil, nil
+	case string:
+		return glua.LString(x), nil
+	case bool:
+		return glua.LBool(x), nil
+	case int:
+		return toLuaDepth(L, int64(x), path, depth)
+	case int64:
+		if x < -(1<<53) || x > 1<<53 {
+			return nil, fmt.Errorf("%s: integer exceeds exact Lua range", path)
+		}
+		return glua.LNumber(x), nil
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return nil, fmt.Errorf("%s: nonfinite number", path)
+		}
+		return glua.LNumber(x), nil
+	case map[string]any:
+		t := L.NewTable()
+		for k, val := range x {
+			value, err := toLuaDepth(L, val, path+"."+k, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			t.RawSetString(k, value)
+		}
+		return t, nil
+	case []any:
+		t := L.NewTable()
+		for i, val := range x {
+			value, err := toLuaDepth(L, val, fmt.Sprintf("%s[%d]", path, i+1), depth+1)
+			if err != nil {
+				return nil, err
+			}
+			t.RawSetInt(i+1, value)
+		}
+		return t, nil
+	case []string:
+		t := L.NewTable()
+		for i, val := range x {
+			t.RawSetInt(i+1, glua.LString(val))
+		}
+		return t, nil
+	default:
+		return nil, fmt.Errorf("%s: unsupported Go type %T", path, v)
+	}
+}

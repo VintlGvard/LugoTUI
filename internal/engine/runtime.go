@@ -1,16 +1,15 @@
 package engine
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"maps"
-	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
 	"github.com/VintlGvard/LugoTUI/internal/input"
 	"github.com/VintlGvard/LugoTUI/internal/render"
 	"github.com/VintlGvard/LugoTUI/internal/scheduler"
+	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	lua "github.com/yuin/gopher-lua"
@@ -142,7 +141,7 @@ func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
 }
 
 func (r *Runtime) hasLuaAction(name string) bool {
-	return r.actions != nil && r.actions.RawGetString(name).Type() == lua.LTFunction
+	return scriptlua.HasAction(r.actions, name)
 }
 
 func (r *Runtime) hasGoAction(name string) bool {
@@ -1046,16 +1045,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	}()
 	ranAny := false
 	if r.hasLuaAction(name) {
-		f := r.actions.RawGetString(name).(*lua.LFunction)
-		payload, err := toLua(r.L, event, "payload")
-		if err != nil {
-			return err
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		r.L.SetContext(ctx)
-		defer r.L.RemoveContext()
-		if e := r.L.CallByParam(lua.P{Fn: f, Protect: true}, payload); e != nil {
+		if e := scriptlua.CallAction(r.L, r.actions, name, event); e != nil {
 			return e
 		}
 		ranAny = true
@@ -1133,169 +1123,12 @@ func cloneStateMap(src map[string]*WidgetState) map[string]*WidgetState {
 	return state.CloneStateMap(src)
 }
 
-const maxLuaSnapshotEntries = 262144
-
-type luaStateSnapshot struct {
-	globals  map[lua.LValue]lua.LValue
-	upvalues map[*lua.Upvalue]lua.LValue
-}
+type luaStateSnapshot = scriptlua.StateSnapshot
 
 func snapshotLuaState(L *lua.LState, actions *lua.LTable) (luaStateSnapshot, error) {
-	if L == nil || L.G == nil || L.G.Global == nil {
-		return luaStateSnapshot{}, nil
-	}
-	cloned := make(map[*lua.LTable]*lua.LTable)
-	var pending []*lua.LTable
-	entries := 0
-	snap := luaStateSnapshot{
-		globals:  make(map[lua.LValue]lua.LValue),
-		upvalues: make(map[*lua.Upvalue]lua.LValue),
-	}
-	var cloneErr error
-	cloneVal := func(v lua.LValue) lua.LValue {
-		if cloneErr != nil {
-			return v
-		}
-		t, ok := v.(*lua.LTable)
-		if !ok || t == nil || t == L.G.Global {
-			return v
-		}
-		if existing, ok := cloned[t]; ok {
-			return existing
-		}
-		entries++
-		if entries > maxLuaSnapshotEntries {
-			cloneErr = errors.New("lua state exceeds snapshot limit")
-			return v
-		}
-		copyTbl := L.NewTable()
-		cloned[t] = copyTbl
-		pending = append(pending, t)
-		return copyTbl
-	}
-	drainPending := func() error {
-		for len(pending) > 0 {
-			if cloneErr != nil {
-				return cloneErr
-			}
-			src := pending[len(pending)-1]
-			pending = pending[:len(pending)-1]
-			dst := cloned[src]
-			if src.Metatable != nil && src.Metatable != lua.LNil {
-				dst.Metatable = cloneVal(src.Metatable)
-				if cloneErr != nil {
-					return cloneErr
-				}
-			}
-			src.ForEach(func(k, val lua.LValue) {
-				if cloneErr != nil {
-					return
-				}
-				entries++
-				if entries > maxLuaSnapshotEntries {
-					cloneErr = errors.New("lua state exceeds snapshot limit")
-					return
-				}
-				ck := cloneVal(k)
-				cv := cloneVal(val)
-				if cloneErr != nil {
-					return
-				}
-				dst.RawSet(ck, cv)
-			})
-		}
-		return cloneErr
-	}
-	L.G.Global.ForEach(func(k, v lua.LValue) {
-		if cloneErr != nil {
-			return
-		}
-		ck := cloneVal(k)
-		cv := cloneVal(v)
-		if cloneErr == nil {
-			snap.globals[ck] = cv
-		}
-	})
-	if err := drainPending(); err != nil {
-		return luaStateSnapshot{}, err
-	}
-	visitedTables := make(map[*lua.LTable]struct{})
-	visitedFuncs := make(map[*lua.LFunction]struct{})
-	var queue []lua.LValue
-	enqueue := func(v lua.LValue) {
-		if v != nil && v != lua.LNil {
-			queue = append(queue, v)
-		}
-	}
-	if actions != nil {
-		enqueue(actions)
-	}
-	enqueue(L.G.Global)
-	for len(queue) > 0 {
-		v := queue[len(queue)-1]
-		queue = queue[:len(queue)-1]
-		switch x := v.(type) {
-		case *lua.LFunction:
-			if x == nil || x.IsG {
-				continue
-			}
-			if _, ok := visitedFuncs[x]; ok {
-				continue
-			}
-			visitedFuncs[x] = struct{}{}
-			for _, uv := range x.Upvalues {
-				if uv == nil {
-					continue
-				}
-				if _, ok := snap.upvalues[uv]; ok {
-					continue
-				}
-				val := uv.Value()
-				snap.upvalues[uv] = cloneVal(val)
-				if err := drainPending(); err != nil {
-					return luaStateSnapshot{}, err
-				}
-				enqueue(val)
-			}
-		case *lua.LTable:
-			if x == nil {
-				continue
-			}
-			if _, ok := visitedTables[x]; ok {
-				continue
-			}
-			visitedTables[x] = struct{}{}
-			if x.Metatable != nil && x.Metatable != lua.LNil {
-				enqueue(x.Metatable)
-			}
-			x.ForEach(func(k, val lua.LValue) {
-				enqueue(k)
-				enqueue(val)
-			})
-		}
-	}
-	return snap, nil
+	return scriptlua.Snapshot(L, actions)
 }
 
 func restoreLuaState(L *lua.LState, snap luaStateSnapshot) {
-	if L == nil || L.G == nil || L.G.Global == nil {
-		return
-	}
-	if snap.globals != nil {
-		var toDelete []lua.LValue
-		L.G.Global.ForEach(func(k, _ lua.LValue) {
-			if _, ok := snap.globals[k]; !ok {
-				toDelete = append(toDelete, k)
-			}
-		})
-		for _, k := range toDelete {
-			L.G.Global.RawSet(k, lua.LNil)
-		}
-		for k, v := range snap.globals {
-			L.G.Global.RawSet(k, v)
-		}
-	}
-	for uv, val := range snap.upvalues {
-		uv.SetValue(val)
-	}
+	scriptlua.Restore(L, snap)
 }

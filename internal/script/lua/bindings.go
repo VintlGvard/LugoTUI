@@ -1,0 +1,302 @@
+package lua
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	glua "github.com/yuin/gopher-lua"
+)
+
+type Host struct {
+	StagedCount    func() int
+	StagePatch     func(id string, props map[string]any) error
+	StageReplace   func(id string, tree *widgets.Node) error
+	SetFocus       func(id string)
+	Focused        func() string
+	FocusDirection func(dir string) string
+	FocusNext      func() string
+	FocusPrev      func() string
+	Dispatch       func(action string, payload any, replace bool) error
+	GetData        func(key string) any
+	SetData        func(key string, val any)
+	ClipboardGet   func() (string, error)
+	ClipboardSet   func(text string) error
+	EnterAltScreen func()
+	ExitAltScreen  func()
+}
+
+var widgetConstructors = []string{
+	"box", "row", "column", "text", "input", "textarea", "button",
+	"list", "scroll", "overlay", "panel", "table", "viewport",
+	"tree", "filepicker", "spinner", "progress", "paginator",
+	"timer", "stopwatch", "help", "cursor",
+}
+
+var arrayPropKeys = []string{
+	"items", "spans", "columns", "rows", "frames", "keys",
+	"highlights", "suggestions", "allowed_extensions",
+}
+
+func RegisterBindings(L *glua.LState, host Host) {
+	if strTbl, ok := L.GetGlobal("string").(*glua.LTable); ok {
+		L.SetField(strTbl, "rep", L.NewFunction(func(L *glua.LState) int {
+			s := L.CheckString(1)
+			n := L.CheckInt(2)
+			sep := L.OptString(3, "")
+			if n <= 0 {
+				L.Push(glua.LString(""))
+				return 1
+			}
+			total := int64(len(s))*int64(n) + int64(len(sep))*int64(n-1)
+			if int64(len(s)) > core.MaxText || int64(n) > core.MaxText || total > core.MaxText || total < 0 {
+				L.RaiseError("string.rep exceeds 1 MiB")
+			}
+			if sep == "" {
+				L.Push(glua.LString(strings.Repeat(s, n)))
+				return 1
+			}
+			var b strings.Builder
+			b.Grow(int(total))
+			for i := 0; i < n; i++ {
+				if i > 0 {
+					b.WriteString(sep)
+				}
+				b.WriteString(s)
+			}
+			L.Push(glua.LString(b.String()))
+			return 1
+		}))
+	}
+	ui := L.NewTable()
+	for _, kind := range widgetConstructors {
+		kind := kind
+		L.SetField(ui, kind, L.NewFunction(func(L *glua.LState) int {
+			t := L.CheckTable(1)
+			t.RawSetString("type", glua.LString(kind))
+			L.Push(t)
+			return 1
+		}))
+	}
+	L.SetField(ui, "textinput", L.GetField(ui, "input"))
+	L.SetField(ui, "key", L.NewFunction(func(L *glua.LState) int {
+		L.Push(L.CheckTable(1))
+		return 1
+	}))
+	stagePatch := func(id string, tbl *glua.LTable) {
+		count := 0
+		if host.StagedCount != nil {
+			count = host.StagedCount()
+		}
+		v, err := LuaPlain(tbl, 0)
+		if err != nil {
+			L.RaiseError("operations[%d] patch %q: %s", count+1, id, err)
+		}
+		props, ok := v.(map[string]any)
+		if !ok {
+			L.RaiseError("operations[%d] patch %q: properties must be object", count+1, id)
+		}
+		for _, key := range arrayPropKeys {
+			if m, ok := props[key].(map[string]any); ok && len(m) == 0 {
+				props[key] = []any{}
+			}
+		}
+		if host.StagePatch != nil {
+			if err := host.StagePatch(id, props); err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+	}
+	patchFn := L.NewFunction(func(L *glua.LState) int {
+		if L.GetTop() == 1 {
+			tbl := L.CheckTable(1)
+			var iterErr error
+			tbl.ForEach(func(k, v glua.LValue) {
+				if iterErr != nil {
+					return
+				}
+				propsTbl, ok := v.(*glua.LTable)
+				if !ok {
+					count := 0
+					if host.StagedCount != nil {
+						count = host.StagedCount()
+					}
+					iterErr = fmt.Errorf("operations[%d] batch patch %q: properties must be object", count+1, k.String())
+					return
+				}
+				stagePatch(k.String(), propsTbl)
+			})
+			if iterErr != nil {
+				L.RaiseError("%s", iterErr)
+			}
+			return 0
+		}
+		id := L.CheckString(1)
+		stagePatch(id, L.CheckTable(2))
+		return 0
+	})
+	L.SetField(ui, "patch", patchFn)
+	L.SetField(ui, "patch_all", patchFn)
+	L.SetField(ui, "replace", L.NewFunction(func(L *glua.LState) int {
+		id := L.CheckString(1)
+		count := 0
+		if host.StagedCount != nil {
+			count = host.StagedCount()
+		}
+		tree, err := ParseNode(L.CheckTable(2), 0)
+		if err != nil {
+			L.RaiseError("operations[%d] replace %q: %s", count+1, id, err)
+		}
+		if host.StageReplace != nil {
+			if err := host.StageReplace(id, tree); err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+		return 0
+	}))
+	L.SetField(ui, "focus", L.NewFunction(func(L *glua.LState) int {
+		if host.SetFocus != nil {
+			host.SetFocus(L.CheckString(1))
+		}
+		return 0
+	}))
+	L.SetField(ui, "focused", L.NewFunction(func(L *glua.LState) int {
+		focus := ""
+		if host.Focused != nil {
+			focus = host.Focused()
+		}
+		if focus == "" {
+			L.Push(glua.LNil)
+		} else {
+			L.Push(glua.LString(focus))
+		}
+		return 1
+	}))
+	pushFocusResult := func(id string) int {
+		if id == "" {
+			L.Push(glua.LNil)
+		} else {
+			L.Push(glua.LString(id))
+		}
+		return 1
+	}
+	L.SetField(ui, "focus_direction", L.NewFunction(func(L *glua.LState) int {
+		dir := strings.ToLower(L.CheckString(1))
+		if host.FocusDirection == nil {
+			return pushFocusResult("")
+		}
+		return pushFocusResult(host.FocusDirection(dir))
+	}))
+	L.SetField(ui, "focus_next", L.NewFunction(func(L *glua.LState) int {
+		if host.FocusNext == nil {
+			return pushFocusResult("")
+		}
+		return pushFocusResult(host.FocusNext())
+	}))
+	L.SetField(ui, "focus_prev", L.NewFunction(func(L *glua.LState) int {
+		if host.FocusPrev == nil {
+			return pushFocusResult("")
+		}
+		return pushFocusResult(host.FocusPrev())
+	}))
+	hostTbl := L.NewTable()
+	L.SetField(hostTbl, "dispatch", L.NewFunction(func(L *glua.LState) int {
+		action := L.CheckString(1)
+		v, err := LuaPlain(L.Get(2), 0)
+		if err != nil {
+			L.RaiseError("%s", err)
+		}
+		replace := false
+		if L.GetTop() >= 3 {
+			if b, ok := L.Get(3).(glua.LBool); ok {
+				replace = bool(b)
+			} else if tbl, ok := L.Get(3).(*glua.LTable); ok {
+				if d := tbl.RawGetString("debounce"); d != glua.LNil && d != glua.LFalse {
+					replace = true
+				} else if rep := tbl.RawGetString("replace"); rep != glua.LNil && rep != glua.LFalse {
+					replace = true
+				}
+			}
+		} else if m, ok := v.(map[string]any); ok {
+			if d, ok := m["debounce"]; ok && d != false && d != nil {
+				replace = true
+			}
+		}
+		if host.Dispatch != nil {
+			if err := host.Dispatch(action, v, replace); err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+		return 0
+	}))
+	L.SetField(ui, "get", L.NewFunction(func(L *glua.LState) int {
+		key := L.CheckString(1)
+		var val any
+		if host.GetData != nil {
+			val = host.GetData(key)
+		}
+		v, err := ToLua(L, val, "model."+key)
+		if err != nil {
+			L.RaiseError("%s", err)
+		}
+		L.Push(v)
+		return 1
+	}))
+	L.SetField(ui, "set", L.NewFunction(func(L *glua.LState) int {
+		key := L.CheckString(1)
+		if key == "" {
+			L.RaiseError("empty model key")
+		}
+		v, e := LuaPlain(L.Get(2), 0)
+		if e != nil {
+			L.RaiseError("%s", e)
+		}
+		if host.SetData != nil {
+			host.SetData(key, v)
+		}
+		return 0
+	}))
+	L.SetField(ui, "clipboard_get", L.NewFunction(func(L *glua.LState) int {
+		var text string
+		var err error
+		if host.ClipboardGet != nil {
+			text, err = host.ClipboardGet()
+		}
+		if err != nil {
+			L.RaiseError("%s", err)
+		}
+		L.Push(glua.LString(text))
+		return 1
+	}))
+	L.SetField(ui, "clipboard_set", L.NewFunction(func(L *glua.LState) int {
+		text := L.CheckString(1)
+		if host.ClipboardSet != nil {
+			if err := host.ClipboardSet(text); err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+		return 0
+	}))
+	L.SetField(ui, "enter_alt_screen", L.NewFunction(func(_ *glua.LState) int {
+		if host.EnterAltScreen != nil {
+			host.EnterAltScreen()
+		}
+		return 0
+	}))
+	L.SetField(ui, "exit_alt_screen", L.NewFunction(func(_ *glua.LState) int {
+		if host.ExitAltScreen != nil {
+			host.ExitAltScreen()
+		}
+		return 0
+	}))
+	L.SetGlobal("ui", ui)
+	L.SetGlobal("host", hostTbl)
+	L.SetGlobal("require", L.NewFunction(func(L *glua.LState) int {
+		if L.CheckString(1) != "ui" {
+			L.RaiseError("only embedded ui module available")
+		}
+		L.Push(ui)
+		return 1
+	}))
+}

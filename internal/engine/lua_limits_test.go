@@ -45,7 +45,7 @@ func TestLuaExpansionBudgets(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
-			if budget.nodes > maxNodes || budget.values > maxLuaValues || budget.text > maxText {
+			if budget.Nodes > maxNodes || budget.Values > maxLuaValues || budget.Text > maxText {
 				t.Fatalf("budget exceeded before rejection: %+v", budget)
 			}
 		})
