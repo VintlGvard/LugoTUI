@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	utext "github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
@@ -21,21 +22,7 @@ func DraculaTheme() Theme    { return core.DraculaTheme() }
 func NordTheme() Theme       { return core.NordTheme() }
 
 func themeStyle(theme Theme, n *Node, focused bool) tcell.Style {
-	defaults := DefaultTheme()
-	if theme.Foreground == "" {
-		theme.Foreground = defaults.Foreground
-	}
-	if theme.Background == "" {
-		theme.Background = defaults.Background
-	}
-	if theme.FocusForeground == "" {
-		theme.FocusForeground = defaults.FocusForeground
-	}
-	fg := theme.Foreground
-	if focused {
-		fg = theme.FocusForeground
-	}
-	return tcell.StyleDefault.Foreground(tcell.GetColor(str(n, "fg", fg))).Background(tcell.GetColor(str(n, "bg", theme.Background))).Bold(flag(n, "bold"))
+	return terminal.ResolveThemeStyle(theme, str(n, "fg", ""), str(n, "bg", ""), flag(n, "bold"), focused)
 }
 
 type diffCell struct {

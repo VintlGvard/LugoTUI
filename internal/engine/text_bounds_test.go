@@ -98,21 +98,3 @@ func TestViewportLinesPreservesCRLF(t *testing.T) {
 		t.Fatalf("unexpected logical lines: %+v", lines)
 	}
 }
-
-func TestOSC52ClipboardWriteFailurePreservesCache(t *testing.T) {
-	cb := NewOSC52Clipboard(nil)
-	if err := cb.Write("initial"); err != nil {
-		t.Fatal(err)
-	}
-	cb.out = failWriter{}
-	if err := cb.Write("broken"); err == nil {
-		t.Fatal("expected write error")
-	}
-	got, err := cb.Read()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != "initial" {
-		t.Fatalf("expected cache %q after write failure, got %q", "initial", got)
-	}
-}

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"reflect"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -1029,26 +1029,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	return nil
 }
 
-func equalDataVal(a, b any) bool {
-	switch av := a.(type) {
-	case nil:
-		return b == nil
-	case string:
-		bv, ok := b.(string)
-		return ok && av == bv
-	case float64:
-		bv, ok := b.(float64)
-		return ok && av == bv
-	case int:
-		bv, ok := b.(int)
-		return ok && av == bv
-	case bool:
-		bv, ok := b.(bool)
-		return ok && av == bv
-	default:
-		return reflect.DeepEqual(a, b)
-	}
-}
+func equalDataVal(a, b any) bool { return state.EqualValue(a, b) }
 
 func cloneEvents(events []HostEvent) []HostEvent {
 	if len(events) == 0 {
@@ -1065,24 +1046,10 @@ func cloneEvents(events []HostEvent) []HostEvent {
 	return out
 }
 
-func cloneData(src map[string]any) map[string]any {
-	out := make(map[string]any, len(src))
-	for k, v := range src {
-		if cloned, err := cloneValue(v, 0); err == nil {
-			out[k] = cloned
-		} else {
-			out[k] = v
-		}
-	}
-	return out
-}
+func cloneData(src map[string]any) map[string]any { return state.CloneData(src) }
 
 func cloneStateMap(src map[string]*WidgetState) map[string]*WidgetState {
-	out := make(map[string]*WidgetState, len(src))
-	for id, s := range src {
-		out[id] = cloneWidgetState(s)
-	}
-	return out
+	return state.CloneStateMap(src)
 }
 
 const maxLuaSnapshotEntries = 262144

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -429,5 +429,5 @@ func editorIndex(n *Node, s *WidgetState, width int) ([]string, [][2]int) {
 		return s.EditorIndex(max(1, width), n.Type == "textarea")
 	}
 	g := editorGraphemes(n, s)
-	return g, core.EditorPositions(g, max(1, width), n.Type == "textarea")
+	return g, state.EditorPositions(g, max(1, width), n.Type == "textarea")
 }

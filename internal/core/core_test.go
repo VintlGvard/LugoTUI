@@ -45,38 +45,6 @@ func TestRectSidesAndBorderSides(t *testing.T) {
 	}
 }
 
-func TestWidgetCollectionAndPrimitiveState(t *testing.T) {
-	if CloneCollectionState(nil) != nil {
-		t.Fatal("CloneCollectionState(nil) should be nil")
-	}
-	cs := &CollectionState{Query: "abc", Editing: true, X: 3, Expanded: map[string]bool{"root": true}}
-	csCopy := CloneCollectionState(cs)
-	csCopy.Expanded["root"] = false
-	if !cs.Expanded["root"] {
-		t.Fatal("CloneCollectionState aliased Expanded map")
-	}
-
-	if ClonePrimitiveState(nil) != nil {
-		t.Fatal("ClonePrimitiveState(nil) should be nil")
-	}
-	ps := &PrimitiveState{Initialized: true, Page: 2, Elapsed: time.Second}
-	psCopy := ClonePrimitiveState(ps)
-	psCopy.Page = 9
-	if ps.Page != 2 {
-		t.Fatal("ClonePrimitiveState mutated source")
-	}
-
-	ws := &WidgetState{Value: "ab\ncd"}
-	g, pos := ws.EditorIndex(2, true)
-	if !slices.Equal(g, []string{"a", "b", "\n", "c", "d"}) || len(pos) != 6 || pos[3] != [2]int{0, 1} {
-		t.Fatalf("EditorIndex multiline mismatch: g=%q pos=%v", g, pos)
-	}
-	_, posFlat := ws.EditorIndex(2, false)
-	if posFlat[3] != [2]int{2, 0} || posFlat[5] != [2]int{4, 0} {
-		t.Fatalf("EditorIndex single-line mismatch: pos=%v", posFlat)
-	}
-}
-
 func TestBorderGlyphsAndThemePresets(t *testing.T) {
 	borders := []BorderGlyphs{SingleBorder, RoundedBorder, DoubleBorder, ThickBorder, ASCIIBorder}
 	for i, bg := range borders {

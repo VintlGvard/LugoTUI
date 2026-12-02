@@ -7,11 +7,12 @@ import (
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 )
 
 type Node = core.Node
 type nodeError = core.NodeError
-type WidgetState = core.WidgetState
+type WidgetState = state.WidgetState
 type Operation = core.Operation
 
 const (
@@ -29,7 +30,7 @@ func focusable(n *Node) bool                            { return core.Focusable(
 func cloneValue(v any, depth int) (any, error)          { return core.CloneValue(v) }
 func CopyValue(v any) any                               { return core.CopyValue(v) }
 func cloneNode(n *Node) *Node                           { return core.CloneNode(n) }
-func cloneWidgetState(s *WidgetState) *WidgetState      { return core.CloneWidgetState(s) }
+func cloneWidgetState(s *WidgetState) *WidgetState      { return state.CloneWidgetState(s) }
 func checkTreeShape(n *Node) error                      { return core.CheckTreeShape(n) }
 func findNode(root *Node, id string) *Node              { return core.FindNode(root, id) }
 func ordered(n *Node) iter.Seq[*Node]                   { return core.Ordered(n) }

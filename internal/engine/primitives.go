@@ -7,15 +7,15 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
 )
 
-type primitiveState = core.PrimitiveState
+type primitiveState = state.PrimitiveState
 
 func clonePrimitiveState(s *primitiveState) *primitiveState {
-	return core.ClonePrimitiveState(s)
+	return state.ClonePrimitiveState(s)
 }
 
 var primitiveSpinners = map[string][]string{

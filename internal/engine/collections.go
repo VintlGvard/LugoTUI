@@ -9,12 +9,13 @@ import (
 	"unicode"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 )
 
-type collectionState = core.CollectionState
+type collectionState = state.CollectionState
 
 func cloneCollectionState(s *collectionState) *collectionState {
-	return core.CloneCollectionState(s)
+	return state.CloneCollectionState(s)
 }
 
 func isCollection(n *Node) bool {
