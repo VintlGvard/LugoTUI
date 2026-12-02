@@ -1,0 +1,58 @@
+package layout
+
+import (
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+)
+
+func InvalidateMeasure(n *widgets.Node) {
+	n.Cache.IntrinsicValid = false
+	n.Cache.MeasuredValid = false
+	for _, c := range n.Children {
+		InvalidateMeasure(c)
+	}
+}
+
+func SyncLayoutText(root *widgets.Node, data map[string]any) bool {
+	textChanged := false
+	var bindText func(*widgets.Node)
+	bindText = func(n *widgets.Node) {
+		if n == nil {
+			return
+		}
+		var bound string
+		var isBound bool
+		if n.Type == "text" || n.Type == "button" {
+			if key := widgets.Str(n, "bind", ""); key != "" {
+				bound, isBound = data[key].(string)
+			}
+		}
+		curText := widgets.Str(n, "text", "")
+		if n.Cache.LayoutText != bound || n.Cache.LayoutBound != isBound || n.Cache.LastPropText != curText {
+			n.Cache.LayoutText, n.Cache.LayoutBound, n.Cache.LastPropText = bound, isBound, curText
+			textChanged = true
+		}
+		for _, child := range n.Children {
+			bindText(child)
+		}
+	}
+	bindText(root)
+	return textChanged
+}
+
+func ScrollDigest(root *widgets.Node, states map[string]*state.WidgetState) uint64 {
+	var h uint64 = 14695981039346656037
+	for n := range widgets.Ordered(root) {
+		if n.Type == "scroll" {
+			if st := states[n.ID]; st != nil {
+				for i := 0; i < len(n.ID); i++ {
+					h ^= uint64(n.ID[i])
+					h *= 1099511628211
+				}
+				h ^= uint64(st.Scroll) + 0x9e3779b97f4a7c15
+				h *= 1099511628211
+			}
+		}
+	}
+	return h
+}

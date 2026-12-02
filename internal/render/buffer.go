@@ -1,0 +1,159 @@
+package render
+
+import (
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/uniseg"
+)
+
+type CellBuffer struct {
+	tcell.Screen
+	w, h           int
+	front          []DiffCell
+	back           []DiffCell
+	lastScreen     tcell.Screen
+	forceAll       bool
+	hasCursorState bool
+	cursorVisible  bool
+	cursorX        int
+	cursorY        int
+}
+
+func (cb *CellBuffer) Invalidate() {
+	if cb != nil {
+		cb.forceAll = true
+		cb.hasCursorState = false
+	}
+}
+
+func (cb *CellBuffer) Begin(s tcell.Screen, w, h int) {
+	cb.Screen = s
+	w, h = max(0, w), max(0, h)
+	size := w * h
+	needReset := cb.forceAll || cb.lastScreen != s || cb.w != w || cb.h != h || len(cb.front) != size
+	if !needReset && size > 0 {
+		mc0, _, st0, _ := s.GetContent(0, 0)
+		mcN, _, stN, _ := s.GetContent(w-1, h-1)
+		if mc0 != cb.front[0].mainc || st0 != cb.front[0].style || (!cb.front[size-1].continuation && (mcN != cb.front[size-1].mainc || stN != cb.front[size-1].style)) {
+			needReset = true
+		}
+	}
+	if needReset {
+		cb.lastScreen = s
+		cb.w, cb.h = w, h
+		if cap(cb.front) < size {
+			cb.front = make([]DiffCell, size)
+		} else {
+			cb.front = cb.front[:size]
+		}
+		if cap(cb.back) < size {
+			cb.back = make([]DiffCell, size)
+		} else {
+			cb.back = cb.back[:size]
+		}
+		cb.forceAll = true
+		cb.hasCursorState = false
+		s.Clear()
+	} else {
+		cb.forceAll = false
+	}
+	empty := DiffCell{mainc: ' ', width: 1, style: tcell.StyleDefault}
+	for i := range cb.back {
+		cb.back[i] = empty
+	}
+}
+
+func (cb *CellBuffer) PutCellWidth(x, y int, mainc rune, comb string, w int, st tcell.Style) {
+	if x < 0 || x >= cb.w || y < 0 || y >= cb.h {
+		return
+	}
+	if w < 1 {
+		w = 1
+	}
+	idx := y*cb.w + x
+	if cb.back[idx].continuation && x > 0 {
+		cb.back[idx-1] = DiffCell{mainc: ' ', width: 1, style: cb.back[idx-1].style}
+	}
+	if cb.back[idx].width > 1 && x+1 < cb.w && cb.back[idx+1].continuation {
+		cb.back[idx+1] = DiffCell{mainc: ' ', width: 1, style: cb.back[idx+1].style}
+	}
+	if w > 1 && x+1 < cb.w {
+		if cb.back[idx+1].width > 1 && x+2 < cb.w && cb.back[idx+2].continuation {
+			cb.back[idx+2] = DiffCell{mainc: ' ', width: 1, style: cb.back[idx+2].style}
+		}
+		cb.back[idx+1] = DiffCell{continuation: true, style: st}
+	}
+	cb.back[idx] = DiffCell{mainc: mainc, comb: comb, width: w, style: st}
+}
+
+func (cb *CellBuffer) FillRect(r core.Rect, st tcell.Style) {
+	x0, y0 := max(0, r.X), max(0, r.Y)
+	x1, y1 := min(cb.w, r.X+r.W), min(cb.h, r.Y+r.H)
+	if x0 >= x1 || y0 >= y1 {
+		return
+	}
+	cell := DiffCell{mainc: ' ', width: 1, style: st}
+	for y := y0; y < y1; y++ {
+		row := y * cb.w
+		if x0 > 0 && cb.back[row+x0].continuation {
+			cb.back[row+x0-1] = DiffCell{mainc: ' ', width: 1, style: cb.back[row+x0-1].style}
+		}
+		if x1 < cb.w && cb.back[row+x1].continuation {
+			cb.back[row+x1] = DiffCell{mainc: ' ', width: 1, style: cb.back[row+x1].style}
+		}
+		for x := x0; x < x1; x++ {
+			cb.back[row+x] = cell
+		}
+	}
+}
+
+func (cb *CellBuffer) SetContent(x, y int, mainc rune, combc []rune, style tcell.Style) {
+	var comb string
+	if len(combc) > 0 {
+		comb = string(combc)
+	}
+	w := uniseg.StringWidth(string(mainc) + comb)
+	cb.PutCellWidth(x, y, mainc, comb, max(1, w), style)
+}
+
+func (cb *CellBuffer) Flush(s tcell.Screen) bool {
+	if cb.w <= 0 || cb.h <= 0 {
+		return cb.forceAll
+	}
+	changed := cb.forceAll
+	for i, c := range cb.back {
+		if cb.forceAll || c != cb.front[i] {
+			cb.front[i] = c
+			if c.continuation {
+				continue
+			}
+			changed = true
+			x, y := i%cb.w, i/cb.w
+			var comb []rune
+			if c.comb != "" {
+				comb = []rune(c.comb)
+			}
+			s.SetContent(x, y, c.mainc, comb, c.style)
+		}
+	}
+	cb.forceAll = false
+	return changed
+}
+
+func (cb *CellBuffer) SyncCursor(s tcell.Screen, visible bool, x, y int) bool {
+	changed := !cb.hasCursorState ||
+		cb.cursorVisible != visible ||
+		(visible && (cb.cursorX != x || cb.cursorY != y))
+	if changed {
+		if visible {
+			s.ShowCursor(x, y)
+		} else {
+			s.HideCursor()
+		}
+		cb.hasCursorState = true
+		cb.cursorVisible = visible
+		cb.cursorX = x
+		cb.cursorY = y
+	}
+	return changed
+}

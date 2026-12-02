@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -1017,7 +1018,7 @@ func replaceSelection(s *WidgetState, text string) {
 	s.Anchor = -1
 }
 
-var errInputLimit = errors.New("input exceeds 1 MiB")
+var errInputLimit = editors.ErrInputLimit
 
 func nearestPosition(p [][2]int, x, y int) int {
 	best, rowDist, columnDist := 0, math.MaxInt, math.MaxInt

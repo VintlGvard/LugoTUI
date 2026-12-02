@@ -63,7 +63,7 @@ func TestCollectionTreeFilterClone(t *testing.T) {
 	r.keyCollection(list, tcell.NewEventKey(tcell.KeyRune, 'b', 0))
 	r.keyCollection(list, tcell.NewEventKey(tcell.KeyEnter, 0, 0))
 	items := r.collectionItems(list, lc)
-	if len(items) != 2 || items[0].text != "ab" || items[0].index != 2 {
+	if len(items) != 2 || items[0].Text != "ab" || items[0].Index != 2 {
 		t.Fatalf("fuzzy ranking: %+v", items)
 	}
 }
@@ -110,11 +110,11 @@ func TestCollectionPaintScrollAndMouse(t *testing.T) {
 }
 func TestCollectionFileRestrictions(t *testing.T) {
 	n := &Node{Type: "filepicker", Props: map[string]any{"allowed_extensions": []any{".go"}}}
-	if !collectionFileAllowed(n, collectionItem{path: "a.go"}) || collectionFileAllowed(n, collectionItem{path: "a.txt"}) || collectionFileAllowed(n, collectionItem{path: "dir", dir: true}) {
+	if !collectionFileAllowed(n, collectionItem{Path: "a.go"}) || collectionFileAllowed(n, collectionItem{Path: "a.txt"}) || collectionFileAllowed(n, collectionItem{Path: "dir", Dir: true}) {
 		t.Fatal("file restrictions")
 	}
 	n.Props["dir_allowed"] = true
-	if !collectionFileAllowed(n, collectionItem{dir: true}) {
+	if !collectionFileAllowed(n, collectionItem{Dir: true}) {
 		t.Fatal("dir allowed")
 	}
 }
@@ -211,7 +211,7 @@ return {
 
 	_, fpCol := r.collectionState(r.Nodes["fp"])
 	fpItems := r.collectionItems(r.Nodes["fp"], fpCol)
-	if len(fpItems) != 2 || fpItems[0].path != ".." {
+	if len(fpItems) != 2 || fpItems[0].Path != ".." {
 		t.Fatalf("expected '..' visible and '.env' hidden, got %+v", fpItems)
 	}
 
@@ -302,7 +302,7 @@ func TestScrollDigestDeterministicAndCollectionCacheInvalidates(t *testing.T) {
 	}
 	c.Query = "be"
 	items3 := r.collectionItems(lst, c)
-	if len(items3) != 1 || items3[0].text != "beta" {
+	if len(items3) != 1 || items3[0].Text != "beta" {
 		t.Fatalf("expected cache invalidation on query change, got %+v", items3)
 	}
 }

@@ -18,10 +18,13 @@ type Context struct {
 	Data              map[string]any
 	Theme             core.Theme
 	Focus             string
+	Revision          uint64
 	AnimationRevision uint64
+	LayoutDirty       bool
 	Clipboard         terminal.Clipboard
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error
+	Text              func(n *Node) string
 	Items             func(n *Node) []any
 }
 

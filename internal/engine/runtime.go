@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/render"
 	"github.com/VintlGvard/LugoTUI/internal/scheduler"
 	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -48,7 +50,7 @@ type Runtime struct {
 	inlineActionKeys               map[string]struct{}
 	AllowHostActions               bool
 	ViewFunc                       func(*Runtime) *Node
-	cellBuf                        *cellBuffer
+	cellBuf                        *render.CellBuffer
 	layoutValid                    bool
 	lastLayoutW                    int
 	lastLayoutH                    int
@@ -62,6 +64,35 @@ type HostEvent struct {
 }
 
 func (r *Runtime) isClosed() bool { return r == nil || r.closed }
+
+func (r *Runtime) widgetContext() *widgets.Context {
+	return &widgets.Context{
+		Root:              r.Root,
+		Nodes:             r.Nodes,
+		State:             r.State,
+		Data:              r.Data,
+		Theme:             r.Theme,
+		Focus:             r.Focus,
+		Revision:          r.Revision,
+		AnimationRevision: r.AnimationRevision,
+		Clipboard:         r.Clipboard,
+		Action:            r.Action,
+		Changed:           r.changed,
+		Text:              r.text,
+		Items:             r.Items,
+	}
+}
+
+func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
+	if ctx == nil {
+		return
+	}
+	r.Focus = ctx.Focus
+	r.AnimationRevision = ctx.AnimationRevision
+	if ctx.LayoutDirty {
+		r.layoutValid = false
+	}
+}
 
 func (r *Runtime) hasLuaAction(name string) bool {
 	return r.actions != nil && r.actions.RawGetString(name).Type() == lua.LTFunction

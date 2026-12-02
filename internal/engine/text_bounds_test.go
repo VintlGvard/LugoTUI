@@ -94,7 +94,7 @@ func TestViewportLinesPreservesCRLF(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("expected 2 lines for CRLF, got %d", len(lines))
 	}
-	if lines[0].logicalLine != 1 || lines[1].logicalLine != 2 {
+	if lines[0].LogicalLine != 1 || lines[1].LogicalLine != 2 {
 		t.Fatalf("unexpected logical lines: %+v", lines)
 	}
 }
