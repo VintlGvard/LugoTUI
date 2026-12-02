@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-02
+
+### Added
+- **Unified Component Schema, Default Registry & Scoped Identity (`ARCH-009`)**: Added declarative `ComponentSchema` table (`LookupComponentSchema`, `ComponentSchemas`, `KnownComponentTypes`) covering all 23 canonical widget types in `internal/core`, `DefaultRegistry()` / `(*Registry).Types()` in `internal/widgets`, `WidgetConstructors()` in `internal/script/lua`, and `core.ScopeNode` / `(*widgets.Node).Scope` / `widgets.ScopedID` to preserve widget state across tree reorders and reloads.
+- **Unified Command Guard & Commit-Before-Effect Pipeline (`ARCH-010`)**: Added `Command`, `CommandGuard`, `Origin*` constants (`OriginProgram`, `OriginKeymap`, `OriginHelp`, `OriginWidget`, `OriginIPC`, `OriginTask`, `OriginHost`), `Effect` (`StageEffect`, sequential `Sequence`, `Delay`), and `WithCommandGuard` in `internal/core`, `internal/runtime`, `tui`, and `lugotui`, ensuring effects execute strictly after successful `Commit` and discard on rollback.
+- **Theme Tokens, Capability Profile & Terminal Session Ledger (`ARCH-011`)**: Extended `Theme` with `AccentForeground`, `MutedForeground`, `BorderForeground`, and `ErrorForeground`; added `ResolveThemeTokens`, `CapabilityProfile` (`UnknownCapabilities`, `DefaultCapabilities`, `DetectCapabilities`), and idempotent `SessionLedger` in `internal/terminal`, integrated with `internal/runner`.
+- **Separated Clocks, Redacted Replay, Fault Injection & Fuzz Suite (`ARCH-012`, `ARCH-014`)**: Exposed `state.Clocks` (`ModelRev`, `StructureRev`, `Generation`) via `(r *Runtime) Clocks()` while preserving v1 `Revision` semantics; added deterministic replay with redacted traces, fault-injection tests, Unicode golden oracle tests, headless neutral-contract tests, modular tests (`internal/input`, `internal/layout`, `internal/render`, `internal/script/lua`), and Go fuzz targets across protocol JSON decoding, Lua plain conversion, and runtime rollback.
+
+### Changed
+- **Modular Package Architecture (`ARCH-001`–`ARCH-008`, `ARCH-013`)**: Replaced `internal/engine` with strict layered internal packages (`core`, `state`, `terminal`, `protocol`, `transport`, `scheduler`, `widgets/{primitives,collections,editors}`, `layout`, `render`, `input`, `script/lua`, `runtime`, `runner`), split `tui/` into cohesive files (`runtime.go`, `program.go`, `builder.go`, `options.go`, `types.go`), and enforced acyclic package import boundaries via `TestArchitectureDependencies`.
+
 ## [0.3.3] - 2026-12-02
 
 ### Fixed

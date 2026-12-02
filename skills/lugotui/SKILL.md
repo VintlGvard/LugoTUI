@@ -1,9 +1,9 @@
 ---
 name: lugotui
-description: Build, inspect, test, and debug Pure Go and Go+Lua TUI applications with LugoTUI (v0.2.3+). Covers the Go DSL (`github.com/VintlGvard/LugoTUI`), Lua UI declaration, Flexbox widgets, grapheme-safe state binding, 2D spatial/directional navigation, widget keymaps, background tasks, live reload, CLI/sandbox flags, and JSON Lines IPC socket control.
+description: Build, inspect, test, and debug Pure Go and Go+Lua TUI applications with LugoTUI (v0.4.0+). Covers the Go DSL (`github.com/VintlGvard/LugoTUI`), Lua UI declaration, Flexbox widgets, grapheme-safe state binding, 2D spatial/directional navigation, widget keymaps, background tasks, live reload, CLI/sandbox flags, and JSON Lines IPC socket control.
 ---
 
-# LugoTUI Development & Agent Control Skill (v0.2.3)
+# LugoTUI Development & Agent Control Skill (v0.4.0)
 
 Build terminal user interfaces in **Pure Go** (`github.com/VintlGvard/LugoTUI`, Go 1.24+) or **Go + Embedded Lua** (`require("ui")`) with deterministic Flexbox layout, grapheme-safe editing, background task orchestration, panic-safe terminal recovery, and JSON Lines IPC.
 
