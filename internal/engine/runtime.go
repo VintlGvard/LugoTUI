@@ -359,9 +359,22 @@ func (r *Runtime) Update(patch map[string]any) error {
 		return nil
 	}
 	if r.inAction {
+		staged := make(map[string]any, len(patch))
 		for k, v := range patch {
-			if err := r.Set(k, v); err != nil {
+			if k == "" {
+				return errors.New("empty model key")
+			}
+			cloned, err := cloneValue(v, 0)
+			if err != nil {
 				return err
+			}
+			staged[k] = cloned
+		}
+		for k, cloned := range staged {
+			if cloned == nil {
+				delete(r.Data, k)
+			} else {
+				r.Data[k] = cloned
 			}
 		}
 		return nil
@@ -997,6 +1010,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	r.Revision = oldRevision + 1
 	r.layoutValid = false
 	committed = true
+	r.inAction = false
 	if len(r.StateObservers) > 0 {
 		for k, v := range r.Data {
 			if oldVal, exists := oldData[k]; !exists || !equalDataVal(oldVal, v) {
