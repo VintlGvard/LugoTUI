@@ -21,7 +21,7 @@ race:
 	go test -race ./...
 
 bench:
-	go test -bench=Benchmark -benchmem ./internal/engine ./tui
+	go test -bench=Benchmark -benchmem ./internal/runtime ./internal/widgets ./tui
 
 cover:
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...

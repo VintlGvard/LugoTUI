@@ -10,66 +10,51 @@ This document details the internal design of LugoTUI, directory layout conventio
 lugotui.go                   root library facade (package lugotui)
 cmd/lugotui/main.go          standalone CLI executable entry point
 tui/
-  tui.go                   public runtime wrapper, types, and Options
-  program.go               Program runner, functional options, and external control
-  builder.go               Pure-Go View Builder DSL constructors
-  *_test.go                public API, runner options and integration test suite
-internal/engine/
-  runtime.go               lifecycle, state restoration, transactions and actions
-  tree.go                  nodes, properties, validation, auto-assign IDs and model limits
-  builder.go               Pure-Go builder AST constructors and chainable node methods
-  hooks.go                 Renderer, Clipboard, OSC52Clipboard, StateObserver interfaces
-  lua.go                   Lua setup, bindings and Go/Lua conversion
-  layout.go                intrinsic sizing, flex allocation and placement
-  render.go                cellBuffer diff-painting, styles, rich text and Unicode wrapping
-  input.go                 keyboard, mouse, focus, key event bubbling and editor state
-  editors.go               input/textarea validation, regex cache and grapheme offsets
-  primitives.go            primitive state, properties, and validation
-  primitive_tick.go        timer, stopwatch, and primitive tick/paint/input logic
-  collections.go           collection items, state, and validation
-  collection_render.go     table, tree, list, viewport, filepicker painting
-  collection_input.go      collection keyboard and mouse interaction
-  transport.go             Unix socket, JSON operations and snapshots
-  tasks.go                 worker lifecycle, cancellation and timer-first debouncing
-  *_test.go                engine unit tests, widgets, layout, limits and transport
-internal/core/
-  node.go                  chainable Node builder setters
-  tree.go                  node types, property validation, tree shape limits and cloning
-  types.go                 core geometry, styles, WidgetState, focus/layout types
-  values.go                numeric, dimension, value cloning and JSON helpers
-  core_test.go             core tree, validation and value tests
-internal/text/
-  text.go                  Unicode width, grapheme stepping, wrapping and byte/grapheme offsets
-  wrap_test.go             text wrapping and width tests
-internal/assets/
-  demo.lua                 bundled catalog Lua source
-  assets.go                embed.FS and string exports for embedded resources
-  assets_test.go           embedded assets verification
-internal/runner/
-  run.go                   CLI adapter, Options, event loop and terminal lifecycle
-  sandbox.go               platform-independent sandbox interface
-  sandbox_linux.go         Linux namespace sandbox runner (bubblewrap + prlimit)
-  sandbox_other.go         non-Linux sandbox fallback
-  signals_unix.go          POSIX signal handling (SIGWINCH, SIGHUP, SIGTERM, SIGINT)
-  signals_windows.go       Windows signal handling
-  run_test.go              runner unit tests
+  runtime.go                 public Runtime wrapper, loaders, and headless methods
+  program.go                 Program lifecycle, control channel, and quick runners
+  options.go                 functional options and runner adapter configuration
+  types.go                   public type aliases, themes, and error codes
+  builder.go                 Pure-Go View Builder DSL constructors
+  *_test.go                  public API, architecture, oracle, and integration tests
+internal/
+  assets/                    embedded demo.lua asset and string export
+  core/                      pure stdlib contracts (node, instance, identity, schema, tree, values)
+  runtime/                   Runtime coordinator (runtime, lifecycle, reconcile, transaction, reload)
+  state/                     widget/collection/primitive state, edit history, revisions, observers
+  layout/                    flexbox layout, geometry, measurement, layout/scroll caches
+  render/                    double-buffered CellBuffer, diff, Canvas, styles, renderer
+  widgets/
+    node.go, registry.go     mutable widget Node DSL, Context, traversal and tree validation
+    primitives/              spinner, progress, paginator, timer, stopwatch, help, cursor
+    collections/             list, table, tree, viewport, filepicker render and input
+    editors/                 input and textarea validation, suggestions, prefix/position index
+  input/                     keyboard, mouse, focus reconciliation/spatial nav, dispatch
+  script/lua/                sandboxed gopher-lua VM, ui/host bindings, conversion, state snapshot
+  scheduler/                 background task manager, timers, debouncing, cancellation
+  protocol/                  IPC JSON protocol codecs, errors, and snapshot DTOs
+  transport/                 IPC server, framing, Unix sockets and Windows named pipes
+  terminal/                  terminal canvas, clipboard (OSC 52), cell helpers, key matching
+  text/                      Unicode width, grapheme stepping, wrapping and offsets
+  runner/                    CLI adapter, Options, event loop, sandbox, OS signal handling
 ```
 
 ### Dependency Rules
-Users import `github.com/VintlGvard/LugoTUI` (root facade) or `github.com/VintlGvard/LugoTUI/tui`. Dependencies are strictly one-way:
-- Public facade (`lugotui` / `tui`) depends on `internal/runner` and `internal/engine`.
-- `internal/runner` depends on `internal/engine`.
-- `internal/engine` depends on `internal/core`, `internal/text`, and embeds assets via `internal/assets`.
-- `internal/core` depends on `internal/text`.
-- `internal/engine` does **not** parse CLI flags, open application files, subscribe to OS signals, or own the terminal loop.
-- Engine modules remain in one package because they share the same mutable node tree and single-goroutine ownership.
-- The public runtime wraps the private engine; getters return detached data copies, and mutations use validated methods.
+Users import `github.com/VintlGvard/LugoTUI` (root facade) or `github.com/VintlGvard/LugoTUI/tui`. Dependencies follow a strict one-way DAG:
+- `cmd/lugotui` depends on `internal/runner`.
+- Public facade (`lugotui` / `tui`) depends on `internal/runner`, `internal/runtime`, and leaf internal packages.
+- `internal/runner` depends on `internal/runtime` and `internal/transport`, `internal/protocol`, `internal/terminal`, `internal/widgets`, `internal/state`, `internal/core`, `internal/assets`.
+- `internal/runtime` coordinates `internal/layout`, `internal/render`, `internal/input`, `internal/script/lua`, `internal/widgets/...`, `internal/scheduler`, `internal/protocol`, `internal/state`, `internal/terminal`, `internal/text`, `internal/core`, `internal/assets` (never `internal/runner`).
+- `internal/script/lua` depends on `internal/widgets`, `internal/protocol`, `internal/core` via a `Host` callback bridge (never `internal/runtime`).
+- `internal/core` depends only on the Go standard library (zero `tcell`, `gopher-lua`, `internal/text`, `internal/runtime`, or `internal/runner` imports).
+- `internal/protocol` has zero `gopher-lua` imports.
+- `internal/runtime` does **not** parse CLI flags, open application files, subscribe to OS signals, or own the terminal loop.
+- The public runtime wraps the internal runtime; getters return detached data copies, and mutations use validated methods.
 
 ### Extension Guide
-- **Add a component:** Constructor in `internal/engine/builder.go` and `internal/engine/lua.go`, property validation in `internal/engine/tree.go`, painting in `internal/engine/render.go`, interaction in `internal/engine/input.go`.
-- **Add a Lua operation:** Binding in `internal/engine/lua.go`, atomic application in `internal/engine/runtime.go`.
-- **Transport changes:** Belong in `internal/engine/transport.go`, never in the terminal loop.
-- **Verification:** Run `make test check`. Benchmark checks: `go test ./tui -run '^$' -bench . -benchmem`. Integration checks: `go test ./tui`. External Lua applications can live anywhere selected with `--app`.
+- **Add a component:** Constructor/chainable helpers in `internal/widgets/` and `tui/builder.go`, Lua constructor in `internal/script/lua/bindings.go`, validation/render/input in `internal/widgets/{primitives,collections,editors}/`.
+- **Add a Lua operation:** Binding in `internal/script/lua/bindings.go`, host bridge in `internal/runtime/lifecycle.go`, atomic application in `internal/runtime/transaction.go`.
+- **Transport or protocol changes:** Belong in `internal/protocol/` and `internal/transport/`, wired by `internal/runtime/reload.go` and never in the terminal loop.
+- **Verification:** Run `make test check`. Benchmark checks: `go test -bench=Benchmark -benchmem ./internal/runtime ./internal/widgets ./tui`. Integration checks: `go test ./tui`. External Lua applications can live anywhere selected with `--app`.
 
 ---
 
@@ -279,7 +264,7 @@ go test -bench=. -benchmem ./...
 ```text
 goos: linux
 goarch: amd64
-pkg: github.com/VintlGvard/LugoTUI/internal/engine
+pkg: github.com/VintlGvard/LugoTUI/internal/engine (migrated to internal/runtime and internal/widgets)
 cpu: 12th Gen Intel(R) Core(TM) i5-12450H
 BenchmarkVisibleNodes-12    	  117946	      9976 ns/op	       0 B/op	       0 allocs/op
 BenchmarkLargeScene-12      	    2359	    535089 ns/op	   50240 B/op	      12 allocs/op

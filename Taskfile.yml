@@ -35,9 +35,9 @@ tasks:
       - go test -race ./...
 
   bench:
-    desc: Run engine and TUI benchmarks with allocation statistics
+    desc: Run runtime, widget, and TUI benchmarks with allocation statistics
     cmds:
-      - go test -bench=Benchmark -benchmem ./internal/engine ./tui
+      - go test -bench=Benchmark -benchmem ./internal/runtime ./internal/widgets ./tui
 
   cover:
     desc: Run race-enabled coverage report
