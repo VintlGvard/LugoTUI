@@ -630,11 +630,11 @@ func Activate(ctx *widgets.Context, n *widgets.Node, s *state.WidgetState, items
 	it := items[s.Selected]
 	if n.Type == "filepicker" {
 		if it.Dir {
-			return ctx.Action(widgets.Str(n, "on_navigate", ""), map[string]any{"id": n.ID, "path": it.Path})
+			return ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_navigate", ""), map[string]any{"id": n.ID, "path": it.Path})
 		}
 		if !FileAllowed(n, it) {
 			return nil
 		}
 	}
-	return ctx.Action(widgets.Str(n, "on_select", ""), EventPayload(n, it.Index, it.Value))
+	return ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_select", ""), EventPayload(n, it.Index, it.Value))
 }

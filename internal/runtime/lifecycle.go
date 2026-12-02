@@ -228,6 +228,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		}
 		r.AllowHostActions = old.AllowHostActions
 		r.ViewFunc = old.ViewFunc
+		r.CommandGuard = old.CommandGuard
 	}
 	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost())
 	if err != nil {

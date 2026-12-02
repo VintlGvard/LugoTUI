@@ -18,6 +18,7 @@ type Options struct {
 	Middlewares          []EventMiddleware
 	InputFilter          InputFilter
 	StateObservers       []StateObserver
+	CommandGuard         CommandGuard
 	Renderer             Renderer
 	Clipboard            Clipboard
 	Screen               tcell.Screen
@@ -153,6 +154,10 @@ func WithStateObserver(obs ...StateObserver) Option {
 	}
 }
 
+func WithCommandGuard(guard CommandGuard) Option {
+	return func(o *Options) { o.CommandGuard = guard }
+}
+
 func WithRenderer(renderer Renderer) Option {
 	return func(o *Options) { o.Renderer = renderer }
 }
@@ -244,6 +249,9 @@ func applyOptionsToRuntime(rt *Runtime, o Options) {
 	for _, obs := range o.StateObservers {
 		rt.AddStateObserver(obs)
 	}
+	if o.CommandGuard != nil {
+		rt.SetCommandGuard(o.CommandGuard)
+	}
 	if o.Inline {
 		rt.SetInline(true, o.InlineHeight)
 	} else if o.AltScreen != nil {
@@ -266,6 +274,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg) runner.O
 		AllowHostActions:     options.AllowHostActions || options.OnEvent != nil || len(options.Actions) > 0 || options.View != nil || options.ViewFunc != nil,
 		InputFilter:          options.InputFilter,
 		StateObservers:       options.StateObservers,
+		CommandGuard:         options.CommandGuard,
 		Clipboard:            options.Clipboard,
 		Screen:               options.Screen,
 		ReservedKeys:         options.ReservedKeys,

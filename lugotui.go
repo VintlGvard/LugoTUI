@@ -14,6 +14,9 @@ type (
 	Runtime         = tui.Runtime
 	ViewFunc        = tui.ViewFunc
 	HostEvent       = tui.HostEvent
+	Effect          = tui.Effect
+	Command         = tui.Command
+	CommandGuard    = tui.CommandGuard
 	EventHandler    = tui.EventHandler
 	EventMiddleware = tui.EventMiddleware
 	ActionHandler   = tui.ActionHandler
@@ -48,6 +51,14 @@ const (
 	CodeLuaError          = tui.CodeLuaError
 	CodeTaskLimitExceeded = tui.CodeTaskLimitExceeded
 	CodeInternalError     = tui.CodeInternalError
+
+	OriginProgram = tui.OriginProgram
+	OriginKeymap  = tui.OriginKeymap
+	OriginHelp    = tui.OriginHelp
+	OriginWidget  = tui.OriginWidget
+	OriginIPC     = tui.OriginIPC
+	OriginTask    = tui.OriginTask
+	OriginHost    = tui.OriginHost
 )
 
 var (
@@ -98,6 +109,7 @@ var (
 	WithMiddleware       = tui.WithMiddleware
 	WithInputFilter      = tui.WithInputFilter
 	WithStateObserver    = tui.WithStateObserver
+	WithCommandGuard     = tui.WithCommandGuard
 	WithRenderer         = tui.WithRenderer
 	WithRendererFunc     = tui.WithRendererFunc
 	WithClipboard        = tui.WithClipboard

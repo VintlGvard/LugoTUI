@@ -1,6 +1,7 @@
 package input
 
 import (
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/layout"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -96,7 +97,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			return nil
 		}
 		if hit.Type == "button" {
-			return ctx.Action(widgets.Str(hit, "on_click", ""), map[string]any{"id": hit.ID})
+			return ctx.Dispatch(core.OriginWidget, hit.ID, widgets.Str(hit, "on_click", ""), map[string]any{"id": hit.ID})
 		}
 		if hit.Type == "list" {
 			cr := layout.ContentRect(hit)
@@ -109,7 +110,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 				return nil
 			}
 			s.Selected = index
-			return ctx.Action(widgets.Str(hit, "on_select", ""), collections.EventPayload(hit, index+1, items[index]))
+			return ctx.Dispatch(core.OriginWidget, hit.ID, widgets.Str(hit, "on_select", ""), collections.EventPayload(hit, index+1, items[index]))
 		}
 	}
 	if hit.Type == "scroll" {

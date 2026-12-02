@@ -127,6 +127,26 @@ type HostEvent struct {
 	Payload any    `json:"payload"`
 }
 
+const (
+	OriginProgram = "program"
+	OriginKeymap  = "keymap"
+	OriginHelp    = "help"
+	OriginWidget  = "widget"
+	OriginIPC     = "ipc"
+	OriginTask    = "task"
+	OriginHost    = "host"
+)
+
+type Command struct {
+	ID      string
+	Origin  string
+	NodeID  string
+	Focus   string
+	Payload map[string]any
+}
+
+type CommandGuard func(cmd Command) error
+
 type NodeError struct {
 	NodeID   string
 	NodeType string

@@ -63,6 +63,7 @@ type Options struct {
 	Middlewares          []EventMiddleware
 	InputFilter          func(tcell.Event) tcell.Event
 	StateObservers       []state.Observer
+	CommandGuard         core.CommandGuard
 	Renderer             runtime.Renderer
 	Clipboard            terminal.Clipboard
 	Screen               tcell.Screen
@@ -133,6 +134,9 @@ func applyRuntimeOptions(r *runtime.Runtime, options Options) {
 	}
 	if len(options.StateObservers) > 0 {
 		r.StateObservers = append([]state.Observer(nil), options.StateObservers...)
+	}
+	if options.CommandGuard != nil {
+		r.CommandGuard = options.CommandGuard
 	}
 	r.Inline = options.Inline
 	r.InlineHeight = options.InlineHeight

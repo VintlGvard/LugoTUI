@@ -22,10 +22,30 @@ type Context struct {
 	AnimationRevision uint64
 	LayoutDirty       bool
 	Clipboard         terminal.Clipboard
+	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error
 	Text              func(n *Node) string
 	Items             func(n *Node) []any
+}
+
+func (c *Context) Dispatch(origin, nodeID, action string, payload map[string]any) error {
+	if action == "" {
+		return nil
+	}
+	if c.Command != nil {
+		return c.Command(core.Command{
+			ID:      action,
+			Origin:  origin,
+			NodeID:  nodeID,
+			Focus:   c.Focus,
+			Payload: payload,
+		})
+	}
+	if c.Action != nil {
+		return c.Action(action, payload)
+	}
+	return nil
 }
 
 type Definition struct {

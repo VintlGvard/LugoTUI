@@ -3,6 +3,7 @@ package input
 import (
 	"strings"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/layout"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
@@ -143,7 +144,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		return true, ctx.Changed(n, s)
 	case tcell.KeyEnter:
 		if n.Type == "input" || e.Modifiers()&tcell.ModCtrl != 0 {
-			return true, ctx.Action(widgets.Str(n, "on_submit", ""), map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)})
+			return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_submit", ""), map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)})
 		}
 		return false, nil
 	default:
@@ -187,11 +188,11 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		}
 		if km, ok := n.Props["keymap"].(map[string]any); ok {
 			if act := MatchKeymapAny(km, e); act != "" {
-				return ctx.Action(act, keyEventPayload(n.ID, ctx.Focus, e))
+				return ctx.Dispatch(core.OriginKeymap, n.ID, act, keyEventPayload(n.ID, ctx.Focus, e))
 			}
 		}
 		if onKey := widgets.Str(n, "on_key", ""); onKey != "" {
-			return ctx.Action(onKey, keyEventPayload(n.ID, ctx.Focus, e))
+			return ctx.Dispatch(core.OriginWidget, n.ID, onKey, keyEventPayload(n.ID, ctx.Focus, e))
 		}
 		if !widgets.Flag(n, "disabled") {
 			if IsCollectionEditing(ctx, n) {
@@ -210,7 +211,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		}
 	}
 	if action := ScopeKeymapAction(ctx.Root, scope, opts.Keymap, e); action != "" {
-		return ctx.Action(action, map[string]any{"key": e.Name(), "focus": ctx.Focus})
+		return ctx.Dispatch(core.OriginKeymap, scope.ID, action, map[string]any{"key": e.Name(), "focus": ctx.Focus})
 	}
 	if handled, err := primitives.HandleBindingKey(ctx, scope, e); handled || err != nil {
 		return err
@@ -259,7 +260,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		return err
 	}
 	if n.Type == "button" && (e.Key() == tcell.KeyEnter || (e.Key() == tcell.KeyRune && e.Rune() == ' ')) {
-		return ctx.Action(widgets.Str(n, "on_click", ""), map[string]any{"id": n.ID})
+		return ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_click", ""), map[string]any{"id": n.ID})
 	}
 	if n.Type == "list" {
 		items := ctx.Items(n)
@@ -282,7 +283,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 				return nil
 			}
 			value := items[s.Selected]
-			return ctx.Action(widgets.Str(n, "on_select", ""), collections.EventPayload(n, s.Selected+1, value))
+			return ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_select", ""), collections.EventPayload(n, s.Selected+1, value))
 		}
 		return nil
 	}

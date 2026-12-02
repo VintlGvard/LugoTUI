@@ -27,6 +27,22 @@ type WidgetState = state.WidgetState
 
 type HostEvent = runtime.HostEvent
 
+type Effect = runtime.Effect
+
+type Command = core.Command
+
+type CommandGuard = core.CommandGuard
+
+const (
+	OriginProgram = core.OriginProgram
+	OriginKeymap  = core.OriginKeymap
+	OriginHelp    = core.OriginHelp
+	OriginWidget  = core.OriginWidget
+	OriginIPC     = core.OriginIPC
+	OriginTask    = core.OriginTask
+	OriginHost    = core.OriginHost
+)
+
 type TaskResult = scheduler.TaskResult
 
 type NodeJSON = protocol.NodeJSON

@@ -48,7 +48,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			s.Selected = 0
 			s.Scroll = 0
 			if changeAction := widgets.Str(n, "on_change", ""); changeAction != "" {
-				err := ctx.Action(changeAction, map[string]any{"id": n.ID, "value": c.Query, "query": c.Query})
+				err := ctx.Dispatch(core.OriginWidget, n.ID, changeAction, map[string]any{"id": n.ID, "value": c.Query, "query": c.Query})
 				if err != nil {
 					c.Query = old
 					s.Selected = oldSelected
@@ -184,7 +184,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		if n.Type == "filepicker" && e.Modifiers()&tcell.ModCtrl != 0 && len(items) > 0 {
 			it := items[s.Selected]
 			if FileAllowed(n, it) {
-				return true, ctx.Action(widgets.Str(n, "on_select", ""), EventPayload(n, it.Index, it.Value))
+				return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_select", ""), EventPayload(n, it.Index, it.Value))
 			}
 			return true, nil
 		}
@@ -196,7 +196,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			if strings.Contains(dir, "/") && !strings.Contains(dir, "\\") {
 				parent = path.Dir(dir)
 			}
-			return true, ctx.Action(widgets.Str(n, "on_navigate", ""), map[string]any{"id": n.ID, "path": parent})
+			return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_navigate", ""), map[string]any{"id": n.ID, "path": parent})
 		}
 	case tcell.KeyLeft, tcell.KeyRight:
 		if n.Type == "table" {
@@ -240,7 +240,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		if changeAction := widgets.Str(n, "on_change", ""); changeAction != "" {
 			if s.Selected >= 0 && s.Selected < len(items) {
 				it := items[s.Selected]
-				err := ctx.Action(changeAction, EventPayload(n, it.Index, it.Value))
+				err := ctx.Dispatch(core.OriginWidget, n.ID, changeAction, EventPayload(n, it.Index, it.Value))
 				if err != nil {
 					s.Selected = oldSelected
 				}
@@ -305,7 +305,7 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 		if changeAction := widgets.Str(n, "on_change", ""); changeAction != "" {
 			if s.Selected >= 0 && s.Selected < len(items) {
 				it := items[s.Selected]
-				if err := ctx.Action(changeAction, EventPayload(n, it.Index, it.Value)); err != nil {
+				if err := ctx.Dispatch(core.OriginWidget, n.ID, changeAction, EventPayload(n, it.Index, it.Value)); err != nil {
 					s.Selected = oldSelected
 					return true, err
 				}

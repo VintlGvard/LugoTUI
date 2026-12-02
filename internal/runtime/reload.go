@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -37,6 +38,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		inlineActionKeys:  maps.Clone(r.inlineActionKeys),
 		AllowHostActions:  r.AllowHostActions,
 		ViewFunc:          r.ViewFunc,
+		CommandGuard:      r.CommandGuard,
 	}
 	nextRoot := r.Root
 	if candidate.ViewFunc != nil {
@@ -89,7 +91,12 @@ func (r *Runtime) AgentReply(data []byte) []byte {
 		if r.isClosed() {
 			return protocol.ReplyJSON(nil, errors.New("runtime closed"))
 		}
-		e := r.Action(request.Action, request.Payload)
+		e := r.DispatchCommand(core.Command{
+			ID:      request.Action,
+			Origin:  core.OriginIPC,
+			Focus:   r.Focus,
+			Payload: request.Payload,
+		})
 		return protocol.ReplyJSON(map[string]any{"revision": r.Revision}, protocol.Wrap(protocol.CodeValidationError, e))
 	case "events":
 		events := r.Events

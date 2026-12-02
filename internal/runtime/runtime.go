@@ -42,7 +42,19 @@ func (f RendererFunc) Draw(screen tcell.Screen, rt *Runtime, diagnostic string) 
 
 type TaskResult = scheduler.TaskResult
 
-const maxHostEvents = 256
+const (
+	maxHostEvents    = 256
+	MaxStagedEffects = 32
+)
+
+type Effect struct {
+	ID       string
+	Name     string
+	Action   string
+	Delay    time.Duration
+	Sequence []Effect
+	Work     func(context.Context) (map[string]any, error)
+}
 
 type Runtime struct {
 	L                              *lua.LState
@@ -75,6 +87,8 @@ type Runtime struct {
 	inlineActionKeys               map[string]struct{}
 	AllowHostActions               bool
 	ViewFunc                       func(*Runtime) *widgets.Node
+	CommandGuard                   core.CommandGuard
+	stagedEffects                  []Effect
 	cellBuf                        *render.CellBuffer
 	layoutValid                    bool
 	lastLayoutW                    int
@@ -163,6 +177,12 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 		Clipboard:         r.Clipboard,
 		Text:              r.text,
 		Items:             r.Items,
+	}
+	ctx.Command = func(cmd core.Command) error {
+		syncOut()
+		err := r.DispatchCommand(cmd)
+		syncIn()
+		return err
 	}
 	ctx.Action = func(name string, event map[string]any) error {
 		syncOut()
@@ -464,5 +484,10 @@ func (r *Runtime) HandleTask(result TaskResult) error {
 	if result.Err != nil {
 		return result.Err
 	}
-	return r.Action(result.Action, result.Payload)
+	return r.DispatchCommand(core.Command{
+		ID:      result.Action,
+		Origin:  core.OriginTask,
+		Focus:   r.Focus,
+		Payload: result.Payload,
+	})
 }

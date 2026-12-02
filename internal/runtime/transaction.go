@@ -1,9 +1,11 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
+	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
@@ -354,7 +356,144 @@ func (r *Runtime) Commit() error {
 	return nil
 }
 
+func (r *Runtime) SetCommandGuard(guard core.CommandGuard) {
+	if r != nil {
+		r.CommandGuard = guard
+	}
+}
+
+func (r *Runtime) validateEffect(eff Effect, depth int) error {
+	if depth > 16 {
+		return errors.New("effect nesting exceeds 16")
+	}
+	if len(eff.Sequence) > 0 {
+		if len(eff.Sequence) > MaxStagedEffects {
+			return errors.New("effect sequence exceeds limit")
+		}
+		for _, step := range eff.Sequence {
+			if err := r.validateEffect(step, depth+1); err != nil {
+				return err
+			}
+		}
+		if eff.Action != "" && !r.hasAction(eff.Action) {
+			return fmt.Errorf("unknown action %s", eff.Action)
+		}
+		return nil
+	}
+	if eff.Work == nil {
+		return errors.New("effect work is nil")
+	}
+	if eff.Action != "" && !r.hasAction(eff.Action) {
+		return fmt.Errorf("unknown action %s", eff.Action)
+	}
+	return nil
+}
+
+func (r *Runtime) StageEffect(eff Effect) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if err := r.validateEffect(eff, 0); err != nil {
+		return err
+	}
+	if r.inAction {
+		if len(r.stagedEffects) >= MaxStagedEffects {
+			return errors.New("too many staged effects")
+		}
+		r.stagedEffects = append(r.stagedEffects, eff)
+		return nil
+	}
+	return r.runEffects([]Effect{eff})
+}
+
+func (r *Runtime) runEffects(effects []Effect) error {
+	for _, eff := range effects {
+		if r.isClosed() {
+			return errors.New("runtime closed")
+		}
+		action := eff.Action
+		work := eff.Work
+		if len(eff.Sequence) > 0 {
+			seq := append([]Effect(nil), eff.Sequence...)
+			if action == "" {
+				action = seq[len(seq)-1].Action
+			}
+			work = func(ctx context.Context) (map[string]any, error) {
+				var out map[string]any
+				for _, step := range seq {
+					if ctx.Err() != nil {
+						return nil, ctx.Err()
+					}
+					if step.Delay > 0 {
+						timer := time.NewTimer(step.Delay)
+						select {
+						case <-ctx.Done():
+							timer.Stop()
+							return nil, ctx.Err()
+						case <-timer.C:
+						}
+					}
+					if step.Work != nil {
+						res, err := step.Work(ctx)
+						if err != nil {
+							return nil, err
+						}
+						out = res
+					}
+				}
+				return out, nil
+			}
+		}
+		var err error
+		switch {
+		case eff.Delay > 0:
+			_, err = r.StartTaskDebounced(eff.Name, eff.Delay, action, work)
+		case eff.Name != "":
+			_, err = r.StartTaskNamed(eff.Name, action, work)
+		default:
+			_, err = r.StartTask(action, work)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) DispatchCommand(cmd core.Command) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if r.inAction {
+		return errors.New("nested action is not allowed")
+	}
+	if cmd.ID == "" {
+		return nil
+	}
+	if cmd.Origin == "" {
+		cmd.Origin = core.OriginProgram
+	}
+	if !r.hasAction(cmd.ID) {
+		return fmt.Errorf("unknown action %s", cmd.ID)
+	}
+	if r.CommandGuard != nil {
+		if err := r.CommandGuard(cmd); err != nil {
+			return err
+		}
+	}
+	return r.executeAction(cmd.ID, cmd.Payload)
+}
+
 func (r *Runtime) Action(name string, event map[string]any) error {
+	return r.DispatchCommand(core.Command{
+		ID:      name,
+		Origin:  core.OriginProgram,
+		Focus:   r.Focus,
+		Payload: event,
+	})
+}
+
+func (r *Runtime) executeAction(name string, event map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -387,8 +526,10 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	oldData := r.Data
 	r.Data = state.CloneData(oldData)
 	oldEvents := cloneEvents(r.Events)
+	oldEffects := append([]Effect(nil), r.stagedEffects...)
 	r.Staged = nil
 	r.stagedFocus = nil
+	r.stagedEffects = nil
 	r.inAction = true
 	committed := false
 	defer func() {
@@ -410,6 +551,7 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 			r.modalID = oldModal
 			r.Staged = nil
 			r.stagedFocus = nil
+			r.stagedEffects = oldEffects
 			r.Events = oldEvents
 			r.Focus = oldFocus
 		}
@@ -451,6 +593,8 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	r.syncBoundWidgets()
 	r.Revision = oldRevision + 1
 	r.layoutValid = false
+	pendingEffects := r.stagedEffects
+	r.stagedEffects = nil
 	committed = true
 	r.inAction = false
 	if len(r.StateObservers) > 0 {
@@ -463,6 +607,11 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 			if _, exists := r.Data[k]; !exists {
 				r.notifyState(k, oldVal, nil)
 			}
+		}
+	}
+	if !quitRequested && len(pendingEffects) > 0 {
+		if err := r.runEffects(pendingEffects); err != nil {
+			return err
 		}
 	}
 	if quitRequested {

@@ -3,6 +3,7 @@ package input
 import (
 	"sort"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
@@ -74,7 +75,7 @@ func BubbleAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tce
 			sort.Strings(keys)
 			for _, pattern := range keys {
 				if s, ok := km[pattern].(string); ok && s != "" && terminal.KeyMatches(pattern, e) {
-					return ctx.Action(s, keyEventPayload(ancestor.ID, ctx.Focus, e))
+					return ctx.Dispatch(core.OriginKeymap, ancestor.ID, s, keyEventPayload(ancestor.ID, ctx.Focus, e))
 				}
 			}
 		}

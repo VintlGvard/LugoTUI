@@ -117,7 +117,7 @@ func Tick(ctx *widgets.Context, now time.Time) error {
 				p.Elapsed = time.Duration(p.Duration * float64(time.Millisecond))
 				p.TimedOut = true
 				if action := widgets.Str(n, "on_timeout", ""); action != "" {
-					if err := ctx.Action(action, map[string]any{"id": n.ID, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
+					if err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
 						p.TimedOut = false
 						p.Elapsed = prevElapsed
 						return err
@@ -350,7 +350,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			return true, nil
 		}
 		if action := widgets.Str(n, "on_change", ""); action != "" {
-			err := ctx.Action(action, map[string]any{"id": n.ID, "page": p.Page, "per_page": widgets.Num(n, "per_page", 1), "total": widgets.Num(n, "total", 0)})
+			err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "page": p.Page, "per_page": widgets.Num(n, "per_page", 1), "total": widgets.Num(n, "total", 0)})
 			if err != nil {
 				p.Page = old
 			}
@@ -387,7 +387,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 				n.Props["running"] = p.Running
 			}
 			if action := widgets.Str(n, "on_change", ""); action != "" {
-				if err := ctx.Action(action, map[string]any{"id": n.ID, "running": p.Running, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
+				if err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "running": p.Running, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
 					restoreRunning()
 					return true, err
 				}
@@ -404,7 +404,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 				n.Props["running"] = p.Running
 			}
 			if action := widgets.Str(n, "on_change", ""); action != "" {
-				if err := ctx.Action(action, map[string]any{"id": n.ID, "running": p.Running, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
+				if err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "running": p.Running, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
 					restoreRunning()
 					return true, err
 				}
@@ -452,7 +452,7 @@ func HandleBindingKey(ctx *widgets.Context, scope *widgets.Node, e *tcell.EventK
 			keys, _ := Strings(b["keys"])
 			for _, key := range keys {
 				if terminal.KeyMatches(key, e) {
-					return true, ctx.Action(action, map[string]any{"id": n.ID, "key": e.Name(), "focus": ctx.Focus})
+					return true, ctx.Dispatch(core.OriginHelp, n.ID, action, map[string]any{"id": n.ID, "key": e.Name(), "focus": ctx.Focus})
 				}
 			}
 		}

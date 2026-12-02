@@ -122,6 +122,16 @@ func (r *Runtime) AddStateObserver(obs StateObserver) {
 	}
 }
 
+func (r *Runtime) SetCommandGuard(guard CommandGuard) {
+	if r != nil && r.runtime != nil {
+		r.runtime.SetCommandGuard(guard)
+	}
+}
+
+func (r *Runtime) StageEffect(eff Effect) error {
+	return r.runtime.StageEffect(eff)
+}
+
 func (r *Runtime) SetInline(inline bool, height int) {
 	r.runtime.Inline = inline
 	r.runtime.InlineHeight = height
