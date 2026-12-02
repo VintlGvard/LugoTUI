@@ -111,7 +111,7 @@ func TestTaskPanicAndLimitCodes(t *testing.T) {
 		if err := r.HandleTask(result); err != result.Err || ErrorCode(err) != CodeInternalError {
 			t.Fatalf("callback error: %v", err)
 		}
-		if len(r.tasks.active) != 0 || str(r.Nodes["text"], "text", "") != "before" {
+		if r.tasks.ActiveCount() != 0 || str(r.Nodes["text"], "text", "") != "before" {
 			t.Fatal("failed task invoked action or leaked slot")
 		}
 	case <-time.After(time.Second):

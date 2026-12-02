@@ -109,7 +109,7 @@ func TestTaskCompletionReleasesContext(t *testing.T) {
 	if err := r.HandleTask(result); err != nil {
 		t.Fatal(err)
 	}
-	if str(r.Nodes["text"], "text", "") != "after" || len(r.tasks.active) != 0 {
+	if str(r.Nodes["text"], "text", "") != "after" || r.tasks.ActiveCount() != 0 {
 		t.Fatal("context cleanup discarded completed result or retained task slot")
 	}
 }

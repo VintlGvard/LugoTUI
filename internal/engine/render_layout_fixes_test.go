@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 	"testing"
 
@@ -297,21 +296,6 @@ return {
 	}
 	if reply := r.AgentReply([]byte(`{"method":"events"}`)); !bytes.Contains(reply, []byte(`"result":[]`)) {
 		t.Fatalf("expected empty events array in JSON, got %s", reply)
-	}
-
-	c1, c2 := net.Pipe()
-	defer c1.Close()
-	defer c2.Close()
-	fr := &frameReader{conn: c1}
-	go func() {
-		_, _ = c2.Write([]byte("{\"a\":1}\n{\"b\":"))
-	}()
-	buf := make([]byte, 64)
-	if _, err := fr.Read(buf); err != nil {
-		t.Fatal(err)
-	}
-	if !fr.inFrame {
-		t.Fatal("expected inFrame=true when buffer ends with incomplete second frame")
 	}
 
 	clip := NewOSC52Clipboard(failWriter{})

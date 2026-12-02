@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/scheduler"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	lua "github.com/yuin/gopher-lua"
 )
@@ -33,7 +34,7 @@ type Runtime struct {
 	Events                         []HostEvent
 	modalID, PreviousFocus, dragID string
 	mouseDown                      bool
-	tasks                          *taskState
+	tasks                          *scheduler.Manager
 	stagedFocus                    *string
 	ChunkName                      string
 	Clipboard                      Clipboard
@@ -579,10 +580,7 @@ func (r *Runtime) ReloadNamed(source, chunkName string) (*Runtime, error) {
 func (r *Runtime) Close() {
 	r.closed = true
 	if r.tasks != nil {
-		for id := range r.tasks.active {
-			r.CancelTask(id)
-		}
-		close(r.tasks.done)
+		r.tasks.Close()
 		r.tasks = nil
 	}
 	if r.L != nil {
