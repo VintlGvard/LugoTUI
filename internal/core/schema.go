@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -82,21 +83,87 @@ func ValidateBorderMap(m map[string]any) error {
 	return nil
 }
 
+type ComponentSchema struct {
+	Type       string
+	Category   string
+	Focusable  bool
+	RequiresID bool
+	Events     []string
+	Props      []string
+}
+
+var componentSchemaList = []ComponentSchema{
+	{Type: "box", Category: "container", Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "backdrop", "focusable", "keymap", "on_key"}},
+	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key"}},
+	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
+	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed"}},
+	{Type: "custom", Category: "primitive", Props: []string{"focusable", "keymap", "on_key"}},
+	{Type: "filepicker", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_navigate"}, Props: []string{"items", "source", "current_dir", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "show_size", "show_permissions", "selected", "on_select", "on_change", "on_navigate"}},
+	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
+	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "echo", "echo_character", "char_limit", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "on_change", "on_submit"}},
+	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "query", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change"}},
+	{Type: "overlay", Category: "container", Props: []string{"padding", "margin", "keymap", "on_key"}},
+	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
+	{Type: "panel", Category: "container", Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "keymap", "on_key"}},
+	{Type: "progress", Category: "primitive", RequiresID: true, Props: []string{"percent", "animated", "duration", "gradient", "show_percentage", "percent_format", "fill", "empty"}},
+	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
+	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key"}},
+	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
+	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
+	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
+	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "bold", "fg", "bg"}},
+	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "char_limit", "line_numbers", "cursor_mode", "cursor_blink_speed", "cursor_char", "on_change", "on_submit"}},
+	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
+	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "branch_indent", "show_icons", "spatial_nav", "on_select", "on_change"}},
+	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "spatial_nav", "on_change"}},
+}
+
+var componentSchemaMap = func() map[string]ComponentSchema {
+	m := make(map[string]ComponentSchema, len(componentSchemaList))
+	for _, s := range componentSchemaList {
+		m[s.Type] = s
+	}
+	return m
+}()
+
+func LookupComponentSchema(nodeType string) (ComponentSchema, bool) {
+	s, ok := componentSchemaMap[nodeType]
+	if !ok {
+		return ComponentSchema{}, false
+	}
+	s.Events = slices.Clone(s.Events)
+	s.Props = slices.Clone(s.Props)
+	return s, true
+}
+
+func ComponentSchemas() []ComponentSchema {
+	out := make([]ComponentSchema, len(componentSchemaList))
+	for i, s := range componentSchemaList {
+		s.Events = slices.Clone(s.Events)
+		s.Props = slices.Clone(s.Props)
+		out[i] = s
+	}
+	return out
+}
+
+func KnownComponentTypes() []string {
+	out := make([]string, len(componentSchemaList))
+	for i, s := range componentSchemaList {
+		out[i] = s.Type
+	}
+	return out
+}
+
 func RequiresNodeID(nodeType string, props map[string]any, isFocusable bool) bool {
-	switch nodeType {
-	case "input", "textarea", "button", "list", "scroll", "table", "viewport", "tree", "filepicker", "spinner", "progress", "paginator", "timer", "stopwatch", "help", "cursor":
+	if s, ok := componentSchemaMap[nodeType]; ok && s.RequiresID {
 		return true
 	}
 	return isFocusable || FlagMap(props, "modal")
 }
 
 func IsKnownComponentType(nodeType string) bool {
-	switch nodeType {
-	case "box", "row", "column", "panel", "text", "input", "textarea", "button", "list", "scroll", "overlay", "table", "viewport", "tree", "filepicker", "spinner", "progress", "paginator", "timer", "stopwatch", "help", "cursor", "custom":
-		return true
-	default:
-		return false
-	}
+	_, ok := componentSchemaMap[nodeType]
+	return ok
 }
 
 func ValidateProp(nodeID, k string, v any, total *int) error {

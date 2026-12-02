@@ -2,6 +2,7 @@ package lua
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -32,6 +33,10 @@ var widgetConstructors = []string{
 	"list", "scroll", "overlay", "panel", "table", "viewport",
 	"tree", "filepicker", "spinner", "progress", "paginator",
 	"timer", "stopwatch", "help", "cursor",
+}
+
+func WidgetConstructors() []string {
+	return slices.Clone(widgetConstructors)
 }
 
 var arrayPropKeys = []string{

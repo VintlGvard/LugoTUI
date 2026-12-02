@@ -710,6 +710,23 @@ func (n *Node) Preset(preset string) *Node   { return n.Prop("preset", preset) }
 func (n *Node) Duration(ms int) *Node        { return n.Prop("duration", ms) }
 func (n *Node) Interval(ms int) *Node        { return n.Prop("interval", ms) }
 
+func (n *Node) Scope(scope string) *Node {
+	if n == nil || scope == "" {
+		return n
+	}
+	if n.ID != "" {
+		n.ID = core.ScopedID(scope, n.ID)
+	}
+	for _, c := range n.Children {
+		c.Scope(scope)
+	}
+	return n
+}
+
+func ScopedID(scope, key string) string {
+	return core.ScopedID(scope, key)
+}
+
 func (n *Node) Page(page, perPage, total int) *Node {
 	if perPage < 1 {
 		perPage = 1

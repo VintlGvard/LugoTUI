@@ -66,6 +66,19 @@ func FormatGeneratedID(parentID, nodeType string, props map[string]any, idx int,
 	return candidate
 }
 
+func ScopeNode(n *Node, scope string) *Node {
+	if n == nil || scope == "" {
+		return n
+	}
+	if n.ID != "" {
+		n.ID = ScopedID(scope, n.ID)
+	}
+	for _, c := range n.Children {
+		ScopeNode(c, scope)
+	}
+	return n
+}
+
 func AutoAssignIDs(root *Node) {
 	if root == nil {
 		return

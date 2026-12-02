@@ -208,4 +208,15 @@ func TestBuilderPropsValidationDeepCloneAndBoundedIDs(t *testing.T) {
 			t.Fatalf("expected missing id error for %s", invalid.Type)
 		}
 	}
+
+	reg := DefaultRegistry()
+	for _, typ := range core.KnownComponentTypes() {
+		if _, ok := reg.Lookup(typ); !ok {
+			t.Fatalf("DefaultRegistry missing component %q", typ)
+		}
+	}
+	scoped := Column(Button("Save").SetID("save")).SetID("row").Scope("card_1")
+	if scoped.ID != "card_1.row" || scoped.Children[0].ID != "card_1.save" {
+		t.Fatalf("Scope failed: root=%q child=%q", scoped.ID, scoped.Children[0].ID)
+	}
 }

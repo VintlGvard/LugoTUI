@@ -30,6 +30,7 @@ type Context struct {
 
 type Definition struct {
 	Type     string
+	Schema   core.ComponentSchema
 	Validate func(n *Node) error
 	Paint    func(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) bool
 	Handle   func(ctx *Context, n *Node, e *tcell.EventKey) (bool, error)
@@ -42,6 +43,21 @@ type Registry struct {
 
 func NewRegistry() *Registry {
 	return &Registry{defs: map[string]Definition{}}
+}
+
+var defaultRegistry = sync.OnceValue(func() *Registry {
+	reg := NewRegistry()
+	for _, schema := range core.ComponentSchemas() {
+		reg.Register(Definition{
+			Type:   schema.Type,
+			Schema: schema,
+		})
+	}
+	return reg
+})
+
+func DefaultRegistry() *Registry {
+	return defaultRegistry()
 }
 
 func (r *Registry) Register(def Definition) {
@@ -58,6 +74,16 @@ func (r *Registry) Lookup(typ string) (Definition, bool) {
 	def, ok := r.defs[typ]
 	r.mu.RUnlock()
 	return def, ok
+}
+
+func (r *Registry) Types() []string {
+	r.mu.RLock()
+	out := make([]string, 0, len(r.defs))
+	for k := range r.defs {
+		out = append(out, k)
+	}
+	r.mu.RUnlock()
+	return out
 }
 
 type TableColumn struct {
