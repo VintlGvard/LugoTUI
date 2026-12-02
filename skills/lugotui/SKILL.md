@@ -186,8 +186,8 @@ Lua apps (`--app app.lua`, `RunApp`, `RunSource`, `QuickRun`, `Load`) run inside
 
 - `ui.panel { title = "...", ... }` already implies borders (`border = true` is optional).
 - **Transactional rollback**: if a Lua action errors or times out, LugoTUI restores `_G` globals, model `Data`, widget state, **and** Lua closure upvalues (`*lua.Upvalue`), while discarding uncommitted `HostEvent`s so `OnEvent` never observes rolled-back state.
-- **Built-in limits** (`internal/core` + `internal/engine`):
-  - Execution budgets: `250ms` init timeout, `50ms` action timeout, bounded expansion budget (`luaBudget`) and `string.rep` cap.
+- **Built-in limits** (`internal/core` + `internal/runtime` + `internal/script/lua`):
+  - Execution budgets: `250ms` init timeout, `50ms` action timeout, bounded expansion budget (`scriptlua.Budget`) and `string.rep` cap.
   - Structural limits: `MaxNodes = 4096`, `MaxText = 1 MiB` (`1 << 20`), `MaxDepth = 64`, `MaxIDBytes = 128`, `MaxModelKeys = 1024`, `MaxValueDepth = 32`.
 
 ---
