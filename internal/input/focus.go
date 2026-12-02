@@ -1,0 +1,296 @@
+package input
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+)
+
+type State struct {
+	ModalID       string
+	PreviousFocus string
+	StagedFocus   *string
+	DragID        string
+	MouseDown     bool
+}
+
+func Scope(root *widgets.Node) *widgets.Node {
+	scope := root
+	for n := range widgets.VisibleNodes(root) {
+		if widgets.Flag(n, "modal") {
+			scope = n
+		}
+	}
+	return scope
+}
+
+func InScope(root, target *widgets.Node) bool {
+	if target == nil {
+		return false
+	}
+	scope := Scope(root)
+	if scope == root {
+		return true
+	}
+	for node := range widgets.Ordered(scope) {
+		if node == target {
+			return true
+		}
+	}
+	return false
+}
+
+func NodeVisibleForFocus(root, n *widgets.Node) bool {
+	if !widgets.Focusable(n) {
+		return false
+	}
+	if root != nil && (root.Clip.W > 0 || root.Clip.H > 0) {
+		return n.Clip.W > 0 && n.Clip.H > 0
+	}
+	return true
+}
+
+func ExplicitNavTarget(n *widgets.Node, dir string) (string, bool) {
+	if s := widgets.Str(n, "nav_"+dir, ""); s != "" {
+		if s == "none" || s == "false" {
+			return "", true
+		}
+		return s, false
+	}
+	if navMap, ok := n.Props["nav"].(map[string]any); ok {
+		if s, ok := navMap[dir].(string); ok && s != "" {
+			if s == "none" || s == "false" {
+				return "", true
+			}
+			return s, false
+		}
+	}
+	return "", false
+}
+
+func FindDirectionNode(root, curr *widgets.Node, dir string) *widgets.Node {
+	if curr == nil {
+		return nil
+	}
+	targetID, disabled := ExplicitNavTarget(curr, dir)
+	if disabled {
+		return nil
+	}
+	scope := Scope(root)
+	if targetID != "" {
+		for n := range widgets.VisibleNodes(scope) {
+			if n.ID == targetID && NodeVisibleForFocus(root, n) {
+				return n
+			}
+		}
+		return nil
+	}
+	c := curr.Clip
+	cx1, cy1, cx2, cy2 := float64(c.X), float64(c.Y), float64(c.X+c.W), float64(c.Y+c.H)
+	cxMid, cyMid := (cx1+cx2)*0.5, (cy1+cy2)*0.5
+	var best *widgets.Node
+	bestScore := math.MaxFloat64
+	for n := range widgets.VisibleNodes(scope) {
+		if n.ID == curr.ID || !widgets.Focusable(n) || n.Clip.W <= 0 || n.Clip.H <= 0 {
+			continue
+		}
+		nc := n.Clip
+		nx1, ny1, nx2, ny2 := float64(nc.X), float64(nc.Y), float64(nc.X+nc.W), float64(nc.Y+nc.H)
+		nxMid, nyMid := (nx1+nx2)*0.5, (ny1+ny2)*0.5
+		var primary, secondary, overlap float64
+		valid := false
+		switch dir {
+		case "up":
+			if ny2 <= cy1 || (nyMid < cyMid && ny1 < cy1) {
+				valid, primary = true, cy1-ny2
+				if primary < 0 {
+					primary = cyMid - nyMid
+				}
+				overlap = min(cx2, nx2) - max(cx1, nx1)
+				if overlap <= 0 {
+					secondary = max(0, max(cx1-nx2, nx1-cx2))
+				}
+				secondary += math.Abs(cxMid-nxMid) * 0.2
+			}
+		case "down":
+			if ny1 >= cy2 || (nyMid > cyMid && ny2 > cy2) {
+				valid, primary = true, ny1-cy2
+				if primary < 0 {
+					primary = nyMid - cyMid
+				}
+				overlap = min(cx2, nx2) - max(cx1, nx1)
+				if overlap <= 0 {
+					secondary = max(0, max(cx1-nx2, nx1-cx2))
+				}
+				secondary += math.Abs(cxMid-nxMid) * 0.2
+			}
+		case "left":
+			if nx2 <= cx1 || (nxMid < cxMid && nx1 < cx1) {
+				valid, primary = true, cx1-nx2
+				if primary < 0 {
+					primary = cxMid - nxMid
+				}
+				overlap = min(cy2, ny2) - max(cy1, ny1)
+				if overlap <= 0 {
+					secondary = max(0, max(cy1-ny2, ny1-cy2))
+				}
+				secondary += math.Abs(cyMid-nyMid) * 0.2
+			}
+		case "right":
+			if nx1 >= cx2 || (nxMid > cxMid && nx2 > cx2) {
+				valid, primary = true, nx1-cx2
+				if primary < 0 {
+					primary = nxMid - cxMid
+				}
+				overlap = min(cy2, ny2) - max(cy1, ny1)
+				if overlap <= 0 {
+					secondary = max(0, max(cy1-ny2, ny1-cy2))
+				}
+				secondary += math.Abs(cyMid-nyMid) * 0.2
+			}
+		}
+		if valid && primary >= 0 {
+			score := primary + secondary*2.5
+			if overlap > 0 {
+				score *= 0.6
+			}
+			if score < bestScore {
+				bestScore, best = score, n
+			}
+		}
+	}
+	return best
+}
+
+func NextFocusable(ctx *widgets.Context, st *State, back bool) string {
+	ReconcileFocus(ctx, st)
+	var nodes []*widgets.Node
+	for n := range widgets.VisibleNodes(Scope(ctx.Root)) {
+		if NodeVisibleForFocus(ctx.Root, n) {
+			nodes = append(nodes, n)
+		}
+	}
+	if len(nodes) == 0 {
+		return ""
+	}
+	current := ctx.Focus
+	if st != nil && st.StagedFocus != nil {
+		current = *st.StagedFocus
+	}
+	index := -1
+	for i, n := range nodes {
+		if n.ID == current {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		if back {
+			return nodes[len(nodes)-1].ID
+		}
+		return nodes[0].ID
+	}
+	delta := 1
+	if back {
+		delta = -1
+	}
+	return nodes[(index+delta+len(nodes))%len(nodes)].ID
+}
+
+func FocusStep(ctx *widgets.Context, st *State, back bool) {
+	if next := NextFocusable(ctx, st, back); next != "" {
+		ctx.Focus = next
+	}
+}
+
+func FocusDirection(ctx *widgets.Context, st *State, dir string) bool {
+	ReconcileFocus(ctx, st)
+	curr := ctx.Nodes[ctx.Focus]
+	if curr == nil {
+		return false
+	}
+	target := FindDirectionNode(ctx.Root, curr, dir)
+	if target != nil && target.ID != curr.ID {
+		ctx.Focus = target.ID
+		return true
+	}
+	return false
+}
+
+func ReconcileFocus(ctx *widgets.Context, st *State) {
+	scope := Scope(ctx.Root)
+	if st != nil && scope != nil && scope.ID != st.ModalID {
+		if st.ModalID == "" && scope != ctx.Root {
+			st.PreviousFocus = ctx.Focus
+		}
+		if scope == ctx.Root && st.PreviousFocus != "" {
+			ctx.Focus = st.PreviousFocus
+			st.PreviousFocus = ""
+		}
+		st.ModalID = ""
+		if scope != ctx.Root {
+			st.ModalID = scope.ID
+		}
+	}
+	for n := range widgets.VisibleNodes(scope) {
+		if n.ID == ctx.Focus && widgets.Focusable(n) {
+			return
+		}
+	}
+	ctx.Focus = ""
+	for n := range widgets.VisibleNodes(scope) {
+		if widgets.Focusable(n) {
+			ctx.Focus = n.ID
+			return
+		}
+	}
+}
+
+func SetFocus(ctx *widgets.Context, id string) error {
+	if ctx == nil {
+		return errors.New("runtime closed")
+	}
+	if id == "" {
+		ctx.Focus = ""
+		return nil
+	}
+	n := ctx.Nodes[id]
+	if n == nil || !widgets.Focusable(n) {
+		return fmt.Errorf("invalid focus: %s (expected visible, enabled focusable node)", id)
+	}
+	visible := false
+	for node := range widgets.VisibleNodes(ctx.Root) {
+		if node == n {
+			visible = true
+			break
+		}
+	}
+	if !visible {
+		return fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
+	}
+	if !InScope(ctx.Root, n) {
+		return fmt.Errorf("invalid focus: %s (outside active modal)", id)
+	}
+	ctx.Focus = id
+	return nil
+}
+
+func NearestPosition(p [][2]int, x, y int) int {
+	best, rowDist, columnDist := 0, math.MaxInt, math.MaxInt
+	for i, c := range p {
+		dy, dx := absInt(c[1]-y), absInt(c[0]-x)
+		if dy < rowDist || dy == rowDist && dx < columnDist {
+			best, rowDist, columnDist = i, dy, dx
+		}
+	}
+	return best
+}
+
+func absInt(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}

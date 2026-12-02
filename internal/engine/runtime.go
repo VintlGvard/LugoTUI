@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/input"
 	"github.com/VintlGvard/LugoTUI/internal/render"
 	"github.com/VintlGvard/LugoTUI/internal/scheduler"
 	"github.com/VintlGvard/LugoTUI/internal/state"
@@ -66,7 +67,24 @@ type HostEvent struct {
 func (r *Runtime) isClosed() bool { return r == nil || r.closed }
 
 func (r *Runtime) widgetContext() *widgets.Context {
-	return &widgets.Context{
+	return r.widgetContextWithFocus(nil)
+}
+
+func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
+	var ctx *widgets.Context
+	syncOut := func() {
+		r.syncWidgetContext(ctx)
+		if st != nil {
+			r.syncInputState(st)
+		}
+	}
+	syncIn := func() {
+		r.refreshWidgetContext(ctx)
+		if st != nil {
+			*st = *r.inputState()
+		}
+	}
+	ctx = &widgets.Context{
 		Root:              r.Root,
 		Nodes:             r.Nodes,
 		State:             r.State,
@@ -76,11 +94,37 @@ func (r *Runtime) widgetContext() *widgets.Context {
 		Revision:          r.Revision,
 		AnimationRevision: r.AnimationRevision,
 		Clipboard:         r.Clipboard,
-		Action:            r.Action,
-		Changed:           r.changed,
 		Text:              r.text,
 		Items:             r.Items,
 	}
+	ctx.Action = func(name string, event map[string]any) error {
+		syncOut()
+		err := r.Action(name, event)
+		syncIn()
+		return err
+	}
+	ctx.Changed = func(n *widgets.Node, s *state.WidgetState) error {
+		syncOut()
+		err := r.changed(n, s)
+		syncIn()
+		return err
+	}
+	return ctx
+}
+
+func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
+	if ctx == nil {
+		return
+	}
+	ctx.Root = r.Root
+	ctx.Nodes = r.Nodes
+	ctx.State = r.State
+	ctx.Data = r.Data
+	ctx.Theme = r.Theme
+	ctx.Focus = r.Focus
+	ctx.Revision = r.Revision
+	ctx.AnimationRevision = r.AnimationRevision
+	ctx.Clipboard = r.Clipboard
 }
 
 func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
@@ -89,6 +133,9 @@ func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
 	}
 	r.Focus = ctx.Focus
 	r.AnimationRevision = ctx.AnimationRevision
+	if ctx.Clipboard != nil {
+		r.Clipboard = ctx.Clipboard
+	}
 	if ctx.LayoutDirty {
 		r.layoutValid = false
 	}
