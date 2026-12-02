@@ -396,3 +396,43 @@ func TestCoreCloneValueFloat32(t *testing.T) {
 		t.Fatalf("CloneValue float32 = %v, %v", v32, err)
 	}
 }
+
+func TestHeadlessNeutralContractFixture(t *testing.T) {
+	item := ScopeNode((&Node{Type: "column"}).SetID("card").Add(
+		(&Node{Type: "text"}).SetID("title").Prop("text", "Neutral Item"),
+		(&Node{Type: "button"}).SetID("btn").Prop("text", "Run").Prop("on_click", "run"),
+	), "row_1")
+	root := (&Node{Type: "column"}).SetID("root").Add(item)
+	ids, err := ValidateTree(root)
+	if err != nil {
+		t.Fatalf("ValidateTree failed on neutral fixture: %v", err)
+	}
+	if ids[ScopedID("row_1", "btn")] == nil {
+		t.Fatal("scoped neutral node not indexed")
+	}
+	schema, ok := LookupComponentSchema("button")
+	if !ok || !schema.Focusable || !schema.RequiresID {
+		t.Fatalf("unexpected button schema: %+v", schema)
+	}
+	var executed []Command
+	guard := CommandGuard(func(cmd Command) error {
+		if cmd.ID == "deny" {
+			return errors.New("blocked by neutral guard")
+		}
+		executed = append(executed, cmd)
+		return nil
+	})
+	if err := guard(Command{ID: "run", Origin: OriginWidget, NodeID: ScopedID("row_1", "btn")}); err != nil {
+		t.Fatalf("allowed neutral command failed: %v", err)
+	}
+	if err := guard(Command{ID: "deny", Origin: OriginIPC}); err == nil {
+		t.Fatal("expected neutral guard rejection")
+	}
+	model := map[string]any{"count": 1, "tags": []string{"ok"}}
+	if err := ValidateModel(model); err != nil {
+		t.Fatalf("ValidateModel failed: %v", err)
+	}
+	if len(executed) != 1 || executed[0].ID != "run" {
+		t.Fatalf("unexpected command trace: %+v", executed)
+	}
+}

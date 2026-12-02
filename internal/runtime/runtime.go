@@ -95,6 +95,25 @@ type Runtime struct {
 	lastLayoutH                    int
 	lastLayoutRev                  uint64
 	lastScrollDigest               uint64
+	modelRev                       uint64
+	structureRev                   uint64
+	generation                     uint64
+}
+
+func (r *Runtime) Clocks() state.Clocks {
+	if r == nil {
+		return state.Clocks{}
+	}
+	return state.Clocks{
+		Revision:          r.Revision,
+		ModelRev:          r.modelRev,
+		StructureRev:      r.structureRev,
+		AnimationRevision: r.AnimationRevision,
+		Generation:        r.generation,
+		LastLayoutRev:     r.lastLayoutRev,
+		LastScrollDigest:  r.lastScrollDigest,
+		LayoutValid:       r.layoutValid,
+	}
 }
 
 func (r *Runtime) isClosed() bool { return r == nil || r.closed }

@@ -221,6 +221,7 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 		baseRev = prev.Revision
 	}
 	candidate.Revision = baseRev + 1
+	candidate.structureRev++
 	candidate.layoutValid = false
 	*r = candidate
 	return nil

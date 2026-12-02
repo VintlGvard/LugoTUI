@@ -216,6 +216,9 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	if old != nil {
 		r.Data = state.CloneData(old.Data)
 		r.Revision = old.Revision + 1
+		r.modelRev = old.modelRev
+		r.structureRev = old.structureRev + 1
+		r.generation = old.generation + 1
 		r.Theme = old.Theme
 		r.Clipboard = old.Clipboard
 		r.StateObservers = old.StateObservers

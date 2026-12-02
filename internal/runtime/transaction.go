@@ -76,6 +76,7 @@ func (r *Runtime) Set(key string, value any) error {
 		}
 	} else {
 		r.Revision++
+		r.modelRev++
 		r.layoutValid = false
 	}
 	if !existed || !state.EqualValue(oldVal, cloned) {
@@ -143,6 +144,7 @@ func (r *Runtime) Update(patch map[string]any) error {
 		}
 	} else {
 		r.Revision++
+		r.modelRev++
 		r.layoutValid = false
 	}
 	for k := range patch {
@@ -350,6 +352,7 @@ func (r *Runtime) Commit() error {
 	}
 	if len(r.Staged) > 0 {
 		candidate.layoutValid = false
+		candidate.structureRev++
 	}
 	candidate.Revision++
 	*r = candidate
@@ -514,6 +517,8 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	oldNodes := r.Nodes
 	oldState := state.CloneStateMap(r.State)
 	oldRevision := r.Revision
+	oldModelRev := r.modelRev
+	oldStructureRev := r.structureRev
 	oldLayoutValid := r.layoutValid
 	oldAltScreen := r.AltScreen
 	oldInline := r.Inline
@@ -539,6 +544,8 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 			r.Nodes = oldNodes
 			r.State = oldState
 			r.Revision = oldRevision
+			r.modelRev = oldModelRev
+			r.structureRev = oldStructureRev
 			r.layoutValid = oldLayoutValid
 			r.AltScreen = oldAltScreen
 			r.Inline = oldInline
@@ -592,6 +599,7 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	}
 	r.syncBoundWidgets()
 	r.Revision = oldRevision + 1
+	r.modelRev = oldModelRev + 1
 	r.layoutValid = false
 	pendingEffects := r.stagedEffects
 	r.stagedEffects = nil
