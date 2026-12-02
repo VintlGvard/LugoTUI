@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -60,7 +61,7 @@ func (c *OSC52Clipboard) Write(text string) error {
 	return nil
 }
 
-func ResolveThemeStyle(theme core.Theme, fgOverride, bgOverride string, bold, focused bool) tcell.Style {
+func ResolveThemeTokens(theme core.Theme) core.Theme {
 	defaults := core.DefaultTheme()
 	if theme.Foreground == "" {
 		theme.Foreground = defaults.Foreground
@@ -71,6 +72,23 @@ func ResolveThemeStyle(theme core.Theme, fgOverride, bgOverride string, bold, fo
 	if theme.FocusForeground == "" {
 		theme.FocusForeground = defaults.FocusForeground
 	}
+	if theme.AccentForeground == "" {
+		theme.AccentForeground = theme.FocusForeground
+	}
+	if theme.MutedForeground == "" {
+		theme.MutedForeground = theme.Foreground
+	}
+	if theme.BorderForeground == "" {
+		theme.BorderForeground = theme.Foreground
+	}
+	if theme.ErrorForeground == "" {
+		theme.ErrorForeground = theme.Foreground
+	}
+	return theme
+}
+
+func ResolveThemeStyle(theme core.Theme, fgOverride, bgOverride string, bold, focused bool) tcell.Style {
+	theme = ResolveThemeTokens(theme)
 	fg := theme.Foreground
 	if focused {
 		fg = theme.FocusForeground
@@ -83,4 +101,92 @@ func ResolveThemeStyle(theme core.Theme, fgOverride, bgOverride string, bold, fo
 		bg = bgOverride
 	}
 	return tcell.StyleDefault.Foreground(tcell.GetColor(fg)).Background(tcell.GetColor(bg)).Bold(bold)
+}
+
+type CapabilityProfile struct {
+	Name           string
+	Colors         int
+	TrueColor      bool
+	UTF8           bool
+	Mouse          bool
+	BracketedPaste bool
+	OSC52          bool
+	Known          bool
+}
+
+func UnknownCapabilities() CapabilityProfile {
+	return CapabilityProfile{
+		Name: "unknown",
+		UTF8: true,
+	}
+}
+
+func DefaultCapabilities() CapabilityProfile {
+	return CapabilityProfile{
+		Name:           "default",
+		Colors:         256,
+		UTF8:           true,
+		Mouse:          true,
+		BracketedPaste: true,
+		OSC52:          true,
+		Known:          true,
+	}
+}
+
+func DetectCapabilities(s tcell.Screen) CapabilityProfile {
+	if s == nil {
+		return UnknownCapabilities()
+	}
+	colors := s.Colors()
+	charset := strings.ToUpper(s.CharacterSet())
+	utf8 := charset == "" || strings.Contains(charset, "UTF")
+	return CapabilityProfile{
+		Name:           "tcell",
+		Colors:         colors,
+		TrueColor:      colors >= 1<<24,
+		UTF8:           utf8,
+		Mouse:          true,
+		BracketedPaste: true,
+		OSC52:          true,
+		Known:          true,
+	}
+}
+
+type SessionLedger struct {
+	AltScreen    bool
+	MouseEnabled bool
+	PasteEnabled bool
+	Restored     bool
+	RestoreCalls int
+}
+
+func (l *SessionLedger) Start(s tcell.Screen, mouse, paste, altScreen bool) {
+	if l == nil || s == nil {
+		return
+	}
+	l.AltScreen = altScreen
+	l.Restored = false
+	if mouse {
+		s.EnableMouse(tcell.MouseDragEvents)
+		l.MouseEnabled = true
+	}
+	if paste {
+		s.EnablePaste()
+		l.PasteEnabled = true
+	}
+}
+
+func (l *SessionLedger) Restore(s tcell.Screen) {
+	if l == nil || l.Restored {
+		return
+	}
+	l.Restored = true
+	l.RestoreCalls++
+	if s == nil {
+		return
+	}
+	s.HideCursor()
+	s.DisableMouse()
+	s.DisablePaste()
+	s.Fini()
 }

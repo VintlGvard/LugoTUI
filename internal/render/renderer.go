@@ -53,7 +53,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		sides := widgets.NodeBorderSides(n)
 		if hasB, bg := BorderGlyphsFor(n); hasB && rect.W >= 1 && rect.H >= 1 {
 			borderSt := st
-			if bfg := widgets.Str(n, "border_fg", widgets.Str(n, "border_color", "")); bfg != "" {
+			bfg := widgets.Str(n, "border_fg", widgets.Str(n, "border_color", ""))
+			if bfg == "" {
+				bfg = ctx.Theme.BorderForeground
+			}
+			if bfg != "" {
 				borderSt = borderSt.Foreground(tcell.GetColor(bfg))
 			}
 			if bbg := widgets.Str(n, "border_bg", ""); bbg != "" {

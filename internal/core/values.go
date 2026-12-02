@@ -95,9 +95,13 @@ var (
 )
 
 type Theme struct {
-	Foreground      string
-	Background      string
-	FocusForeground string
+	Foreground       string
+	Background       string
+	FocusForeground  string
+	AccentForeground string
+	MutedForeground  string
+	BorderForeground string
+	ErrorForeground  string
 }
 
 type ThemePreset = Theme

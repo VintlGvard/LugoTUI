@@ -310,11 +310,9 @@ func runScreen(options Options, screen tcell.Screen, r *runtime.Runtime, readSou
 }
 
 func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error), initialStamp fileStamp) (runErr error) {
+	var session terminal.SessionLedger
 	defer func() {
-		screen.HideCursor()
-		screen.DisableMouse()
-		screen.DisablePaste()
-		screen.Fini()
+		session.Restore(screen)
 	}()
 	defer func() { r.Close() }()
 	if !options.DisablePanicRecovery {
@@ -329,12 +327,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		return err
 	}
 	applyRuntimeOptions(r, options)
-	if options.Mouse == nil || *options.Mouse {
-		screen.EnableMouse(tcell.MouseDragEvents)
-	}
-	if options.BracketedPaste == nil || *options.BracketedPaste {
-		screen.EnablePaste()
-	}
+	session.Start(screen, options.Mouse == nil || *options.Mouse, options.BracketedPaste == nil || *options.BracketedPaste, r.AltScreen)
 	if options.OnReady != nil {
 		options.OnReady(r)
 	}
