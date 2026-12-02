@@ -1,4 +1,4 @@
-package engine
+package runtime
 
 import (
 	"math"
@@ -6,13 +6,29 @@ import (
 	"testing"
 	"time"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
 	"github.com/gdamore/tcell/v2"
 	lua "github.com/yuin/gopher-lua"
 )
 
-func primitiveTestRuntime(kind string, props map[string]any) (*Runtime, *Node) {
-	n := &Node{Type: kind, ID: "primitive", Props: props}
-	return &Runtime{Root: n, Nodes: map[string]*Node{n.ID: n}, State: map[string]*WidgetState{}}, n
+func primitiveTestRuntime(kind string, props map[string]any) (*Runtime, *widgets.Node) {
+	n := &widgets.Node{Type: kind, ID: "primitive", Props: props}
+	return &Runtime{Root: n, Nodes: map[string]*widgets.Node{n.ID: n}, State: map[string]*state.WidgetState{}}, n
+}
+
+func testPrimitive(r *Runtime, n *widgets.Node) *state.PrimitiveState {
+	return primitives.EnsureState(r.widgetContext(), n)
+}
+
+func testKeyPrimitive(r *Runtime, n *widgets.Node, e *tcell.EventKey) (bool, error) {
+	ctx := r.widgetContext()
+	handled, err := primitives.HandleKey(ctx, n, e)
+	r.syncWidgetContext(ctx)
+	return handled, err
 }
 
 func TestPrimitiveValidation(t *testing.T) {
@@ -28,14 +44,14 @@ func TestPrimitiveValidation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.kind+"/"+tt.key, func(t *testing.T) {
 			_, n := primitiveTestRuntime(tt.kind, map[string]any{tt.key: tt.value})
-			if validatePrimitive(n) == nil {
+			if primitives.Validate(n) == nil {
 				t.Fatal("invalid property accepted")
 			}
 		})
 	}
 	for _, kind := range []string{"spinner", "progress", "paginator", "timer", "stopwatch", "help", "cursor"} {
 		_, n := primitiveTestRuntime(kind, map[string]any{})
-		if err := validatePrimitive(n); err != nil {
+		if err := primitives.Validate(n); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -47,7 +63,7 @@ func TestCursorComponent(t *testing.T) {
 	if !r.NeedsTick() {
 		t.Fatal("cursor not scheduled")
 	}
-	p := r.primitive(n)
+	p := testPrimitive(r, n)
 	if p.CursorBlinked {
 		t.Fatal("initially blinked")
 	}
@@ -67,7 +83,7 @@ func TestTickInvalidatesVisibleChanges(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			r, n := primitiveTestRuntime(kind, map[string]any{"duration": float64(2000), "interval": float64(1000)})
 			r.Focus = n.ID
-			r.primitive(n)
+			testPrimitive(r, n)
 			if kind == "progress" {
 				n.Props["percent"] = float64(1)
 			}
@@ -117,7 +133,7 @@ func TestTickSkipsUnchangedFrames(t *testing.T) {
 func TestSpinnerPresets(t *testing.T) {
 	for _, preset := range []string{"line", "dot", "mini_dot", "jump", "pulse", "points", "globe", "moon", "monkey", "meter", "hamburger", "ellipsis"} {
 		_, n := primitiveTestRuntime("spinner", map[string]any{"preset": preset})
-		frames := primitiveFrames(n)
+		frames := primitives.Frames(n)
 		if len(frames) == 0 {
 			t.Fatalf("preset %s has no frames", preset)
 		}
@@ -136,42 +152,42 @@ func TestPrimitiveClocks(t *testing.T) {
 	if err := r.Tick(epoch.Add(400 * time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}
-	if got := r.primitive(n).Elapsed; got != 400*time.Millisecond {
+	if got := testPrimitive(r, n).Elapsed; got != 400*time.Millisecond {
 		t.Fatalf("elapsed %v", got)
 	}
-	handled, err := r.keyPrimitive(n, tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModNone))
+	handled, err := testKeyPrimitive(r, n, tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModNone))
 	if !handled || err != nil {
 		t.Fatal(handled, err)
 	}
 	r.Tick(epoch.Add(time.Hour))
-	if r.primitive(n).Elapsed != 400*time.Millisecond {
+	if testPrimitive(r, n).Elapsed != 400*time.Millisecond {
 		t.Fatal("paused clock advanced")
 	}
-	r.keyPrimitive(n, tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModNone))
+	testKeyPrimitive(r, n, tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModNone))
 	r.Tick(epoch.Add(2 * time.Hour))
 	r.Tick(epoch.Add(2*time.Hour + 600*time.Millisecond))
-	if r.NeedsTick() || !r.primitive(n).TimedOut {
+	if r.NeedsTick() || !testPrimitive(r, n).TimedOut {
 		t.Fatal("timer did not finish")
 	}
 	n.Props["reset_key"] = float64(1)
-	if !r.NeedsTick() || r.primitive(n).Elapsed != 0 {
+	if !r.NeedsTick() || testPrimitive(r, n).Elapsed != 0 {
 		t.Fatal("reset failed")
 	}
 	n.Props["duration"] = float64(2000)
 	r.Tick(epoch)
 	r.Tick(epoch.Add(time.Second))
-	if r.primitive(n).Elapsed != time.Second {
+	if testPrimitive(r, n).Elapsed != time.Second {
 		t.Fatal("duration reset failed")
 	}
 	r, n = primitiveTestRuntime("stopwatch", map[string]any{})
 	r.Tick(epoch)
 	r.Tick(epoch.Add(1500 * time.Millisecond))
 	r.Tick(epoch.Add(time.Second))
-	if r.primitive(n).Elapsed != 1500*time.Millisecond {
+	if testPrimitive(r, n).Elapsed != 1500*time.Millisecond {
 		t.Fatal("clock moved backwards")
 	}
-	r.keyPrimitive(n, tcell.NewEventKey(tcell.KeyRune, 'r', tcell.ModNone))
-	if r.primitive(n).Elapsed != 0 {
+	testKeyPrimitive(r, n, tcell.NewEventKey(tcell.KeyRune, 'r', tcell.ModNone))
+	if testPrimitive(r, n).Elapsed != 0 {
 		t.Fatal("stopwatch reset failed")
 	}
 }
@@ -184,7 +200,7 @@ func TestPrimitiveZeroEpochAndVisibility(t *testing.T) {
 	if err := r.Tick(time.Time{}.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if r.primitive(n).Elapsed != time.Second {
+	if testPrimitive(r, n).Elapsed != time.Second {
 		t.Fatal("zero epoch lost")
 	}
 	n.Props["hidden"] = true
@@ -209,7 +225,7 @@ func TestPrimitiveTimeoutCallbackOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.Tick(epoch.Add(2 * time.Second))
-	if count != 1 || !r.primitive(n).TimedOut {
+	if count != 1 || !testPrimitive(r, n).TimedOut {
 		t.Fatalf("count %d", count)
 	}
 }
@@ -219,19 +235,19 @@ func TestPrimitiveSpinnerProgressPagination(t *testing.T) {
 	r, n := primitiveTestRuntime("spinner", map[string]any{"frames": []any{"a", "b", "c"}, "interval": float64(20)})
 	r.Tick(epoch)
 	r.Tick(epoch.Add(100 * time.Millisecond))
-	if r.primitive(n).Frame != 2 {
+	if testPrimitive(r, n).Frame != 2 {
 		t.Fatal("frame interval mismatch")
 	}
 	r, n = primitiveTestRuntime("progress", map[string]any{"percent": float64(1), "duration": float64(100)})
 	r.Tick(epoch)
 	r.Tick(epoch.Add(50 * time.Millisecond))
-	if r.primitive(n).Percent != 0.5 {
+	if testPrimitive(r, n).Percent != 0.5 {
 		t.Fatal("progress not animated")
 	}
 	n.Props["percent"] = float64(0)
 	r.NeedsTick()
 	r.Tick(epoch.Add(100 * time.Millisecond))
-	if r.primitive(n).Percent != 0.25 {
+	if testPrimitive(r, n).Percent != 0.25 {
 		t.Fatal("progress did not retarget")
 	}
 	r.Tick(epoch.Add(150 * time.Millisecond))
@@ -240,23 +256,23 @@ func TestPrimitiveSpinnerProgressPagination(t *testing.T) {
 	}
 	n.Props["animated"] = false
 	n.Props["percent"] = 0.7
-	if r.primitive(n).Percent != 0.7 {
+	if testPrimitive(r, n).Percent != 0.7 {
 		t.Fatal("static progress wrong")
 	}
 	r, n = primitiveTestRuntime("paginator", map[string]any{"total": float64(25), "per_page": float64(10)})
 	for i := 0; i < 5; i++ {
-		r.keyPrimitive(n, tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModNone))
+		testKeyPrimitive(r, n, tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModNone))
 	}
-	if r.primitive(n).Page != 2 {
+	if testPrimitive(r, n).Page != 2 {
 		t.Fatal("page not clamped")
 	}
 	n.Props["total"] = float64(1)
-	if r.primitive(n).Page != 0 {
+	if testPrimitive(r, n).Page != 0 {
 		t.Fatal("total change not clamped")
 	}
-	copy := clonePrimitiveState(r.primitive(n))
+	copy := state.ClonePrimitiveState(testPrimitive(r, n))
 	copy.Page = 5
-	if r.primitive(n).Page != 0 {
+	if testPrimitive(r, n).Page != 0 {
 		t.Fatal("cloned state aliases")
 	}
 }
@@ -268,11 +284,11 @@ func TestPrimitiveDotsKeepActiveVisible(t *testing.T) {
 	}
 	defer screen.Fini()
 	screen.SetSize(10, 1)
-	for _, clip := range []Rect{{X: 0, Y: 0, W: 3, H: 1}, {X: 2, Y: 0, W: 1, H: 1}} {
+	for _, clip := range []core.Rect{{X: 0, Y: 0, W: 3, H: 1}, {X: 2, Y: 0, W: 1, H: 1}} {
 		for _, page := range []float64{0, 1, 50, 99} {
 			screen.Clear()
 			r, n := primitiveTestRuntime("paginator", map[string]any{"mode": "dots", "page": page, "per_page": float64(1), "total": float64(100)})
-			r.paintPrimitive(screen, n, tcell.StyleDefault, Rect{X: 0, Y: 0, W: 3, H: 1}, clip)
+			primitives.Paint(r.widgetContext(), screen, n, tcell.StyleDefault, core.Rect{X: 0, Y: 0, W: 3, H: 1}, clip)
 			active := 0
 			for x := clip.X; x < clip.X+clip.W; x++ {
 				glyph, _, _, _ := screen.GetContent(x, 0)
@@ -295,7 +311,7 @@ func TestPrimitivePaintAndBindings(t *testing.T) {
 	defer screen.Fini()
 	screen.SetSize(30, 5)
 	r, n := primitiveTestRuntime("progress", map[string]any{"percent": float64(0.5), "animated": false, "show_percentage": false, "fill": "#", "empty": ".", "gradient": []any{"red", "blue"}})
-	if !r.paintPrimitive(screen, n, tcell.StyleDefault, Rect{X: 0, Y: 0, W: 10, H: 1}, Rect{X: 2, Y: 0, W: 5, H: 1}) {
+	if !primitives.Paint(r.widgetContext(), screen, n, tcell.StyleDefault, core.Rect{X: 0, Y: 0, W: 10, H: 1}, core.Rect{X: 2, Y: 0, W: 5, H: 1}) {
 		t.Fatal("not painted")
 	}
 	for x := 2; x < 7; x++ {
@@ -315,17 +331,17 @@ func TestPrimitivePaintAndBindings(t *testing.T) {
 	r.actions = r.L.NewTable()
 	count := 0
 	r.actions.RawSetString("exit", r.L.NewFunction(func(L *lua.LState) int { count++; return 0 }))
-	if handled, _ := r.bindingKey(tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)); handled {
+	if handled, _ := primitives.HandleBindingKey(r.widgetContext(), r.Root, tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)); handled {
 		t.Fatal("disabled binding fired")
 	}
 	n.Props["keys"].([]any)[0].(map[string]any)["enabled"] = true
-	if handled, err := r.bindingKey(tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)); !handled || err != nil || count != 1 {
+	if handled, err := primitives.HandleBindingKey(r.widgetContext(), r.Root, tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)); !handled || err != nil || count != 1 {
 		t.Fatal(handled, err, count)
 	}
-	if handled, err := r.keyPrimitive(n, tcell.NewEventKey(tcell.KeyRune, '?', tcell.ModNone)); !handled || err != nil || !r.primitive(n).Full {
+	if handled, err := testKeyPrimitive(r, n, tcell.NewEventKey(tcell.KeyRune, '?', tcell.ModNone)); !handled || err != nil || !testPrimitive(r, n).Full {
 		t.Fatal("help toggle failed")
 	}
-	if !primitiveKeyMatches("ctrl+c", tcell.NewEventKey(tcell.KeyCtrlC, 0, tcell.ModCtrl)) {
+	if !terminal.KeyMatches("ctrl+c", tcell.NewEventKey(tcell.KeyCtrlC, 0, tcell.ModCtrl)) {
 		t.Fatal("control key mismatch")
 	}
 }
@@ -344,7 +360,7 @@ func TestTimerStopwatchPropagateAndRollbackOnChangeError(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "clock_boom") {
 		t.Fatalf("expected clock_boom error from stopwatch on_change, got %v", err)
 	}
-	if r.primitive(r.Nodes["sw"]).Running {
+	if testPrimitive(r, r.Nodes["sw"]).Running {
 		t.Fatal("stopwatch running state was not rolled back after failed on_change")
 	}
 }
@@ -379,7 +395,7 @@ func TestTimerStopwatchPausePersistsAcrossDrawAndTick(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.Draw(screen, "")
-		if r.primitive(r.Nodes[id]).Running {
+		if testPrimitive(r, r.Nodes[id]).Running {
 			t.Fatalf("%s did not remain paused after Draw", id)
 		}
 	}
@@ -392,7 +408,7 @@ func TestTimerStopwatchPausePersistsAcrossDrawAndTick(t *testing.T) {
 	if err := r.Tick(epoch.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if r.primitive(r.Nodes["tm"]).Elapsed != 0 || r.primitive(r.Nodes["sw"]).Elapsed != 0 {
+	if testPrimitive(r, r.Nodes["tm"]).Elapsed != 0 || testPrimitive(r, r.Nodes["sw"]).Elapsed != 0 {
 		t.Fatal("paused clocks advanced during Tick after Draw")
 	}
 }
@@ -400,12 +416,12 @@ func TestTimerStopwatchPausePersistsAcrossDrawAndTick(t *testing.T) {
 func TestProgressPercentFormatValidationAndHelpToggle(t *testing.T) {
 	for _, badFmt := range []string{"%999999999.0f", "%100f", "%.100f", "%s", "%f %f", "%*[1]f", "%"} {
 		_, n := primitiveTestRuntime("progress", map[string]any{"percent_format": badFmt})
-		if validatePrimitive(n) == nil {
+		if primitives.Validate(n) == nil {
 			t.Fatalf("unsafe percent_format %q was accepted", badFmt)
 		}
 	}
 	_, okNode := primitiveTestRuntime("progress", map[string]any{"percent_format": " %3.0f%%"})
-	if err := validatePrimitive(okNode); err != nil {
+	if err := primitives.Validate(okNode); err != nil {
 		t.Fatalf("valid percent_format rejected: %v", err)
 	}
 
@@ -440,7 +456,7 @@ func TestProgressPercentFormatValidationAndHelpToggle(t *testing.T) {
 	screen.SetSize(40, 10)
 	r.Draw(screen, "")
 	yBefore := r.Nodes["after"].Rect.Y
-	if handled, err := r.keyPrimitive(r.Nodes["h"], tcell.NewEventKey(tcell.KeyRune, '?', tcell.ModNone)); !handled || err != nil {
+	if handled, err := testKeyPrimitive(r, r.Nodes["h"], tcell.NewEventKey(tcell.KeyRune, '?', tcell.ModNone)); !handled || err != nil {
 		t.Fatalf("help ? toggle failed: %v %v", handled, err)
 	}
 	r.Draw(screen, "")

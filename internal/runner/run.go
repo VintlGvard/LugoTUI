@@ -11,7 +11,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/VintlGvard/LugoTUI/internal/engine"
+	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/protocol"
+	"github.com/VintlGvard/LugoTUI/internal/runtime"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/transport"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -22,7 +29,7 @@ type ReservedKeys struct {
 	Reload []string
 }
 
-type EventHandler func(*engine.Runtime, engine.HostEvent) error
+type EventHandler func(*runtime.Runtime, runtime.HostEvent) error
 
 type EventMiddleware func(EventHandler) EventHandler
 
@@ -51,19 +58,19 @@ type ControlMsg struct {
 }
 
 type Options struct {
-	Theme                engine.Theme
-	OnEvent              func(*engine.Runtime, engine.HostEvent) error
+	Theme                core.Theme
+	OnEvent              func(*runtime.Runtime, runtime.HostEvent) error
 	Middlewares          []EventMiddleware
 	InputFilter          func(tcell.Event) tcell.Event
-	StateObservers       []engine.StateObserver
-	Renderer             engine.Renderer
-	Clipboard            engine.Clipboard
+	StateObservers       []state.Observer
+	Renderer             runtime.Renderer
+	Clipboard            terminal.Clipboard
 	Screen               tcell.Screen
 	ReservedKeys         *ReservedKeys
-	View                 *engine.Node
-	ViewFunc             func(*engine.Runtime) *engine.Node
+	View                 *widgets.Node
+	ViewFunc             func(*runtime.Runtime) *widgets.Node
 	InitialData          map[string]any
-	GoActions            map[string]func(*engine.Runtime, map[string]any) error
+	GoActions            map[string]func(*runtime.Runtime, map[string]any) error
 	AllowHostActions     bool
 	AppFile              string
 	Source               string
@@ -79,7 +86,7 @@ type Options struct {
 	FPS                  int
 	DisablePanicRecovery bool
 	Control              <-chan ControlMsg
-	OnReady              func(*engine.Runtime)
+	OnReady              func(*runtime.Runtime)
 }
 
 func Run(args []string) error {
@@ -115,17 +122,17 @@ func RunCLI(args []string, buildVersion string) error {
 	return RunOptions(Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox})
 }
 
-func applyRuntimeOptions(r *engine.Runtime, options Options) {
+func applyRuntimeOptions(r *runtime.Runtime, options Options) {
 	r.Theme = options.Theme
 	if options.Clipboard != nil {
 		r.Clipboard = options.Clipboard
 	} else if os.Getenv("LUGOTUI_SANDBOXED") == "1" {
-		r.Clipboard = engine.NewOSC52Clipboard(nil)
+		r.Clipboard = terminal.NewOSC52Clipboard(nil)
 	} else if r.Clipboard == nil {
-		r.Clipboard = engine.NewOSC52Clipboard(os.Stderr)
+		r.Clipboard = terminal.NewOSC52Clipboard(os.Stderr)
 	}
 	if len(options.StateObservers) > 0 {
-		r.StateObservers = append([]engine.StateObserver(nil), options.StateObservers...)
+		r.StateObservers = append([]state.Observer(nil), options.StateObservers...)
 	}
 	r.Inline = options.Inline
 	r.InlineHeight = options.InlineHeight
@@ -136,7 +143,7 @@ func applyRuntimeOptions(r *engine.Runtime, options Options) {
 	}
 }
 
-func drawRuntime(options Options, screen tcell.Screen, r *engine.Runtime, diagnostic string) {
+func drawRuntime(options Options, screen tcell.Screen, r *runtime.Runtime, diagnostic string) {
 	if options.Renderer != nil {
 		options.Renderer.Draw(screen, r, diagnostic)
 		return
@@ -173,7 +180,7 @@ func RunOptions(options Options) error {
 	}
 	allowHost := options.AllowHostActions || options.OnEvent != nil || len(options.Middlewares) > 0
 	var (
-		r            *engine.Runtime
+		r            *runtime.Runtime
 		err          error
 		loadSource   func() (string, error)
 		initialStamp fileStamp
@@ -181,10 +188,10 @@ func RunOptions(options Options) error {
 	switch {
 	case options.ViewFunc != nil:
 		loadSource = func() (string, error) { return "", nil }
-		r, err = engine.LoadViewFunc(options.ViewFunc, options.InitialData, options.GoActions, allowHost)
+		r, err = runtime.LoadViewFunc(options.ViewFunc, options.InitialData, options.GoActions, allowHost)
 	case options.View != nil:
 		loadSource = func() (string, error) { return "", nil }
-		r, err = engine.LoadNode(options.View, options.InitialData, options.GoActions, allowHost)
+		r, err = runtime.LoadNode(options.View, options.InitialData, options.GoActions, allowHost)
 	default:
 		loadSource = func() (string, error) {
 			if options.Source != "" {
@@ -204,7 +211,7 @@ func RunOptions(options Options) error {
 		if err != nil {
 			return err
 		}
-		r, err = engine.LoadWithConfig(source, options.AppFile, options.InitialData, options.GoActions, allowHost)
+		r, err = runtime.LoadWithConfig(source, options.AppFile, options.InitialData, options.GoActions, allowHost)
 	}
 	if err != nil {
 		return err
@@ -258,7 +265,7 @@ func readSource(path string) (string, error) {
 
 func readSourceWithStamp(path string) (string, fileStamp, error) {
 	if path == "" {
-		return engine.Demo(), fileStamp{}, nil
+		return assets.DemoSource, fileStamp{}, nil
 	}
 	file, err := os.Open(path)
 	if err != nil {
@@ -283,7 +290,7 @@ func readSourceWithStamp(path string) (string, fileStamp, error) {
 func buildEventHandler(options Options) EventHandler {
 	base := options.OnEvent
 	if base == nil {
-		base = func(*engine.Runtime, engine.HostEvent) error { return nil }
+		base = func(*runtime.Runtime, runtime.HostEvent) error { return nil }
 	}
 	h := EventHandler(base)
 	for i := len(options.Middlewares) - 1; i >= 0; i-- {
@@ -294,11 +301,11 @@ func buildEventHandler(options Options) EventHandler {
 	return h
 }
 
-func runScreen(options Options, screen tcell.Screen, r *engine.Runtime, readSource func() (string, error)) error {
+func runScreen(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error)) error {
 	return runScreenWithStamp(options, screen, r, readSource, fileStamp{})
 }
 
-func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime, readSource func() (string, error), initialStamp fileStamp) (runErr error) {
+func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error), initialStamp fileStamp) (runErr error) {
 	defer func() {
 		screen.HideCursor()
 		screen.DisableMouse()
@@ -329,10 +336,10 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 	}
 	events := make(chan tcell.Event, 32)
 	done := make(chan struct{})
-	requests := make(chan engine.AgentRequest, 4)
+	requests := make(chan transport.AgentRequest, 4)
 	var stop func()
 	if options.SocketPath != "" {
-		stop, err = engine.ServeAgent(options.SocketPath, requests, done)
+		stop, err = transport.ServeAgent(options.SocketPath, requests, done)
 		if err != nil {
 			return err
 		}
@@ -398,7 +405,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 	}
 	doReload := func() {
 		if r.ViewFunc != nil || r.L == nil {
-			var candidate *engine.Runtime
+			var candidate *runtime.Runtime
 			candidate, err = r.Reload("")
 			if err == nil {
 				if candidate != r {
@@ -416,7 +423,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 		var source string
 		source, err = readSource()
 		if err == nil {
-			var candidate *engine.Runtime
+			var candidate *runtime.Runtime
 			candidate, err = r.Reload(source)
 			if err == nil {
 				if candidate != r {
@@ -459,7 +466,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 		batch := r.DrainEvents()
 		for _, event := range batch {
 			if e := eventHandler(r, event); e != nil {
-				if errors.Is(e, engine.ErrQuit) {
+				if errors.Is(e, runtime.ErrQuit) {
 					shouldQuit = true
 				} else {
 					diagnostic = e.Error()
@@ -518,7 +525,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 			immediate = true
 		case ControlAction:
 			ctrlErr = r.Action(msg.Action, msg.Payload)
-			if errors.Is(ctrlErr, engine.ErrQuit) {
+			if errors.Is(ctrlErr, runtime.ErrQuit) {
 				shouldQuit = true
 				ctrlErr = nil
 			}
@@ -634,7 +641,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 				}
 			}
 		case request := <-requests:
-			var queued []engine.HostEvent
+			var queued []runtime.HostEvent
 			if hasEventHandler {
 				queued, r.Events = r.Events, nil
 			}
@@ -644,7 +651,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 					var reqErr error
 					for _, ev := range batch {
 						if e := eventHandler(r, ev); e != nil {
-							if errors.Is(e, engine.ErrQuit) {
+							if errors.Is(e, runtime.ErrQuit) {
 								shouldQuit = true
 							} else {
 								diagnostic = e.Error()
@@ -655,9 +662,9 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 						}
 					}
 					if reqErr != nil {
-						reply = engine.ReplyError(reqErr)
+						reply = protocol.ReplyError(reqErr)
 					} else {
-						reply = engine.ReplyRevision(r.Revision)
+						reply = protocol.ReplyRevision(r.Revision)
 					}
 					redraw = true
 				}
@@ -732,7 +739,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *engine.Runtime,
 			redraw = true
 		}
 		if err != nil {
-			if errors.Is(err, engine.ErrQuit) {
+			if errors.Is(err, runtime.ErrQuit) {
 				shouldQuit = true
 			} else {
 				diagnostic = err.Error()

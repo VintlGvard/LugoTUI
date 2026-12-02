@@ -3,11 +3,11 @@ package runner
 import (
 	"errors"
 
-	"github.com/VintlGvard/LugoTUI/internal/engine"
+	"github.com/VintlGvard/LugoTUI/internal/core"
 )
 
 func Sandbox(options Options) error {
-	if options.OnEvent != nil || options.ReservedKeys != nil || options.Theme != (engine.Theme{}) {
+	if options.OnEvent != nil || options.ReservedKeys != nil || options.Theme != (core.Theme{}) {
 		return errors.New("sandbox cannot serialize OnEvent, ReservedKeys, or Theme options")
 	}
 	if options.Renderer != nil || options.InputFilter != nil || len(options.Middlewares) > 0 || len(options.StateObservers) > 0 || options.Clipboard != nil {

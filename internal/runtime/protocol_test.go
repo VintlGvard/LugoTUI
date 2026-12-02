@@ -1,4 +1,4 @@
-package engine
+package runtime
 
 import (
 	"context"
@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/protocol"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -25,18 +28,18 @@ func protocolRuntime(t *testing.T) *Runtime {
 func TestProtocolCodes(t *testing.T) {
 	r := protocolRuntime(t)
 	cases := []struct{ request, code string }{
-		{`{`, CodeInvalidJSON},
-		{`{"extra":1,`, CodeInvalidJSON},
-		{`{} {}`, CodeInvalidJSON},
-		{`{"method":"snapshot","extra":1}`, CodeValidationError},
-		{`{"method":1}`, CodeValidationError},
-		{`{"method":"missing"}`, CodeUnknownCommand},
-		{`{"method":"message","action":"missing"}`, CodeValidationError},
-		{`{"method":"message","action":"fail"}`, CodeLuaError},
-		{`{"method":"apply","packet":{"revision":999}}`, CodeRevisionConflict},
-		{`{"method":"apply","packet":{"operations":[{"op":"missing"}]}}`, CodeValidationError},
-		{`{"method":"apply","packet":{"operations":[{"op":"patch","id":"missing"}]}}`, CodeValidationError},
-		{`{"method":"apply","packet":{"operations":[{"op":"replace","id":"text","tree":{"extra":1}}]}}`, CodeValidationError},
+		{`{`, protocol.CodeInvalidJSON},
+		{`{"extra":1,`, protocol.CodeInvalidJSON},
+		{`{} {}`, protocol.CodeInvalidJSON},
+		{`{"method":"snapshot","extra":1}`, protocol.CodeValidationError},
+		{`{"method":1}`, protocol.CodeValidationError},
+		{`{"method":"missing"}`, protocol.CodeUnknownCommand},
+		{`{"method":"message","action":"missing"}`, protocol.CodeValidationError},
+		{`{"method":"message","action":"fail"}`, protocol.CodeLuaError},
+		{`{"method":"apply","packet":{"revision":999}}`, protocol.CodeRevisionConflict},
+		{`{"method":"apply","packet":{"operations":[{"op":"missing"}]}}`, protocol.CodeValidationError},
+		{`{"method":"apply","packet":{"operations":[{"op":"patch","id":"missing"}]}}`, protocol.CodeValidationError},
+		{`{"method":"apply","packet":{"operations":[{"op":"replace","id":"text","tree":{"extra":1}}]}}`, protocol.CodeValidationError},
 	}
 	for _, tc := range cases {
 		t.Run(tc.request, func(t *testing.T) {
@@ -50,8 +53,8 @@ func TestProtocolCodes(t *testing.T) {
 		})
 	}
 	err := r.ApplyJSON([]byte(`{"revision":999}`))
-	var detail *ProtocolError
-	if !errors.As(fmt.Errorf("wrapped: %w", err), &detail) || ErrorCode(err) != CodeRevisionConflict || detail.Unwrap() == nil || err.Error() != "stale revision: have 0" {
+	var detail *protocol.ProtocolError
+	if !errors.As(fmt.Errorf("wrapped: %w", err), &detail) || protocol.ErrorCode(err) != protocol.CodeRevisionConflict || detail.Unwrap() == nil || err.Error() != "stale revision: have 0" {
 		t.Fatalf("revision error: %v", err)
 	}
 	r.Close()
@@ -59,15 +62,15 @@ func TestProtocolCodes(t *testing.T) {
 	if err := json.Unmarshal(r.AgentReply([]byte(`{"method":"message","action":"done"}`)), &reply); err != nil {
 		t.Fatal(err)
 	}
-	if reply["code"] != CodeInternalError {
+	if reply["code"] != protocol.CodeInternalError {
 		t.Fatalf("closed reply: %v", reply)
 	}
 }
 
 func TestProtocolWrappedNodeError(t *testing.T) {
-	err := fmt.Errorf("action: %w", &nodeError{Err: errors.New("bad property")})
-	if ErrorCode(err) != CodeValidationError {
-		t.Fatalf("node error code: %s", ErrorCode(err))
+	err := fmt.Errorf("action: %w", &core.NodeError{Err: errors.New("bad property")})
+	if protocol.ErrorCode(err) != protocol.CodeValidationError {
+		t.Fatalf("node error code: %s", protocol.ErrorCode(err))
 	}
 }
 
@@ -89,10 +92,10 @@ func TestProtocolSnapshotAndMarshalFailure(t *testing.T) {
 		}
 	}
 	var failure map[string]any
-	if err := json.Unmarshal(replyJSON(make(chan int), nil), &failure); err != nil {
+	if err := json.Unmarshal(protocol.ReplyJSON(make(chan int), nil), &failure); err != nil {
 		t.Fatal(err)
 	}
-	if failure["code"] != CodeInternalError {
+	if failure["code"] != protocol.CodeInternalError {
 		t.Fatal(failure)
 	}
 }
@@ -108,10 +111,10 @@ func TestTaskPanicAndLimitCodes(t *testing.T) {
 		if result.ID != id || result.Err == nil || !strings.Contains(result.Err.Error(), "task panic: boom") {
 			t.Fatalf("result: %+v", result)
 		}
-		if err := r.HandleTask(result); err != result.Err || ErrorCode(err) != CodeInternalError {
+		if err := r.HandleTask(result); err != result.Err || protocol.ErrorCode(err) != protocol.CodeInternalError {
 			t.Fatalf("callback error: %v", err)
 		}
-		if r.tasks.ActiveCount() != 0 || str(r.Nodes["text"], "text", "") != "before" {
+		if r.tasks.ActiveCount() != 0 || widgets.Str(r.Nodes["text"], "text", "") != "before" {
 			t.Fatal("failed task invoked action or leaked slot")
 		}
 	case <-time.After(time.Second):
@@ -124,7 +127,7 @@ func TestTaskPanicAndLimitCodes(t *testing.T) {
 		}
 	}
 	_, err = r.StartTask("done", func(context.Context) (map[string]any, error) { return nil, nil })
-	if ErrorCode(fmt.Errorf("wrapped: %w", err)) != CodeTaskLimitExceeded || err.Error() != "32 task limit reached" {
+	if protocol.ErrorCode(fmt.Errorf("wrapped: %w", err)) != protocol.CodeTaskLimitExceeded || err.Error() != "32 task limit reached" {
 		t.Fatalf("limit: %v", err)
 	}
 	results := r.TaskResults()
@@ -139,8 +142,8 @@ func TestTaskPanicAndLimitCodes(t *testing.T) {
 }
 
 func TestApplyJSONRejectedInReactiveViewFuncMode(t *testing.T) {
-	r, err := LoadViewFunc(func(rt *Runtime) *Node {
-		return Column(Textf("count=%d", rt.Int("n")).SetID("lbl")).SetID("root")
+	r, err := LoadViewFunc(func(rt *Runtime) *widgets.Node {
+		return widgets.Column(widgets.Textf("count=%d", rt.Int("n")).SetID("lbl")).SetID("root")
 	}, map[string]any{"n": 1}, nil, false)
 	if err != nil {
 		t.Fatal(err)
@@ -153,11 +156,11 @@ func TestApplyJSONRejectedInReactiveViewFuncMode(t *testing.T) {
 
 	revBefore := r.Revision
 	packet := fmt.Sprintf(`{"revision":%d,"operations":[{"op":"patch","id":"lbl","props":{"text":"via_ipc"}}]}`, revBefore)
-	if err := r.ApplyJSON([]byte(packet)); err == nil || ErrorCode(err) != CodeValidationError {
+	if err := r.ApplyJSON([]byte(packet)); err == nil || protocol.ErrorCode(err) != protocol.CodeValidationError {
 		t.Fatalf("expected ApplyJSON to reject ViewFunc mode with validation_error, got: %v", err)
 	}
-	if r.Revision != revBefore || str(r.Nodes["lbl"], "text", "") != "count=1" {
-		t.Fatalf("ApplyJSON mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, str(r.Nodes["lbl"], "text", ""))
+	if r.Revision != revBefore || widgets.Str(r.Nodes["lbl"], "text", "") != "count=1" {
+		t.Fatalf("ApplyJSON mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, widgets.Str(r.Nodes["lbl"], "text", ""))
 	}
 
 	req := fmt.Sprintf(`{"method":"apply","packet":%s}`, packet)
@@ -165,25 +168,25 @@ func TestApplyJSONRejectedInReactiveViewFuncMode(t *testing.T) {
 	if err := json.Unmarshal(r.AgentReply([]byte(req)), &reply); err != nil {
 		t.Fatal(err)
 	}
-	if reply["ok"] != false || reply["code"] != CodeValidationError {
+	if reply["ok"] != false || reply["code"] != protocol.CodeValidationError {
 		t.Fatalf("expected IPC apply rejection in ViewFunc mode, got: %+v", reply)
 	}
-	if r.Revision != revBefore || str(r.Nodes["lbl"], "text", "") != "count=1" {
-		t.Fatalf("IPC apply mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, str(r.Nodes["lbl"], "text", ""))
+	if r.Revision != revBefore || widgets.Str(r.Nodes["lbl"], "text", "") != "count=1" {
+		t.Fatalf("IPC apply mutated reactive tree/revision: rev=%d/%d text=%q", r.Revision, revBefore, widgets.Str(r.Nodes["lbl"], "text", ""))
 	}
 }
 
 func TestSnapshotInheritsHiddenFromAncestors(t *testing.T) {
-	r, err := LoadNode(Column(
-		Box(
-			Column(
-				Button("HiddenChild").SetID("hidden_btn"),
+	r, err := LoadNode(widgets.Column(
+		widgets.Box(
+			widgets.Column(
+				widgets.Button("HiddenChild").SetID("hidden_btn"),
 			).SetID("nested_col"),
 		).SetID("hidden_box").Prop("hidden", true),
-		Button("Visible").SetID("vis_btn"),
-		Scroll(
-			Text("line1").SetID("s1").Height(1),
-			Text("line2").SetID("s2").Height(1),
+		widgets.Button("Visible").SetID("vis_btn"),
+		widgets.Scroll(
+			widgets.Text("line1").SetID("s1").Height(1),
+			widgets.Text("line2").SetID("s2").Height(1),
 		).SetID("scr").Height(1),
 	).SetID("root"), nil, nil, false)
 	if err != nil {
@@ -255,12 +258,12 @@ func TestSnapshotInheritsHiddenFromAncestors(t *testing.T) {
 }
 
 func TestSnapshotLayoutValidInvalidatedBeforeNextDraw(t *testing.T) {
-	r, err := LoadNode(Column(
-		Box(Button("Reveal").SetID("rev_btn")).SetID("box").Prop("hidden", true),
-		Text("old").SetID("lbl").Prop("bind", "txt"),
-		Scroll(
-			Text("a").SetID("sa").Height(1),
-			Text("b").SetID("sb").Height(1),
+	r, err := LoadNode(widgets.Column(
+		widgets.Box(widgets.Button("Reveal").SetID("rev_btn")).SetID("box").Prop("hidden", true),
+		widgets.Text("old").SetID("lbl").Prop("bind", "txt"),
+		widgets.Scroll(
+			widgets.Text("a").SetID("sa").Height(1),
+			widgets.Text("b").SetID("sb").Height(1),
 		).SetID("scr").Height(1),
 	).SetID("root"), map[string]any{"txt": "old"}, nil, false)
 	if err != nil {
@@ -327,7 +330,7 @@ func TestSnapshotLayoutValidInvalidatedBeforeNextDraw(t *testing.T) {
 	}
 
 	r.Draw(s, "")
-	if err := r.Replace("lbl", Text("replaced").SetID("lbl")); err != nil {
+	if err := r.Replace("lbl", widgets.Text("replaced").SetID("lbl")); err != nil {
 		t.Fatal(err)
 	}
 	if valid, _ := readSnap(); valid {

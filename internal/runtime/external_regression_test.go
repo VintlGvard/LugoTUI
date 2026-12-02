@@ -1,10 +1,8 @@
-package engine_test
+package runtime_test
 
 import (
 	"bufio"
 	"context"
-	"github.com/VintlGvard/LugoTUI/internal/engine"
-	"github.com/gdamore/tcell/v2"
 	"math"
 	"net"
 	"os"
@@ -14,10 +12,20 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/layout"
+	"github.com/VintlGvard/LugoTUI/internal/runtime"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	utext "github.com/VintlGvard/LugoTUI/internal/text"
+	"github.com/VintlGvard/LugoTUI/internal/transport"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/gdamore/tcell/v2"
 )
 
-func node(kind, id string, props map[string]any, children ...*engine.Node) *engine.Node {
-	return &engine.Node{Type: kind, ID: id, Props: props, Children: children}
+func node(kind, id string, props map[string]any, children ...*widgets.Node) *widgets.Node {
+	return &widgets.Node{Type: kind, ID: id, Props: props, Children: children}
 }
 func socketPath(t *testing.T) string {
 	t.Helper()
@@ -35,12 +43,12 @@ func socketPath(t *testing.T) string {
 
 func TestWrappedIntrinsicHeight(t *testing.T) {
 	root := node("column", "root", nil, node("text", "text", map[string]any{"text": "hello world again", "shrink": 0.0}), node("text", "after", map[string]any{"text": "end"}))
-	engine.Layout(root, 11, 10)
+	layout.Layout(root, 11, 10)
 	if root.Children[0].Rect.H != 2 || root.Children[1].Rect.Y != 2 {
 		t.Fatal(root.Children[0].Rect, root.Children[1].Rect)
 	}
 	root.Children[0].Props["text"] = "short"
-	engine.Layout(root, 11, 10)
+	layout.Layout(root, 11, 10)
 	if root.Children[0].Rect.H != 1 {
 		t.Fatal("stale measure")
 	}
@@ -48,9 +56,9 @@ func TestWrappedIntrinsicHeight(t *testing.T) {
 
 func TestLimitedWrap(t *testing.T) {
 	for _, text := range []string{"hello world again", "界🙂 test\nnext", "longwordwithoutspaces", "a\n\nb"} {
-		all := engine.Lines(text, 6, true)
+		all := utext.Lines(text, 6, true)
 		for limit := 0; limit <= len(all); limit++ {
-			got := engine.LimitedLines(text, 6, true, limit)
+			got := utext.LimitedLines(text, 6, true, limit)
 			if len(got) != limit {
 				t.Fatalf("limit %d got %v", limit, got)
 			}
@@ -64,37 +72,37 @@ func TestLimitedWrap(t *testing.T) {
 }
 
 func BenchmarkLargeScene(b *testing.B) {
-	children := make([]*engine.Node, 1000)
+	children := make([]*widgets.Node, 1000)
 	for i := range children {
 		children[i] = node("text", "", map[string]any{"text": "row", "height": 1.0, "shrink": 0.0})
 	}
 	root := node("column", "", nil, children...)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		engine.Layout(root, 120, 40)
+		layout.Layout(root, 120, 40)
 	}
 }
 
 func TestLayout(t *testing.T) {
 	root := node("row", "", nil, node("box", "a", map[string]any{"grow": 1.0}), node("box", "b", map[string]any{"grow": 2.0}))
-	engine.Layout(root, 10, 4)
+	layout.Layout(root, 10, 4)
 	if root.Children[0].Rect.W+root.Children[1].Rect.W != 10 {
 		t.Fatal("rounding loses cells")
 	}
 	root = node("row", "", nil, node("box", "a", map[string]any{"width": 8.0, "min_width": 6.0}), node("box", "b", map[string]any{"width": 8.0}))
-	engine.Layout(root, 10, 3)
+	layout.Layout(root, 10, 3)
 	if root.Children[0].Rect.W != 6 || root.Children[1].Rect.W != 4 {
 		t.Fatalf("shrink: %+v %+v", root.Children[0].Rect, root.Children[1].Rect)
 	}
 	root = node("box", "", map[string]any{"padding": 1.0}, node("text", "a", map[string]any{"position": "absolute", "left": 0.0, "right": 0.0, "height": 1.0}))
-	engine.Layout(root, 10, 4)
-	if root.Children[0].Rect != (engine.Rect{X: 1, Y: 1, W: 8, H: 1}) {
+	layout.Layout(root, 10, 4)
+	if root.Children[0].Rect != (core.Rect{X: 1, Y: 1, W: 8, H: 1}) {
 		t.Fatal(root.Children[0].Rect)
 	}
 }
 
 func BenchmarkLayout(b *testing.B) {
-	r, e := engine.Load(engine.Demo())
+	r, e := runtime.Load(assets.DemoSource)
 	if e != nil {
 		b.Fatal(e)
 	}
@@ -102,12 +110,12 @@ func BenchmarkLayout(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		engine.Layout(r.Root, 120, 40)
+		layout.Layout(r.Root, 120, 40)
 	}
 }
 
 func TestEditorCacheResize(t *testing.T) {
-	s := &engine.WidgetState{Value: "abcd\nef"}
+	s := &state.WidgetState{Value: "abcd\nef"}
 	g, p := s.EditorIndex(4, true)
 	_, again := s.EditorIndex(4, true)
 	if &p[0] != &again[0] {
@@ -125,24 +133,24 @@ func TestEditorCacheResize(t *testing.T) {
 }
 
 func TestWordWrap(t *testing.T) {
-	if got := engine.Lines("hello world again", 11, true); !reflect.DeepEqual(got, []string{"hello world", "again"}) {
+	if got := utext.Lines("hello world again", 11, true); !reflect.DeepEqual(got, []string{"hello world", "again"}) {
 		t.Fatal(got)
 	}
 }
 
 func TestWrapWidth(t *testing.T) {
-	for _, line := range engine.Lines("a bbbbbbbbb cc", 10, true) {
-		if engine.TextWidth(line) > 10 {
+	for _, line := range utext.Lines("a bbbbbbbbb cc", 10, true) {
+		if utext.TextWidth(line) > 10 {
 			t.Fatal(line)
 		}
 	}
 }
 
 func TestConcurrentAgentReplies(t *testing.T) {
-	requests := make(chan engine.AgentRequest, 4)
+	requests := make(chan transport.AgentRequest, 4)
 	done := make(chan struct{})
 	path := socketPath(t)
-	stop, err := engine.ServeAgent(path, requests, done)
+	stop, err := transport.ServeAgent(path, requests, done)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,11 +194,11 @@ func TestConcurrentAgentReplies(t *testing.T) {
 }
 
 func TestAgentStopWithoutExternalCancellation(t *testing.T) {
-	requests := make(chan engine.AgentRequest)
+	requests := make(chan transport.AgentRequest)
 	done := make(chan struct{})
 	defer close(done)
 	path := socketPath(t)
-	stop, err := engine.ServeAgent(path, requests, done)
+	stop, err := transport.ServeAgent(path, requests, done)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,9 +225,9 @@ func TestServeAgentDoneClosesListenerAndWorkers(t *testing.T) {
 	for _, mode := range []string{"idle", "send", "reply"} {
 		t.Run(mode, func(t *testing.T) {
 			path := socketPath(t)
-			requests := make(chan engine.AgentRequest)
+			requests := make(chan transport.AgentRequest)
 			done := make(chan struct{})
-			stop, err := engine.ServeAgent(path, requests, done)
+			stop, err := transport.ServeAgent(path, requests, done)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -265,7 +273,7 @@ func TestServeAgentDoneClosesListenerAndWorkers(t *testing.T) {
 }
 
 func TestServeAgentStopBeforeDoneIsIdempotent(t *testing.T) {
-	stop, err := engine.ServeAgent(socketPath(t), make(chan engine.AgentRequest), make(chan struct{}))
+	stop, err := transport.ServeAgent(socketPath(t), make(chan transport.AgentRequest), make(chan struct{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +304,7 @@ func TestCorruptModelConversion(t *testing.T) {
 		{make(chan int), "unsupported Go type chan int"}, {int64(1<<53) + 1, "integer exceeds exact Lua range"},
 		{-int64(1<<53) - 1, "integer exceeds exact Lua range"}, {math.NaN(), "nonfinite number"}, {math.Inf(1), "nonfinite number"}, {cycle, "value nesting exceeds 32"},
 	} {
-		r, err := engine.Load(`return {view=ui.text{},actions={get=function()host.dispatch('get',ui.get('bad'))end}}`)
+		r, err := runtime.Load(`return {view=ui.text{},actions={get=function()host.dispatch('get',ui.get('bad'))end}}`)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -310,7 +318,7 @@ func TestCorruptModelConversion(t *testing.T) {
 }
 
 func TestBindingRemovalFallback(t *testing.T) {
-	r, err := engine.Load(`ui.set('body','one\ntwo\nthree');return {view=ui.column{ui.text{id='body',bind='body',shrink=0},ui.text{id='after',text='end'}}}`)
+	r, err := runtime.Load(`ui.set('body','one\ntwo\nthree');return {view=ui.column{ui.text{id='body',bind='body',shrink=0},ui.text{id='after',text='end'}}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,13 +339,13 @@ func TestBindingRemovalFallback(t *testing.T) {
 }
 
 func TestModelValidationLimit(t *testing.T) {
-	if e := engine.ValidateModel(map[string]any{"big": strings.Repeat("x", engine.MaxText)}); e == nil {
+	if e := core.ValidateModel(map[string]any{"big": strings.Repeat("x", core.MaxText)}); e == nil {
 		t.Fatal("limit absent")
 	}
 }
 
 func TestReleaseInvalidPayloadBeforeLua(t *testing.T) {
-	r, err := engine.Load(`local count=0
+	r, err := runtime.Load(`local count=0
 return {view=ui.text{id='root'},actions={
  tick=function()count=count+1;ui.set('count',count);host.dispatch('tick',{count=count})end,
  done=function(payload)ui.set('result',payload.value)end}}`)
@@ -369,7 +377,7 @@ return {view=ui.text{id='root'},actions={
 	for k, v := range r.Data {
 		data[k] = v
 	}
-	events := append([]engine.HostEvent(nil), r.Events...)
+	events := append([]runtime.HostEvent(nil), r.Events...)
 	if err := r.Action("tick", map[string]any{"invalid": make(chan int)}); err == nil {
 		t.Fatal("unsupported Go payload accepted")
 	}

@@ -1,4 +1,4 @@
-package engine
+package runtime
 
 import (
 	"bytes"
@@ -8,6 +8,9 @@ import (
 	"testing"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/layout"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -170,7 +173,7 @@ return {
 	}
 	defer r.Close()
 
-	if err := Layout(r.Root, 30, 5); err != nil {
+	if err := layout.Layout(r.Root, 30, 5); err != nil {
 		t.Fatal(err)
 	}
 	if r.Nodes["scroll"].Rect.H != 5 {
@@ -298,12 +301,12 @@ return {
 		t.Fatalf("expected empty events array in JSON, got %s", reply)
 	}
 
-	clip := NewOSC52Clipboard(failWriter{})
+	clip := terminal.NewOSC52Clipboard(failWriter{})
 	if err := clip.Write("hi"); err == nil {
 		t.Fatal("expected OSC52Clipboard.Write to propagate writer error")
 	}
 
-	if _, err := LoadNode(&Node{
+	if _, err := LoadNode(&widgets.Node{
 		Type: "button",
 		ID:   "bad_inline",
 		InlineActions: map[string]any{
@@ -338,7 +341,7 @@ func (c *countingScreen) SetContent(x, y int, mainc rune, combc []rune, style tc
 }
 
 func TestInvalidateScreenForcesFullRedraw(t *testing.T) {
-	r, err := LoadNode(Column(Text("HELLO WORLD").SetID("t")).SetID("root"), nil, nil, false)
+	r, err := LoadNode(widgets.Column(widgets.Text("HELLO WORLD").SetID("t")).SetID("root"), nil, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,9 +1,11 @@
-package engine
+package runtime
 
 import (
 	"strings"
 	"testing"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -35,17 +37,17 @@ func TestLuaExpansionBudgets(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := limitsLuaValue(t, tc.source)
-			budget := &luaBudget{}
+			budget := scriptlua.NewBudget()
 			var err error
 			if tc.tree {
-				_, err = parseNodeBudget(v.(*lua.LTable), 0, budget)
+				_, err = scriptlua.ParseNodeBudget(v.(*lua.LTable), 0, budget)
 			} else {
-				_, err = luaPlainBudget(v, 0, budget)
+				_, err = scriptlua.LuaPlainBudget(v, 0, budget)
 			}
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
-			if budget.Nodes > maxNodes || budget.Values > maxLuaValues || budget.Text > maxText {
+			if budget.Nodes > core.MaxNodes || budget.Values > scriptlua.MaxValues || budget.Text > core.MaxText {
 				t.Fatalf("budget exceeded before rejection: %+v", budget)
 			}
 		})
@@ -55,22 +57,22 @@ func TestLuaExpansionBudgets(t *testing.T) {
 func TestLuaExpansionBoundaries(t *testing.T) {
 	t.Run("4096 nodes", func(t *testing.T) {
 		v := limitsLuaValue(t, `local n={type="box"}; local c={}; for i=1,4095 do c[i]=n end; return {type="box",children=c}`)
-		if _, err := parseNode(v.(*lua.LTable), 0); err != nil {
+		if _, err := scriptlua.ParseNode(v.(*lua.LTable), 0); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("tree depth 64", func(t *testing.T) {
 		v := limitsLuaValue(t, `local n={type="box"}; for i=1,64 do n={type="box",n} end; return n`)
-		if _, err := parseNode(v.(*lua.LTable), 0); err != nil {
+		if _, err := scriptlua.ParseNode(v.(*lua.LTable), 0); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := parseNode(v.(*lua.LTable), 1); err == nil || !strings.Contains(err.Error(), "depth exceeds 64") {
+		if _, err := scriptlua.ParseNode(v.(*lua.LTable), 1); err == nil || !strings.Contains(err.Error(), "depth exceeds 64") {
 			t.Fatalf("expected depth rejection, got %v", err)
 		}
 	})
 	t.Run("1 MiB string", func(t *testing.T) {
 		v := limitsLuaValue(t, `return string.rep("x",1048576)`)
-		if _, err := luaPlain(v, 0); err != nil {
+		if _, err := scriptlua.LuaPlain(v, 0); err != nil {
 			t.Fatal(err)
 		}
 	})

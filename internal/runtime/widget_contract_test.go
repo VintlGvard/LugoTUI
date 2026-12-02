@@ -1,9 +1,11 @@
-package engine
+package runtime
 
 import (
 	"strings"
 	"testing"
 
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -24,17 +26,17 @@ func TestNativeWidgetActionContracts(t *testing.T) {
 }
 
 func TestNativeHelpKeyModifiers(t *testing.T) {
-	if !primitiveKeyMatches("enter", tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)) {
+	if !terminal.KeyMatches("enter", tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)) {
 		t.Fatal("plain Enter did not match")
 	}
-	if primitiveKeyMatches("enter", tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModAlt)) {
+	if terminal.KeyMatches("enter", tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModAlt)) {
 		t.Fatal("plain Enter matched Alt+Enter")
 	}
 }
 
 func TestNativeWidgetStableIDs(t *testing.T) {
 	for _, kind := range []string{"spinner", "progress", "table", "viewport", "tree", "filepicker", "paginator", "timer", "stopwatch", "help"} {
-		_, err := validateTree(&Node{Type: kind, Props: map[string]any{}})
+		_, err := validateTree(&widgets.Node{Type: kind, Props: map[string]any{}})
 		if err == nil || !strings.Contains(err.Error(), "requires id") {
 			t.Errorf("%s: %v", kind, err)
 		}

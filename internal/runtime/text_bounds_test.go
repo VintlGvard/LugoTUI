@@ -1,20 +1,27 @@
-package engine
+package runtime
 
 import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/VintlGvard/LugoTUI/internal/input"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/text"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 )
 
 func TestLimitedLinesNeverExceedsLimit(t *testing.T) {
-	for _, text := range []string{"ab", "a b", "ab cd", "👩‍💻界", "ab\ncd"} {
+	for _, txt := range []string{"ab", "a b", "ab cd", "👩‍💻界", "ab\ncd"} {
 		for width := 1; width <= 4; width++ {
-			all := Lines(text, width, true)
+			all := text.Lines(txt, width, true)
 			for limit := 0; limit <= len(all)+1; limit++ {
-				got := LimitedLines(text, width, true, limit)
+				got := text.LimitedLines(txt, width, true, limit)
 				want := all[:min(limit, len(all))]
 				if !slices.Equal(got, want) {
-					t.Errorf("text %q width %d limit %d: got %q, want %q", text, width, limit, got, want)
+					t.Errorf("text %q width %d limit %d: got %q, want %q", txt, width, limit, got, want)
 				}
 			}
 		}
@@ -22,10 +29,10 @@ func TestLimitedLinesNeverExceedsLimit(t *testing.T) {
 }
 
 func TestTextareaSuggestionDoesNotScanText(t *testing.T) {
-	n := &Node{Type: "textarea"}
-	s := &WidgetState{Value: strings.Repeat("hello world\n", 10000)}
+	n := &widgets.Node{Type: "textarea"}
+	s := &state.WidgetState{Value: strings.Repeat("hello world\n", 10000)}
 	allocations := testing.AllocsPerRun(10, func() {
-		if got := editorSuggestion(n, s); got != "" {
+		if got := editors.Suggestion(n, s); got != "" {
 			t.Fatalf("textarea suggestion: %q", got)
 		}
 	})
@@ -36,25 +43,25 @@ func TestTextareaSuggestionDoesNotScanText(t *testing.T) {
 
 func TestNearestPositionPrefersClosestRow(t *testing.T) {
 	positions := [][2]int{{0, 0}, {200001, 1}}
-	if got := nearestPosition(positions, 200001, 0); got != 0 {
+	if got := input.NearestPosition(positions, 200001, 0); got != 0 {
 		t.Fatalf("cursor jumped to another row: %d", got)
 	}
-	if got := nearestPosition(positions, 0, 1); got != 1 {
+	if got := input.NearestPosition(positions, 0, 1); got != 1 {
 		t.Fatalf("cursor stayed on another row: %d", got)
 	}
-	if got := nearestPosition([][2]int{{0, 0}, {4, 0}}, 3, 0); got != 1 {
+	if got := input.NearestPosition([][2]int{{0, 0}, {4, 0}}, 3, 0); got != 1 {
 		t.Fatalf("nearest column: %d", got)
 	}
-	if got := nearestPosition([][2]int{{0, 0}, {4, 0}}, 2, 0); got != 0 {
+	if got := input.NearestPosition([][2]int{{0, 0}, {4, 0}}, 2, 0); got != 0 {
 		t.Fatalf("equal distances must keep first position: %d", got)
 	}
 }
 
 func TestLimitedLinesLeadingAndTrailingSpacesAndPasteSanitization(t *testing.T) {
-	if got := Lines("  hello", 6, true); !slices.Equal(got, []string{"  hell", "o"}) {
+	if got := text.Lines("  hello", 6, true); !slices.Equal(got, []string{"  hell", "o"}) {
 		t.Fatalf("leading spaces wrap: got %q, want [\"  hell\" \"o\"]", got)
 	}
-	if got := Lines("ab ", 2, true); !slices.Equal(got, []string{"ab"}) {
+	if got := text.Lines("ab ", 2, true); !slices.Equal(got, []string{"ab"}) {
 		t.Fatalf("trailing space wrap: got %q, want [\"ab\"]", got)
 	}
 	r, err := Load(`return {
@@ -90,7 +97,7 @@ func TestLimitedLinesLeadingAndTrailingSpacesAndPasteSanitization(t *testing.T) 
 }
 
 func TestViewportLinesPreservesCRLF(t *testing.T) {
-	lines := viewportLines("a\r\nb", 10, false)
+	lines := collections.ViewportLines("a\r\nb", 10, false)
 	if len(lines) != 2 {
 		t.Fatalf("expected 2 lines for CRLF, got %d", len(lines))
 	}

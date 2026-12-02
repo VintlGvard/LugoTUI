@@ -1,0 +1,170 @@
+package runtime
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+
+	"github.com/VintlGvard/LugoTUI/internal/protocol"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+)
+
+func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
+	if chunkName == "" {
+		chunkName = r.ChunkName
+	}
+	candidate := &Runtime{
+		Nodes:             map[string]*widgets.Node{},
+		State:             map[string]*state.WidgetState{},
+		Data:              state.CloneData(r.Data),
+		Theme:             r.Theme,
+		Revision:          r.Revision,
+		AnimationRevision: r.AnimationRevision,
+		keymap:            maps.Clone(r.keymap),
+		spatialNav:        r.spatialNav,
+		Events:            cloneEvents(r.Events),
+		modalID:           r.modalID,
+		PreviousFocus:     r.PreviousFocus,
+		ChunkName:         chunkName,
+		Clipboard:         r.Clipboard,
+		StateObservers:    append([]state.Observer(nil), r.StateObservers...),
+		Inline:            r.Inline,
+		InlineHeight:      r.InlineHeight,
+		AltScreen:         r.AltScreen,
+		GoActions:         cloneGoActions(r.GoActions),
+		inlineActionKeys:  maps.Clone(r.inlineActionKeys),
+		AllowHostActions:  r.AllowHostActions,
+		ViewFunc:          r.ViewFunc,
+	}
+	nextRoot := r.Root
+	if candidate.ViewFunc != nil {
+		nextRoot = candidate.ViewFunc(candidate)
+		if nextRoot == nil {
+			return nil, errors.New("view function returned nil root")
+		}
+	}
+	if err := candidate.reconcileWithPrevious(nextRoot, r); err != nil {
+		return nil, err
+	}
+	return candidate, nil
+}
+
+func (r *Runtime) reload(source, chunkName string) (*Runtime, error) {
+	if r.isClosed() {
+		return nil, errors.New("runtime closed")
+	}
+	if chunkName == "" {
+		chunkName = r.ChunkName
+	}
+	if source == "" && (r.ViewFunc != nil || (r.L == nil && r.Root != nil)) {
+		return r.reloadGoRuntime(chunkName)
+	}
+	return loadRuntime(source, chunkName, r)
+}
+
+func (r *Runtime) Reload(source string) (*Runtime, error) {
+	return r.reload(source, "")
+}
+
+func (r *Runtime) ReloadNamed(source, chunkName string) (*Runtime, error) {
+	return r.reload(source, chunkName)
+}
+
+func (r *Runtime) AgentReply(data []byte) []byte {
+	request, e := protocol.DecodeRequest(data)
+	if e != nil {
+		return protocol.ReplyJSON(nil, e)
+	}
+	switch request.Method {
+	case "snapshot":
+		snapshot, e := r.Snapshot()
+		return protocol.ReplyJSON(json.RawMessage(snapshot), e)
+	case "apply":
+		e := r.ApplyJSON(request.Packet)
+		r.ReconcileFocus()
+		return protocol.ReplyJSON(map[string]any{"revision": r.Revision}, e)
+	case "message":
+		if r.isClosed() {
+			return protocol.ReplyJSON(nil, errors.New("runtime closed"))
+		}
+		e := r.Action(request.Action, request.Payload)
+		return protocol.ReplyJSON(map[string]any{"revision": r.Revision}, protocol.Wrap(protocol.CodeValidationError, e))
+	case "events":
+		events := r.Events
+		r.Events = nil
+		if events == nil {
+			events = []HostEvent{}
+		}
+		return protocol.ReplyJSON(events, nil)
+	default:
+		return protocol.ReplyJSON(nil, protocol.Wrap(protocol.CodeUnknownCommand, errors.New("unknown method")))
+	}
+}
+
+func (r *Runtime) ApplyJSON(data []byte) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if r.ViewFunc != nil {
+		return protocol.Wrap(protocol.CodeValidationError, errors.New("apply is not supported in reactive ViewFunc mode"))
+	}
+	packet, err := protocol.DecodeApplyPacket(data)
+	if err != nil {
+		return err
+	}
+	if packet.Revision != r.Revision {
+		return protocol.Wrap(protocol.CodeRevisionConflict, fmt.Errorf("stale revision: have %d", r.Revision))
+	}
+	if len(packet.Operations) > 256 {
+		return protocol.Wrap(protocol.CodeValidationError, errors.New("too many operations"))
+	}
+	ops := make([]widgets.Operation, 0, len(packet.Operations))
+	for i, p := range packet.Operations {
+		switch p.Op {
+		case "patch":
+			ops = append(ops, widgets.Operation{ID: p.ID, Props: p.Props})
+		case "replace":
+			var tree protocol.NodeJSON
+			if err := protocol.StrictJSON(p.Tree, &tree); err != nil {
+				return fmt.Errorf("operations[%d].tree: %w", i+1, err)
+			}
+			ops = append(ops, widgets.Operation{ID: p.ID, Replace: true, Tree: widgets.NodeFromCore(tree.ToNode())})
+		default:
+			return protocol.Wrap(protocol.CodeValidationError, fmt.Errorf("operations[%d]: unknown operation %q", i+1, p.Op))
+		}
+	}
+	r.Staged = ops
+	return protocol.Wrap(protocol.CodeValidationError, r.Commit())
+}
+
+func (r *Runtime) Snapshot() ([]byte, error) {
+	layoutValid := r.layoutValid && r.lastLayoutRev == r.Revision && r.lastScrollDigest == r.scrollDigest()
+	items := []protocol.SnapshotItem{}
+	var walk func(*widgets.Node, bool)
+	walk = func(n *widgets.Node, ancestorHidden bool) {
+		if n == nil {
+			return
+		}
+		hidden := ancestorHidden || widgets.Flag(n, "hidden")
+		vis := !hidden && (!layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
+		i := protocol.SnapshotItem{
+			ID:        n.ID,
+			Type:      n.Type,
+			Bounds:    n.Rect,
+			Visible:   vis,
+			Enabled:   !widgets.Flag(n, "disabled"),
+			Focusable: widgets.Focusable(n),
+		}
+		for _, c := range n.Children {
+			i.Children = append(i.Children, c.ID)
+		}
+		items = append(items, i)
+		for _, c := range n.Children {
+			walk(c, hidden)
+		}
+	}
+	walk(r.Root, false)
+	return protocol.EncodeSnapshot(r.Revision, layoutValid, r.Focus, items)
+}

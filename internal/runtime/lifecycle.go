@@ -1,0 +1,496 @@
+package runtime
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/input"
+	"github.com/VintlGvard/LugoTUI/internal/layout"
+	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/gdamore/tcell/v2"
+)
+
+func Demo() string { return assets.DemoSource }
+
+func Load(source string) (*Runtime, error) { return loadRuntime(source, "", nil) }
+
+func LoadNamed(source, chunkName string) (*Runtime, error) {
+	return loadRuntime(source, chunkName, nil)
+}
+
+func LoadWithConfig(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool) (*Runtime, error) {
+	var seed *Runtime
+	if len(initialData) > 0 || len(goActions) > 0 || allowHostActions {
+		seed = &Runtime{
+			Data:             state.CloneData(initialData),
+			ChunkName:        chunkName,
+			AltScreen:        true,
+			GoActions:        cloneGoActions(goActions),
+			AllowHostActions: allowHostActions,
+		}
+	}
+	return loadRuntime(source, chunkName, seed)
+}
+
+func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool) (*Runtime, error) {
+	if root == nil {
+		return nil, errors.New("view root is nil")
+	}
+	if err := widgets.CheckTreeShape(root); err != nil {
+		return nil, err
+	}
+	clonedRoot := widgets.CloneNode(root)
+	widgets.AutoAssignIDs(clonedRoot)
+	r := &Runtime{
+		Root:             clonedRoot,
+		State:            map[string]*state.WidgetState{},
+		Data:             state.CloneData(data),
+		ChunkName:        "<go>",
+		AltScreen:        true,
+		GoActions:        cloneGoActions(goActions),
+		AllowHostActions: allowHostActions,
+	}
+	if err := r.bindInlineActions(clonedRoot); err != nil {
+		return nil, err
+	}
+	if err := sanitizeGoTreeProps(clonedRoot); err != nil {
+		return nil, err
+	}
+	nodes, err := validateTree(clonedRoot)
+	if err != nil {
+		return nil, err
+	}
+	r.Nodes = nodes
+	if err := r.validateActions(); err != nil {
+		return nil, err
+	}
+	r.restore(nil)
+	if err := core.ValidateModel(r.Data); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool) (*Runtime, error) {
+	if viewFn == nil {
+		return nil, errors.New("view function is nil")
+	}
+	r := &Runtime{
+		Nodes:            map[string]*widgets.Node{},
+		State:            map[string]*state.WidgetState{},
+		Data:             state.CloneData(data),
+		ChunkName:        "<go-view>",
+		AltScreen:        true,
+		GoActions:        cloneGoActions(goActions),
+		AllowHostActions: allowHostActions,
+		ViewFunc:         viewFn,
+	}
+	root := viewFn(r)
+	if root == nil {
+		return nil, errors.New("view function returned nil root")
+	}
+	if err := r.reconcileRoot(root); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func (r *Runtime) luaHost() scriptlua.Host {
+	return scriptlua.Host{
+		StagedCount: func() int { return len(r.Staged) },
+		StagePatch: func(id string, props map[string]any) error {
+			r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props})
+			if len(r.Staged) > core.MaxNodes {
+				return errors.New("too many operations")
+			}
+			return nil
+		},
+		StageReplace: func(id string, tree *widgets.Node) error {
+			r.Staged = append(r.Staged, widgets.Operation{ID: id, Tree: tree, Replace: true})
+			if len(r.Staged) > core.MaxNodes {
+				return errors.New("too many operations")
+			}
+			return nil
+		},
+		SetFocus: func(id string) { r.stagedFocus = &id },
+		Focused: func() string {
+			if r.stagedFocus != nil {
+				return *r.stagedFocus
+			}
+			return r.Focus
+		},
+		FocusDirection: func(dir string) string {
+			nr := r.navRuntime()
+			nr.ReconcileFocus()
+			curr := nr.Nodes[nr.Focus]
+			if r.stagedFocus != nil {
+				curr = nr.Nodes[*r.stagedFocus]
+			}
+			if curr == nil {
+				return ""
+			}
+			target := input.FindDirectionNode(nr.Root, curr, dir)
+			if target != nil {
+				r.stagedFocus = &target.ID
+				return target.ID
+			}
+			return ""
+		},
+		FocusNext: func() string {
+			nr := r.navRuntime()
+			target := nr.nextFocusable(false)
+			if target != "" {
+				r.stagedFocus = &target
+			}
+			return target
+		},
+		FocusPrev: func() string {
+			nr := r.navRuntime()
+			target := nr.nextFocusable(true)
+			if target != "" {
+				r.stagedFocus = &target
+			}
+			return target
+		},
+		Dispatch: func(action string, payload any, replace bool) error {
+			if replace {
+				for i := len(r.Events) - 1; i >= 0; i-- {
+					if r.Events[i].Action == action {
+						r.Events[i].Payload = payload
+						return nil
+					}
+				}
+			}
+			if len(r.Events) >= maxHostEvents {
+				return errors.New("host event queue full")
+			}
+			r.Events = append(r.Events, HostEvent{Action: action, Payload: payload})
+			return nil
+		},
+		GetData: func(key string) any { return r.Data[key] },
+		SetData: func(key string, val any) {
+			if val == nil {
+				delete(r.Data, key)
+			} else {
+				r.Data[key] = val
+			}
+		},
+		ClipboardGet: func() (string, error) { return r.ClipboardAdapter().Read() },
+		ClipboardSet: func(text string) error { return r.ClipboardAdapter().Write(text) },
+		EnterAltScreen: func() {
+			r.AltScreen = true
+			r.Inline = false
+			if len(r.Events) < maxHostEvents {
+				r.Events = append(r.Events, HostEvent{Action: "__alt_screen", Payload: true})
+			}
+		},
+		ExitAltScreen: func() {
+			r.AltScreen = false
+			r.Inline = true
+			if len(r.Events) < maxHostEvents {
+				r.Events = append(r.Events, HostEvent{Action: "__alt_screen", Payload: false})
+			}
+		},
+	}
+}
+
+func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
+	if chunkName == "" {
+		if old != nil && old.ChunkName != "" {
+			chunkName = old.ChunkName
+		} else {
+			chunkName = "<string>"
+		}
+	}
+	r := &Runtime{
+		Nodes:     map[string]*widgets.Node{},
+		State:     map[string]*state.WidgetState{},
+		Data:      map[string]any{},
+		ChunkName: chunkName,
+		AltScreen: true,
+	}
+	if old != nil {
+		r.Data = state.CloneData(old.Data)
+		r.Revision = old.Revision + 1
+		r.Theme = old.Theme
+		r.Clipboard = old.Clipboard
+		r.StateObservers = old.StateObservers
+		r.Inline = old.Inline
+		r.InlineHeight = old.InlineHeight
+		r.AltScreen = old.AltScreen
+		r.GoActions = cloneGoActions(old.GoActions)
+		for k := range old.inlineActionKeys {
+			delete(r.GoActions, k)
+		}
+		r.AllowHostActions = old.AllowHostActions
+		r.ViewFunc = old.ViewFunc
+	}
+	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost())
+	if err != nil {
+		return nil, err
+	}
+	r.L = loaded.L
+	success := false
+	defer func() {
+		if !success && r.L != nil {
+			r.L.Close()
+		}
+	}()
+	r.Root = loaded.Root
+	r.Nodes, err = validateTree(r.Root)
+	if err != nil {
+		return nil, err
+	}
+	r.actions = loaded.Actions
+	r.keymap = loaded.Keymap
+	if err = r.validateActions(); err != nil {
+		return nil, err
+	}
+	if old != nil {
+		r.modalID = old.modalID
+		r.PreviousFocus = old.PreviousFocus
+		r.spatialNav = old.spatialNav
+	}
+	if loaded.SpatialNav != nil {
+		r.spatialNav = *loaded.SpatialNav
+	}
+	if len(r.Staged) > 0 || r.stagedFocus != nil {
+		return nil, errors.New("UI mutation during initialization forbidden")
+	}
+	if old != nil {
+		r.Events = append([]HostEvent(nil), old.Events...)
+	} else {
+		r.Events = nil
+	}
+	r.restore(old)
+	if err = core.ValidateModel(r.Data); err != nil {
+		return nil, err
+	}
+	success = true
+	return r, nil
+}
+
+func (r *Runtime) Close() {
+	r.closed = true
+	if r.tasks != nil {
+		r.tasks.Close()
+		r.tasks = nil
+	}
+	if r.L != nil {
+		r.L.Close()
+		r.L = nil
+	}
+}
+
+func (r *Runtime) inputState() *input.State {
+	return &input.State{
+		ModalID:       r.modalID,
+		PreviousFocus: r.PreviousFocus,
+		StagedFocus:   r.stagedFocus,
+		DragID:        r.dragID,
+		MouseDown:     r.mouseDown,
+	}
+}
+
+func (r *Runtime) syncInputState(st *input.State) {
+	if st == nil {
+		return
+	}
+	r.modalID = st.ModalID
+	r.PreviousFocus = st.PreviousFocus
+	r.dragID = st.DragID
+	r.mouseDown = st.MouseDown
+}
+
+func (r *Runtime) navRuntime() *Runtime {
+	if len(r.Staged) == 0 || r.Root == nil {
+		return r
+	}
+	root := widgets.CloneNode(r.Root)
+	for _, op := range r.Staged {
+		target := widgets.FindNode(root, op.ID)
+		if target == nil {
+			continue
+		}
+		if op.Replace {
+			if widgets.CheckTreeShape(op.Tree) != nil {
+				continue
+			}
+			var replace func(**widgets.Node)
+			replace = func(p **widgets.Node) {
+				if (*p).ID == op.ID {
+					*p = widgets.CloneNode(op.Tree)
+					return
+				}
+				for i := range (*p).Children {
+					replace(&(*p).Children[i])
+				}
+			}
+			replace(&root)
+		} else {
+			for k, v := range op.Props {
+				if v == nil {
+					delete(target.Props, k)
+				} else {
+					target.Props[k] = v
+				}
+			}
+		}
+	}
+	ids := map[string]*widgets.Node{}
+	var indexNodes func(*widgets.Node)
+	indexNodes = func(n *widgets.Node) {
+		if n == nil {
+			return
+		}
+		if n.ID != "" {
+			ids[n.ID] = n
+		}
+		for _, ch := range n.Children {
+			indexNodes(ch)
+		}
+	}
+	indexNodes(root)
+	if r.Root.Clip.W > 0 || r.Root.Clip.H > 0 {
+		layout.Layout(root, r.Root.Rect.W, r.Root.Rect.H)
+	}
+	return &Runtime{
+		Root:          root,
+		Nodes:         ids,
+		Focus:         r.Focus,
+		PreviousFocus: r.PreviousFocus,
+		stagedFocus:   r.stagedFocus,
+		State:         r.State,
+		Data:          r.Data,
+	}
+}
+
+func (r *Runtime) nextFocusable(back bool) string {
+	st := r.inputState()
+	ctx := r.widgetContextWithFocus(st)
+	id := input.NextFocusable(ctx, st, back)
+	r.syncWidgetContext(ctx)
+	r.syncInputState(st)
+	return id
+}
+
+func (r *Runtime) focusDirection(dir string) bool {
+	st := r.inputState()
+	ctx := r.widgetContextWithFocus(st)
+	ok := input.FocusDirection(ctx, st, dir)
+	r.syncWidgetContext(ctx)
+	r.syncInputState(st)
+	return ok
+}
+
+func (r *Runtime) ReconcileFocus() {
+	st := r.inputState()
+	ctx := r.widgetContextWithFocus(st)
+	input.ReconcileFocus(ctx, st)
+	r.syncWidgetContext(ctx)
+	r.syncInputState(st)
+}
+
+func (r *Runtime) SetFocus(id string) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if id == "" {
+		r.Focus = ""
+		return nil
+	}
+	n := r.Nodes[id]
+	if n == nil || !widgets.Focusable(n) {
+		return fmt.Errorf("invalid focus: %s (expected visible, enabled focusable node)", id)
+	}
+	visible := false
+	for node := range widgets.VisibleNodes(r.Root) {
+		if node == n {
+			visible = true
+			break
+		}
+	}
+	if !visible {
+		return fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
+	}
+	if !input.InScope(r.Root, n) {
+		return fmt.Errorf("invalid focus: %s (outside active modal)", id)
+	}
+	r.Focus = id
+	return nil
+}
+
+func (r *Runtime) FocusDirection(dir string) bool {
+	return r.focusDirection(dir)
+}
+
+func (r *Runtime) FocusNext() string {
+	next := r.nextFocusable(false)
+	if next != "" {
+		r.Focus = next
+	}
+	return next
+}
+
+func (r *Runtime) FocusPrev() string {
+	prev := r.nextFocusable(true)
+	if prev != "" {
+		r.Focus = prev
+	}
+	return prev
+}
+
+func (r *Runtime) Key(e *tcell.EventKey) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	r.ClipboardAdapter()
+	st := r.inputState()
+	ctx := r.widgetContextWithFocus(st)
+	opts := input.Options{
+		Focus:      st,
+		Keymap:     r.keymap,
+		SpatialNav: r.spatialNav,
+		CloseModal: func(id string) error {
+			r.syncWidgetContext(ctx)
+			r.syncInputState(st)
+			r.Staged = []widgets.Operation{{ID: id, Props: map[string]any{"hidden": true}}}
+			err := r.Commit()
+			r.refreshWidgetContext(ctx)
+			*st = *r.inputState()
+			return err
+		},
+	}
+	err := input.HandleKey(ctx, opts, e)
+	r.syncWidgetContext(ctx)
+	r.syncInputState(st)
+	return err
+}
+
+func (r *Runtime) Mouse(e *tcell.EventMouse) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	st := r.inputState()
+	ctx := r.widgetContextWithFocus(st)
+	err := input.HandleMouse(ctx, st, e)
+	r.syncWidgetContext(ctx)
+	r.syncInputState(st)
+	return err
+}
+
+func (r *Runtime) Paste(raw string) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	st := r.inputState()
+	ctx := r.widgetContextWithFocus(st)
+	err := input.Paste(ctx, st, raw)
+	r.syncWidgetContext(ctx)
+	r.syncInputState(st)
+	return err
+}

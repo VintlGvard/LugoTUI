@@ -1,4 +1,4 @@
-package engine
+package runtime
 
 import (
 	"bufio"
@@ -10,6 +10,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/protocol"
+	"github.com/VintlGvard/LugoTUI/internal/transport"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
 func shortSocketPath(t *testing.T) string {
@@ -27,9 +32,9 @@ func shortSocketPath(t *testing.T) string {
 }
 
 func TestAgentPacketTextLimit(t *testing.T) {
-	requests := make(chan AgentRequest, 1)
+	requests := make(chan transport.AgentRequest, 1)
 	path := shortSocketPath(t)
-	stop, err := ServeAgent(path, requests, nil)
+	stop, err := transport.ServeAgent(path, requests, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,9 +43,9 @@ func TestAgentPacketTextLimit(t *testing.T) {
 		name, ending string
 		size         int
 	}{
-		{"LF", "\n", maxText},
-		{"CRLF", "\r\n", maxText},
-		{"oversize", "\n", maxText + 1},
+		{"LF", "\n", core.MaxText},
+		{"CRLF", "\r\n", core.MaxText},
+		{"oversize", "\n", core.MaxText + 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			conn, err := net.Dial("unix", path)
@@ -55,7 +60,7 @@ func TestAgentPacketTextLimit(t *testing.T) {
 			if _, err := conn.Write(append(packet, tc.ending...)); err != nil {
 				t.Fatal(err)
 			}
-			if tc.size > maxText {
+			if tc.size > core.MaxText {
 				if _, err := bufio.NewReader(conn).ReadString('\n'); err == nil {
 					t.Fatal("oversized packet accepted")
 				} else if err, ok := err.(net.Error); ok && err.Timeout() {
@@ -109,15 +114,15 @@ func TestTaskCompletionReleasesContext(t *testing.T) {
 	if err := r.HandleTask(result); err != nil {
 		t.Fatal(err)
 	}
-	if str(r.Nodes["text"], "text", "") != "after" || r.tasks.ActiveCount() != 0 {
+	if widgets.Str(r.Nodes["text"], "text", "") != "after" || r.tasks.ActiveCount() != 0 {
 		t.Fatal("context cleanup discarded completed result or retained task slot")
 	}
 }
 
 func TestAgentReplyDoesNotMutateBuffer(t *testing.T) {
-	requests := make(chan AgentRequest, 1)
+	requests := make(chan transport.AgentRequest, 1)
 	path := shortSocketPath(t)
-	stop, err := ServeAgent(path, requests, nil)
+	stop, err := transport.ServeAgent(path, requests, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +138,7 @@ func TestAgentReplyDoesNotMutateBuffer(t *testing.T) {
 	if _, err := conn.Write([]byte("{}\n")); err != nil {
 		t.Fatal(err)
 	}
-	var request AgentRequest
+	var request transport.AgentRequest
 	select {
 	case request = <-requests:
 	case <-time.After(time.Second):
@@ -151,9 +156,9 @@ func TestAgentReplyDoesNotMutateBuffer(t *testing.T) {
 }
 
 func TestServeAgentKeepsIdlePersistentConnectionAlive(t *testing.T) {
-	requests := make(chan AgentRequest, 2)
+	requests := make(chan transport.AgentRequest, 2)
 	path := shortSocketPath(t)
-	stop, err := ServeAgent(path, requests, nil)
+	stop, err := transport.ServeAgent(path, requests, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +190,7 @@ func TestServeAgentKeepsIdlePersistentConnectionAlive(t *testing.T) {
 }
 
 func TestStartTaskNamedCountsStillRunningWorkers(t *testing.T) {
-	r, err := LoadNode(Text("ok").SetID("t"), nil, map[string]GoActionFunc{
+	r, err := LoadNode(widgets.Text("ok").SetID("t"), nil, map[string]GoActionFunc{
 		"done": func(*Runtime, map[string]any) error { return nil },
 	}, false)
 	if err != nil {
@@ -207,15 +212,15 @@ func TestStartTaskNamedCountsStillRunningWorkers(t *testing.T) {
 
 	if _, err := r.StartTaskNamed("job", "done", func(context.Context) (map[string]any, error) {
 		return nil, nil
-	}); ErrorCode(err) != CodeTaskLimitExceeded {
+	}); protocol.ErrorCode(err) != protocol.CodeTaskLimitExceeded {
 		t.Fatalf("expected CodeTaskLimitExceeded when 32 workers still running, got %v", err)
 	}
 }
 
 func TestServeAgentReturnsBusyOnFifthConnection(t *testing.T) {
-	requests := make(chan AgentRequest, 4)
+	requests := make(chan transport.AgentRequest, 4)
 	path := shortSocketPath(t)
-	stop, err := ServeAgent(path, requests, nil)
+	stop, err := transport.ServeAgent(path, requests, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

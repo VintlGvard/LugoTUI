@@ -1,68 +1,73 @@
-package engine
+package runtime
 
 import (
-	"github.com/gdamore/tcell/v2"
 	"strings"
 	"testing"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
+	"github.com/gdamore/tcell/v2"
 )
 
 func TestCollectionValidation(t *testing.T) {
 	cases := []struct {
 		name string
-		n    *Node
+		n    *widgets.Node
 		bad  bool
 	}{
-		{"table", &Node{Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "Name", "width": float64(8)}}, "rows": []any{[]any{"ok"}}}}, false},
-		{"ragged", &Node{Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "Name", "width": float64(8)}}, "rows": []any{[]any{"a", "b"}}}}, true},
-		{"bad width", &Node{Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "Name", "width": 1.5}}}}, true},
-		{"unknown field", &Node{Type: "tree", Props: map[string]any{"items": []any{map[string]any{"id": "a", "text": "A", "oops": true}}}}, true},
-		{"duplicate id", &Node{Type: "tree", Props: map[string]any{"items": []any{map[string]any{"id": "a", "text": "A", "children": []any{map[string]any{"id": "a", "text": "B"}}}}}}, true},
-		{"highlight", &Node{Type: "viewport", Props: map[string]any{"highlights": []any{map[string]any{"start": float64(3), "end": float64(2)}}}}, true},
-		{"limit", &Node{Type: "viewport", Props: map[string]any{"text": strings.Repeat("x", maxText+1)}}, true},
-		{"file path", &Node{Type: "filepicker", Props: map[string]any{"items": []any{map[string]any{"text": "file"}}}}, true},
+		{"table", &widgets.Node{Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "Name", "width": float64(8)}}, "rows": []any{[]any{"ok"}}}}, false},
+		{"ragged", &widgets.Node{Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "Name", "width": float64(8)}}, "rows": []any{[]any{"a", "b"}}}}, true},
+		{"bad width", &widgets.Node{Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "Name", "width": 1.5}}}}, true},
+		{"unknown field", &widgets.Node{Type: "tree", Props: map[string]any{"items": []any{map[string]any{"id": "a", "text": "A", "oops": true}}}}, true},
+		{"duplicate id", &widgets.Node{Type: "tree", Props: map[string]any{"items": []any{map[string]any{"id": "a", "text": "A", "children": []any{map[string]any{"id": "a", "text": "B"}}}}}}, true},
+		{"highlight", &widgets.Node{Type: "viewport", Props: map[string]any{"highlights": []any{map[string]any{"start": float64(3), "end": float64(2)}}}}, true},
+		{"limit", &widgets.Node{Type: "viewport", Props: map[string]any{"text": strings.Repeat("x", core.MaxText+1)}}, true},
+		{"file path", &widgets.Node{Type: "filepicker", Props: map[string]any{"items": []any{map[string]any{"text": "file"}}}}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := validateCollection(tc.n); (err != nil) != tc.bad {
+			if err := collections.Validate(tc.n); (err != nil) != tc.bad {
 				t.Fatalf("error=%v bad=%v", err, tc.bad)
 			}
 		})
 	}
 }
 func TestCollectionTreeFilterClone(t *testing.T) {
-	r := &Runtime{State: map[string]*WidgetState{}, Data: map[string]any{}}
-	tree := &Node{ID: "tree", Type: "tree", Props: map[string]any{"items": []any{map[string]any{"id": "a", "text": "A", "children": []any{map[string]any{"id": "b", "text": "B"}}}}}, Rect: Rect{W: 20, H: 8}}
-	s, c := r.collectionState(tree)
-	if len(r.collectionItems(tree, c)) != 1 {
+	r := &Runtime{State: map[string]*state.WidgetState{}, Data: map[string]any{}}
+	tree := &widgets.Node{ID: "tree", Type: "tree", Props: map[string]any{"items": []any{map[string]any{"id": "a", "text": "A", "children": []any{map[string]any{"id": "b", "text": "B"}}}}}, Rect: core.Rect{W: 20, H: 8}}
+	s, c := collections.State(r.widgetContext(), tree)
+	if len(collections.Items(r.widgetContext(), tree, c)) != 1 {
 		t.Fatal("collapsed tree")
 	}
-	if _, err := r.keyCollection(tree, tcell.NewEventKey(tcell.KeyRight, 0, 0)); err != nil {
+	if _, err := collections.HandleKey(r.widgetContext(), tree, tcell.NewEventKey(tcell.KeyRight, 0, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.collectionItems(tree, c)) != 2 {
+	if len(collections.Items(r.widgetContext(), tree, c)) != 2 {
 		t.Fatal("expand")
 	}
-	r.keyCollection(tree, tcell.NewEventKey(tcell.KeyDown, 0, 0))
-	r.keyCollection(tree, tcell.NewEventKey(tcell.KeyLeft, 0, 0))
+	collections.HandleKey(r.widgetContext(), tree, tcell.NewEventKey(tcell.KeyDown, 0, 0))
+	collections.HandleKey(r.widgetContext(), tree, tcell.NewEventKey(tcell.KeyLeft, 0, 0))
 	if s.Selected != 0 {
 		t.Fatal("parent navigation")
 	}
-	r.keyCollection(tree, tcell.NewEventKey(tcell.KeyLeft, 0, 0))
-	if len(r.collectionItems(tree, c)) != 1 {
+	collections.HandleKey(r.widgetContext(), tree, tcell.NewEventKey(tcell.KeyLeft, 0, 0))
+	if len(collections.Items(r.widgetContext(), tree, c)) != 1 {
 		t.Fatal("collapse")
 	}
-	clone := cloneCollectionState(c)
+	clone := state.CloneCollectionState(c)
 	clone.Expanded["a"] = true
 	if c.Expanded["a"] {
 		t.Fatal("clone aliases expansion")
 	}
-	list := &Node{ID: "list", Type: "list", Props: map[string]any{"filterable": true, "items": []any{"alphabet", map[string]any{"text": "ab", "description": "best"}, "zzz"}}, Rect: Rect{W: 20, H: 10}}
-	_, lc := r.collectionState(list)
-	r.keyCollection(list, tcell.NewEventKey(tcell.KeyRune, '/', 0))
-	r.keyCollection(list, tcell.NewEventKey(tcell.KeyRune, 'a', 0))
-	r.keyCollection(list, tcell.NewEventKey(tcell.KeyRune, 'b', 0))
-	r.keyCollection(list, tcell.NewEventKey(tcell.KeyEnter, 0, 0))
-	items := r.collectionItems(list, lc)
+	list := &widgets.Node{ID: "list", Type: "list", Props: map[string]any{"filterable": true, "items": []any{"alphabet", map[string]any{"text": "ab", "description": "best"}, "zzz"}}, Rect: core.Rect{W: 20, H: 10}}
+	_, lc := collections.State(r.widgetContext(), list)
+	collections.HandleKey(r.widgetContext(), list, tcell.NewEventKey(tcell.KeyRune, '/', 0))
+	collections.HandleKey(r.widgetContext(), list, tcell.NewEventKey(tcell.KeyRune, 'a', 0))
+	collections.HandleKey(r.widgetContext(), list, tcell.NewEventKey(tcell.KeyRune, 'b', 0))
+	collections.HandleKey(r.widgetContext(), list, tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	items := collections.Items(r.widgetContext(), list, lc)
 	if len(items) != 2 || items[0].Text != "ab" || items[0].Index != 2 {
 		t.Fatalf("fuzzy ranking: %+v", items)
 	}
@@ -91,30 +96,30 @@ func TestCollectionPaintScrollAndMouse(t *testing.T) {
 	if ch != 's' {
 		t.Fatalf("end scroll %q", ch)
 	}
-	r.mouseCollection(r.Nodes["v"], tcell.NewEventMouse(1, 1, tcell.WheelUp, 0))
+	collections.HandleMouse(r.widgetContext(), r.Nodes["v"], tcell.NewEventMouse(1, 1, tcell.WheelUp, 0))
 	if r.State["v"].Scroll != 0 {
 		t.Fatal("wheel")
 	}
-	n := &Node{ID: "table", Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "C", "width": float64(3)}}, "rows": []any{[]any{"界x"}, []any{"two"}}}, Rect: Rect{W: 5, H: 2}, Clip: Rect{W: 5, H: 2}}
-	r.paintCollection(screen, n, tcell.StyleDefault, n.Rect, n.Clip)
+	n := &widgets.Node{ID: "table", Type: "table", Props: map[string]any{"columns": []any{map[string]any{"title": "C", "width": float64(3)}}, "rows": []any{[]any{"界x"}, []any{"two"}}}, Rect: core.Rect{W: 5, H: 2}, Clip: core.Rect{W: 5, H: 2}}
+	collections.Paint(r.widgetContext(), screen, n, tcell.StyleDefault, n.Rect, n.Clip)
 	ch, _, _, _ = screen.GetContent(0, 0)
 	if ch != 'C' {
 		t.Fatal("table header")
 	}
-	r.keyCollection(n, tcell.NewEventKey(tcell.KeyDown, 0, 0))
-	r.paintCollection(screen, n, tcell.StyleDefault, n.Rect, n.Clip)
+	collections.HandleKey(r.widgetContext(), n, tcell.NewEventKey(tcell.KeyDown, 0, 0))
+	collections.Paint(r.widgetContext(), screen, n, tcell.StyleDefault, n.Rect, n.Clip)
 	ch, _, _, _ = screen.GetContent(0, 1)
 	if ch != 't' {
 		t.Fatal("table selection scroll")
 	}
 }
 func TestCollectionFileRestrictions(t *testing.T) {
-	n := &Node{Type: "filepicker", Props: map[string]any{"allowed_extensions": []any{".go"}}}
-	if !collectionFileAllowed(n, collectionItem{Path: "a.go"}) || collectionFileAllowed(n, collectionItem{Path: "a.txt"}) || collectionFileAllowed(n, collectionItem{Path: "dir", Dir: true}) {
+	n := &widgets.Node{Type: "filepicker", Props: map[string]any{"allowed_extensions": []any{".go"}}}
+	if !collections.FileAllowed(n, collections.Item{Path: "a.go"}) || collections.FileAllowed(n, collections.Item{Path: "a.txt"}) || collections.FileAllowed(n, collections.Item{Path: "dir", Dir: true}) {
 		t.Fatal("file restrictions")
 	}
 	n.Props["dir_allowed"] = true
-	if !collectionFileAllowed(n, collectionItem{Dir: true}) {
+	if !collections.FileAllowed(n, collections.Item{Dir: true}) {
 		t.Fatal("dir allowed")
 	}
 }
@@ -209,8 +214,8 @@ return {
 	}
 	defer r.Close()
 
-	_, fpCol := r.collectionState(r.Nodes["fp"])
-	fpItems := r.collectionItems(r.Nodes["fp"], fpCol)
+	_, fpCol := collections.State(r.widgetContext(), r.Nodes["fp"])
+	fpItems := collections.Items(r.widgetContext(), r.Nodes["fp"], fpCol)
 	if len(fpItems) != 2 || fpItems[0].Path != ".." {
 		t.Fatalf("expected '..' visible and '.env' hidden, got %+v", fpItems)
 	}
@@ -250,22 +255,22 @@ return {
 }
 
 func TestCollectionValidationAndTableTitleWidth(t *testing.T) {
-	tbl := Table([]TableColumn{{Title: "Привет"}}, [][]string{{"ok"}})
+	tbl := widgets.Table([]widgets.TableColumn{{Title: "Привет"}}, [][]string{{"ok"}})
 	cols := tbl.Props["columns"].([]any)
 	if w := cols[0].(map[string]any)["width"].(int); w != 8 {
 		t.Fatalf("expected display width 8 for 'Привет', got %d", w)
 	}
 
-	badProps := &Node{Type: "text", ID: "t", Props: map[string]any{"columns": []any{}}}
-	if validateCollection(badProps) == nil {
+	badProps := &widgets.Node{Type: "text", ID: "t", Props: map[string]any{"columns": []any{}}}
+	if collections.Validate(badProps) == nil {
 		t.Fatal("expected collection property on text node to fail")
 	}
 
-	badCell := &Node{Type: "table", ID: "tbl", Props: map[string]any{
+	badCell := &widgets.Node{Type: "table", ID: "tbl", Props: map[string]any{
 		"columns": []any{map[string]any{"title": "A", "width": float64(5)}},
 		"rows":    []any{[]any{map[string]any{"text": "x", "bold": "nope"}}},
 	}}
-	if validateCollection(badCell) == nil {
+	if collections.Validate(badCell) == nil {
 		t.Fatal("expected non-boolean table cell bold to fail")
 	}
 }
@@ -294,14 +299,14 @@ func TestScrollDigestDeterministicAndCollectionCacheInvalidates(t *testing.T) {
 	}
 
 	lst := r.Nodes["lst"]
-	_, c := r.collectionState(lst)
-	items1 := r.collectionItems(lst, c)
-	items2 := r.collectionItems(lst, c)
+	_, c := collections.State(r.widgetContext(), lst)
+	items1 := collections.Items(r.widgetContext(), lst, c)
+	items2 := collections.Items(r.widgetContext(), lst, c)
 	if len(items1) != 3 || &items1[0] != &items2[0] {
-		t.Fatal("expected collectionItems cache hit")
+		t.Fatal("expected collections.Items cache hit")
 	}
 	c.Query = "be"
-	items3 := r.collectionItems(lst, c)
+	items3 := collections.Items(r.widgetContext(), lst, c)
 	if len(items3) != 1 || items3[0].Text != "beta" {
 		t.Fatalf("expected cache invalidation on query change, got %+v", items3)
 	}
@@ -312,36 +317,36 @@ func BenchmarkCollectionItemsCached(b *testing.B) {
 	for i := range items {
 		items[i] = "item"
 	}
-	r, err := LoadNode(List(items...).SetID("lst").Prop("filterable", true), nil, nil, false)
+	r, err := LoadNode(widgets.List(items...).SetID("lst").Prop("filterable", true), nil, nil, false)
 	if err != nil {
 		b.Fatal(err)
 	}
 	defer r.Close()
 	n := r.Nodes["lst"]
-	_, c := r.collectionState(n)
+	_, c := collections.State(r.widgetContext(), n)
 	c.Query = "it"
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_ = r.collectionItems(n, c)
+		_ = collections.Items(r.widgetContext(), n, c)
 	}
 }
 
 func BenchmarkViewportCachedLines(b *testing.B) {
-	c := &collectionState{}
+	c := &state.CollectionState{}
 	text := strings.Repeat("hello world line\n", 200)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_ = cachedViewportLines(c, text, 40, true)
+		_ = collections.CachedViewportLines(c, text, 40, true)
 	}
 }
 
 func TestViewportCRLFMatchesLF(t *testing.T) {
-	renderViewport := func(txt string, h int, scrollEnd bool, hl ...HighlightSpan) ([]string, bool) {
+	renderViewport := func(txt string, h int, scrollEnd bool, hl ...widgets.HighlightSpan) ([]string, bool) {
 		t.Helper()
-		r, err := LoadNode(Column(
-			Viewport(txt, hl...).SetID("vp").Prop("show_line_numbers", true).Prop("soft_wrap", true).Size(30, h),
+		r, err := LoadNode(widgets.Column(
+			widgets.Viewport(txt, hl...).SetID("vp").Prop("show_line_numbers", true).Prop("soft_wrap", true).Size(30, h),
 		).SetID("root"), nil, nil, false)
 		if err != nil {
 			t.Fatal(err)
@@ -392,7 +397,7 @@ func TestViewportCRLFMatchesLF(t *testing.T) {
 		t.Fatalf("CRLF scrolled render mismatch:\nLF:   %q\nCRLF: %q", lfEnd, crlfEnd)
 	}
 
-	crlfHL, rev := renderViewport("alpha\r\nbeta\r\ngamma", 5, false, HighlightSpan{Start: 7, End: 10})
+	crlfHL, rev := renderViewport("alpha\r\nbeta\r\ngamma", 5, false, widgets.HighlightSpan{Start: 7, End: 10})
 	if !rev || len(crlfHL) == 0 {
 		t.Fatalf("expected highlight reverse attribute on CRLF viewport, got rev=%v rows=%q", rev, crlfHL)
 	}
@@ -404,8 +409,8 @@ func TestCollectionMouseIgnoresClicksBeyondRenderedPage(t *testing.T) {
 		items[i] = string(rune('A' + i))
 	}
 	var chgCalls, selCalls int
-	r, err := LoadNode(Column(
-		List(items...).SetID("lst").
+	r, err := LoadNode(widgets.Column(
+		widgets.List(items...).SetID("lst").
 			Prop("filterable", true).
 			Prop("page_size", 2).
 			Prop("show_title", false).
@@ -462,8 +467,8 @@ func TestCollectionMouseIgnoresClicksBeyondRenderedPage(t *testing.T) {
 		t.Fatalf("scrolled click below rendered page selected hidden row: selected=%d chg=%d sel=%d", r.State["lst"].Selected, chgCalls, selCalls)
 	}
 
-	r2, err := LoadNode(Column(
-		List().SetID("desc_lst").
+	r2, err := LoadNode(widgets.Column(
+		widgets.List().SetID("desc_lst").
 			Prop("filterable", true).
 			Prop("show_title", false).
 			Prop("show_status", false).

@@ -1,131 +1,135 @@
 package tui
 
-import "github.com/VintlGvard/LugoTUI/internal/engine"
+import (
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+)
 
-type TableColumn = engine.TableColumn
+type TableColumn = widgets.TableColumn
 
-type TreeItem = engine.TreeItem
+type TreeItem = widgets.TreeItem
 
-type FileEntry = engine.FileEntry
+type FileEntry = widgets.FileEntry
 
-type HelpBinding = engine.HelpBinding
+type HelpBinding = widgets.HelpBinding
 
-type HighlightSpan = engine.HighlightSpan
+type HighlightSpan = widgets.HighlightSpan
 
-type BorderGlyphs = engine.BorderGlyphs
+type BorderGlyphs = core.BorderGlyphs
 
-type Canvas = engine.Canvas
+type Canvas = terminal.Canvas
 
 var (
-	BorderSingle  = engine.BorderSingle
-	BorderRounded = engine.BorderRounded
-	BorderDouble  = engine.BorderDouble
-	BorderThick   = engine.BorderThick
-	BorderASCII   = engine.BorderASCII
+	BorderSingle  = core.SingleBorder
+	BorderRounded = core.RoundedBorder
+	BorderDouble  = core.DoubleBorder
+	BorderThick   = core.ThickBorder
+	BorderASCII   = core.ASCIIBorder
 )
 
 func NewNode(kind string, children ...*Node) *Node {
-	return engine.NewNode(kind, children...)
+	return widgets.NewNode(kind, children...)
 }
 
-func Column(children ...*Node) *Node  { return engine.Column(children...) }
-func Row(children ...*Node) *Node     { return engine.Row(children...) }
-func Box(children ...*Node) *Node     { return engine.Box(children...) }
-func Overlay(children ...*Node) *Node { return engine.Overlay(children...) }
-func Spacer() *Node                   { return engine.Spacer() }
+func Column(children ...*Node) *Node  { return widgets.Column(children...) }
+func Row(children ...*Node) *Node     { return widgets.Row(children...) }
+func Box(children ...*Node) *Node     { return widgets.Box(children...) }
+func Overlay(children ...*Node) *Node { return widgets.Overlay(children...) }
+func Spacer() *Node                   { return widgets.Spacer() }
 
 func Panel(title string, children ...*Node) *Node {
-	return engine.Panel(title, children...)
+	return widgets.Panel(title, children...)
 }
 
 func Scroll(children ...*Node) *Node {
-	return engine.Scroll(children...)
+	return widgets.Scroll(children...)
 }
 
 func Modal(id, title string, children ...*Node) *Node {
-	return engine.Modal(id, title, children...)
+	return widgets.Modal(id, title, children...)
 }
 
 func Custom(paintFn func(c Canvas)) *Node {
-	return engine.Custom(paintFn)
+	return widgets.Custom(paintFn)
 }
 
 func Text(text string) *Node {
-	return engine.Text(text)
+	return widgets.Text(text)
 }
 
 func Textf(format string, args ...any) *Node {
-	return engine.Textf(format, args...)
+	return widgets.Textf(format, args...)
 }
 
 func Button(label string, onClick ...string) *Node {
-	return engine.Button(label, onClick...)
+	return widgets.Button(label, onClick...)
 }
 
 func Input(bindKey string, placeholder ...string) *Node {
-	return engine.Input(bindKey, placeholder...)
+	return widgets.Input(bindKey, placeholder...)
 }
 
 func Textarea(bindKey string, placeholder ...string) *Node {
-	return engine.Textarea(bindKey, placeholder...)
+	return widgets.Textarea(bindKey, placeholder...)
 }
 
 func List(items ...string) *Node {
-	return engine.List(items...)
+	return widgets.List(items...)
 }
 
 func Table(columns []TableColumn, rows [][]string) *Node {
-	return engine.Table(columns, rows)
+	return widgets.Table(columns, rows)
 }
 
 func Tree(items ...TreeItem) *Node {
-	return engine.Tree(items...)
+	return widgets.Tree(items...)
 }
 
 func Viewport(text string, highlights ...HighlightSpan) *Node {
-	return engine.Viewport(text, highlights...)
+	return widgets.Viewport(text, highlights...)
 }
 
 func Filepicker(entries ...FileEntry) *Node {
-	return engine.Filepicker(entries...)
+	return widgets.Filepicker(entries...)
 }
 
 func Spinner(preset ...string) *Node {
-	return engine.Spinner(preset...)
+	return widgets.Spinner(preset...)
 }
 
 func Progress(percent float64) *Node {
-	return engine.Progress(percent)
+	return widgets.Progress(percent)
 }
 
 func Paginator(page, perPage, total int) *Node {
-	return engine.Paginator(page, perPage, total)
+	return widgets.Paginator(page, perPage, total)
 }
 
 func Timer(durationMs int, onTimeout ...string) *Node {
-	return engine.Timer(durationMs, onTimeout...)
+	return widgets.Timer(durationMs, onTimeout...)
 }
 
 func Stopwatch() *Node {
-	return engine.Stopwatch()
+	return widgets.Stopwatch()
 }
 
 func Help(bindings ...HelpBinding) *Node {
-	return engine.Help(bindings...)
+	return widgets.Help(bindings...)
 }
 
 func Cursor() *Node {
-	return engine.Cursor()
+	return widgets.Cursor()
 }
 
 func If(cond bool, node *Node) *Node {
-	return engine.If(cond, node)
+	return widgets.If(cond, node)
 }
 
 func IfElse(cond bool, thenNode, elseNode *Node) *Node {
-	return engine.IfElse(cond, thenNode, elseNode)
+	return widgets.IfElse(cond, thenNode, elseNode)
 }
 
 func Map[T any](items []T, fn func(index int, item T) *Node) []*Node {
-	return engine.Map(items, fn)
+	return widgets.Map(items, fn)
 }

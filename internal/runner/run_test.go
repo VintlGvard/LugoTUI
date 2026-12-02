@@ -13,7 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/VintlGvard/LugoTUI/internal/engine"
+	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	enginert "github.com/VintlGvard/LugoTUI/internal/runtime"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -59,7 +62,7 @@ func receive[T any](t *testing.T, ch <-chan T) T {
 }
 func startLoop(t *testing.T, options Options, source func() (string, error)) (*observedScreen, <-chan error) {
 	t.Helper()
-	r, err := engine.Load(loopSource)
+	r, err := enginert.Load(loopSource)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +85,7 @@ func startLoop(t *testing.T, options Options, source func() (string, error)) (*o
 func testKeys() *ReservedKeys { return &ReservedKeys{Quit: []string{"Exit"}, Reload: []string{"F5"}} }
 
 func TestAnimationRedrawOnlyOnFrameChange(t *testing.T) {
-	r, err := engine.Load(`local ui=require('ui'); return {view=ui.spinner{id='spinner',frames={'x','y'},interval=500}}`)
+	r, err := enginert.Load(`local ui=require('ui'); return {view=ui.spinner{id='spinner',frames={'x','y'},interval=500}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,14 +165,14 @@ func TestSocketRedrawAndEvents(t *testing.T) {
 
 func TestCallbackTaskAndReentrantError(t *testing.T) {
 	seen := make(chan string, 8)
-	callback := func(r *engine.Runtime, event engine.HostEvent) error {
+	callback := func(r *enginert.Runtime, event enginert.HostEvent) error {
 		seen <- event.Action
 		if event.Action == "start" {
 			_, err := r.StartTask("done", func(context.Context) (map[string]any, error) { return map[string]any{}, nil })
 			if err != nil {
 				return err
 			}
-			r.Events = append(r.Events, engine.HostEvent{Action: "nested"})
+			r.Events = append(r.Events, enginert.HostEvent{Action: "nested"})
 			return errors.New("callback failure")
 		}
 		return nil
@@ -196,7 +199,7 @@ func TestReloadCancelsTask(t *testing.T) {
 	started := make(chan struct{}, 1)
 	completed := make(chan struct{}, 1)
 	count := 0
-	callback := func(r *engine.Runtime, event engine.HostEvent) error {
+	callback := func(r *enginert.Runtime, event enginert.HostEvent) error {
 		if event.Action == "done" {
 			completed <- struct{}{}
 		}
@@ -227,7 +230,7 @@ func TestReloadCancelsTask(t *testing.T) {
 }
 
 func TestTaskErrorDiagnostic(t *testing.T) {
-	s, _ := startLoop(t, Options{ReservedKeys: testKeys(), OnEvent: func(r *engine.Runtime, _ engine.HostEvent) error {
+	s, _ := startLoop(t, Options{ReservedKeys: testKeys(), OnEvent: func(r *enginert.Runtime, _ enginert.HostEvent) error {
 		_, err := r.StartTask("done", func(context.Context) (map[string]any, error) { return nil, errors.New("worker failure") })
 		return err
 	}}, nil)
@@ -299,7 +302,7 @@ func TestFileWatcherReloadsChangesMadeDuringOnReady(t *testing.T) {
 			AppFile:      appFile,
 			Screen:       s,
 			ReservedKeys: testKeys(),
-			OnReady: func(*engine.Runtime) {
+			OnReady: func(*enginert.Runtime) {
 				tmp := appFile + ".tmp"
 				if err := os.WriteFile(tmp, []byte(v2), 0600); err != nil {
 					t.Errorf("write tmp: %v", err)
@@ -350,7 +353,7 @@ func TestReadSource(t *testing.T) {
 	if _, err := readSource(path + ".missing"); err == nil {
 		t.Fatal("missing source accepted")
 	}
-	if got, err := readSource(""); err != nil || got != engine.Demo() {
+	if got, err := readSource(""); err != nil || got != assets.DemoSource {
 		t.Fatalf("embedded source: %v", err)
 	}
 }
@@ -393,7 +396,7 @@ func TestReservedKeys(t *testing.T) {
 
 func TestDisabledAndOverriddenKeysLoop(t *testing.T) {
 	seen := make(chan string, 8)
-	s, _ := startLoop(t, Options{ReservedKeys: &ReservedKeys{Quit: []string{"Exit"}}, OnEvent: func(_ *engine.Runtime, event engine.HostEvent) error { seen <- event.Action; return nil }}, nil)
+	s, _ := startLoop(t, Options{ReservedKeys: &ReservedKeys{Quit: []string{"Exit"}}, OnEvent: func(_ *enginert.Runtime, event enginert.HostEvent) error { seen <- event.Action; return nil }}, nil)
 	for _, key := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlC, tcell.KeyF5} {
 		s.PostEventWait(tcell.NewEventKey(key, 0, 0))
 		if receive(t, seen) != "start" {
@@ -404,7 +407,7 @@ func TestDisabledAndOverriddenKeysLoop(t *testing.T) {
 
 func TestDefaultQuitLoop(t *testing.T) {
 	for _, key := range []tcell.Key{tcell.KeyCtrlQ, tcell.KeyCtrlC} {
-		r, err := engine.Load(loopSource)
+		r, err := enginert.Load(loopSource)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -427,7 +430,7 @@ func TestAutonomousAnimationStopsWhenInactive(t *testing.T) {
 	source := `local ui=require('ui')
 return {view=ui.spinner{id='spin',frames={'A','B'},interval=16},keymap={F1='stop'},
 actions={stop=function() ui.patch('spin',{running=false}) end}}`
-	r, err := engine.Load(source)
+	r, err := enginert.Load(source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +487,7 @@ animated:
 func TestLoopExitReleasesResources(t *testing.T) {
 	for _, failSocket := range []bool{false, true} {
 		t.Run(fmt.Sprint("socket-error=", failSocket), func(t *testing.T) {
-			r, err := engine.Load(loopSource)
+			r, err := enginert.Load(loopSource)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -563,11 +566,11 @@ func TestSandboxFailsClosedWithoutDependencies(t *testing.T) {
 
 func TestSandboxRejectsHostOptions(t *testing.T) {
 	for _, options := range []Options{
-		{OnEvent: func(*engine.Runtime, engine.HostEvent) error { return nil }},
+		{OnEvent: func(*enginert.Runtime, enginert.HostEvent) error { return nil }},
 		{ReservedKeys: &ReservedKeys{}},
-		{Theme: engine.Theme{Foreground: "red"}},
+		{Theme: core.Theme{Foreground: "red"}},
 		{Source: "return {view={type='text'}}"},
-		{View: &engine.Node{Type: "text", ID: "t"}},
+		{View: &widgets.Node{Type: "text", ID: "t"}},
 		{InitialData: map[string]any{"k": "v"}},
 		{Inline: true, InlineHeight: 5},
 		{FPS: 30},
@@ -581,7 +584,7 @@ func TestSandboxRejectsHostOptions(t *testing.T) {
 
 func TestDiagnosticClearsOnNextSuccessfulInput(t *testing.T) {
 	failNext := true
-	s, _ := startLoop(t, Options{ReservedKeys: testKeys(), OnEvent: func(_ *engine.Runtime, _ engine.HostEvent) error {
+	s, _ := startLoop(t, Options{ReservedKeys: testKeys(), OnEvent: func(_ *enginert.Runtime, _ enginert.HostEvent) error {
 		if failNext {
 			failNext = false
 			return errors.New("transient failure")
@@ -610,7 +613,7 @@ func TestAltScreenLuaActionDoesNotLeakToSocketWithoutOnEvent(t *testing.T) {
 		_ = os.RemoveAll(dir)
 	})
 	path := filepath.Join(dir, "agent.sock")
-	r, err := engine.Load(`local ui = require('ui')
+	r, err := enginert.Load(`local ui = require('ui')
 return {
   view = ui.text { id = 't', text = 'hi' },
   actions = {
@@ -660,7 +663,7 @@ return {
 }
 
 func TestRunCoalescesBurstControlSetAndPatch(t *testing.T) {
-	r, err := engine.Load(`local ui = require('ui')
+	r, err := enginert.Load(`local ui = require('ui')
 return {
   view = ui.text { id = 'status', bind = 'stream' }
 }`)
