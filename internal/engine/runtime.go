@@ -188,7 +188,7 @@ func sanitizeGoTreeProps(root *Node) error {
 		for key, value := range node.Props {
 			cloned, err := cloneValue(value, 0)
 			if err != nil {
-				return &nodeError{Node: node, Property: key, Err: err}
+				return &nodeError{NodeID: node.ID, NodeType: node.Type, NodeRef: node, Property: key, Err: err}
 			}
 			node.Props[key] = cloned
 		}
@@ -773,13 +773,18 @@ func (r *Runtime) Commit() error {
 	operationError := func(err error) error {
 		var detail *nodeError
 		if errors.As(err, &detail) {
-			i := origins[detail.Node]
-			if p := properties[detail.Node]; p != nil && p[detail.Property] != 0 {
+			nodeRef, _ := detail.NodeRef.(*Node)
+			i := origins[nodeRef]
+			if p := properties[nodeRef]; p != nil && p[detail.Property] != 0 {
 				i = p[detail.Property]
 			}
-			if i == 0 && detail.Node != nil {
+			if i == 0 && (nodeRef != nil || detail.NodeID != "") {
+				targetID := detail.NodeID
+				if nodeRef != nil {
+					targetID = nodeRef.ID
+				}
 				for node, origin := range origins {
-					if node.ID == detail.Node.ID && origin > i {
+					if node.ID == targetID && origin > i {
 						i = origin
 					}
 				}
@@ -842,7 +847,7 @@ func (r *Runtime) Commit() error {
 			for key, value := range node.Props {
 				cloned, err := cloneValue(value, 0)
 				if err != nil {
-					return operationError(&nodeError{Node: node, Property: key, Err: err})
+					return operationError(&nodeError{NodeID: node.ID, NodeType: node.Type, NodeRef: node, Property: key, Err: err})
 				}
 				node.Props[key] = cloned
 			}

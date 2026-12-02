@@ -7,11 +7,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
-func sortedChildren(n *Node) []*Node { return core.SortedChildren(n) }
+func sortedChildren(n *Node) []*Node { return widgets.SortedChildren(n) }
 
 func (r *Runtime) nodeVisibleForFocus(n *Node) bool {
 	if !focusable(n) {
@@ -253,7 +253,7 @@ func (r *Runtime) focusDirection(dir string) bool {
 	return false
 }
 
-func visibleNodes(n *Node) iter.Seq[*Node] { return core.VisibleNodes(n) }
+func visibleNodes(n *Node) iter.Seq[*Node] { return widgets.VisibleNodes(n) }
 
 func (r *Runtime) scope() *Node {
 	root := r.Root
@@ -808,26 +808,26 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 		return nil
 	}
 	if n.Type == "scroll" {
-		maxScroll := max(0, n.ScrollExtent-contentRect(n).H)
+		maxScroll := max(0, n.Cache.ScrollExtent-contentRect(n).H)
 		switch e.Key() {
 		case tcell.KeyUp:
 			s.Scroll = max(0, s.Scroll-1)
 		case tcell.KeyDown:
 			s.Scroll++
-			if n.ScrollExtent > 0 {
+			if n.Cache.ScrollExtent > 0 {
 				s.Scroll = min(s.Scroll, maxScroll)
 			}
 		case tcell.KeyPgUp:
 			s.Scroll = max(0, s.Scroll-max(1, contentRect(n).H))
 		case tcell.KeyPgDn:
 			s.Scroll += max(1, contentRect(n).H)
-			if n.ScrollExtent > 0 {
+			if n.Cache.ScrollExtent > 0 {
 				s.Scroll = min(s.Scroll, maxScroll)
 			}
 		case tcell.KeyHome:
 			s.Scroll = 0
 		case tcell.KeyEnd:
-			if n.ScrollExtent > 0 {
+			if n.Cache.ScrollExtent > 0 {
 				s.Scroll = maxScroll
 			}
 		}
@@ -915,8 +915,8 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 	if hit.Type == "scroll" {
 		if e.Buttons()&tcell.WheelDown != 0 {
 			s.Scroll += 3
-			if hit.ScrollExtent > 0 {
-				s.Scroll = min(s.Scroll, max(0, hit.ScrollExtent-contentRect(hit).H))
+			if hit.Cache.ScrollExtent > 0 {
+				s.Scroll = min(s.Scroll, max(0, hit.Cache.ScrollExtent-contentRect(hit).H))
 			}
 		}
 		if e.Buttons()&tcell.WheelUp != 0 {

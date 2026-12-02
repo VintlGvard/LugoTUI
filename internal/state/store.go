@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
-	"github.com/VintlGvard/LugoTUI/internal/text"
 )
 
 type Observer func(key string, oldValue, newValue any)
@@ -100,41 +99,6 @@ func CloneWidgetState(s *WidgetState) *WidgetState {
 	cp.Positions = nil
 	cp.Indexed = false
 	return &cp
-}
-
-func EditorPositions(g []string, width int, multiline bool) [][2]int {
-	p := make([][2]int, len(g)+1)
-	x, y := 0, 0
-	for i, s := range g {
-		if multiline && s != "\n" && x+text.TextWidth(s) > width && x > 0 {
-			x = 0
-			y++
-		}
-		p[i] = [2]int{x, y}
-		if s == "\n" && multiline {
-			x = 0
-			y++
-		} else {
-			x += text.TextWidth(s)
-		}
-	}
-	p[len(g)] = [2]int{x, y}
-	return p
-}
-
-func (s *WidgetState) EditorIndex(width int, multiline bool) ([]string, [][2]int) {
-	if !s.Indexed || s.IndexedValue != s.Value {
-		s.Clusters = text.Graphemes(s.Value)
-		s.Positions = nil
-		s.IndexedValue = s.Value
-	}
-	if s.Positions == nil || s.IndexedWidth != width || s.IndexedMultiline != multiline {
-		s.Positions = EditorPositions(s.Clusters, width, multiline)
-		s.IndexedWidth = width
-		s.IndexedMultiline = multiline
-	}
-	s.Indexed = true
-	return s.Clusters, s.Positions
 }
 
 func CloneData(src map[string]any) map[string]any {

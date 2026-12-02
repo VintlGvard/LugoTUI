@@ -8,12 +8,13 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
-type Node = core.Node
+type Node = widgets.Node
 type nodeError = core.NodeError
 type WidgetState = state.WidgetState
-type Operation = core.Operation
+type Operation = widgets.Operation
 
 const (
 	MaxNodes = core.MaxNodes
@@ -22,24 +23,24 @@ const (
 	maxText  = core.MaxText
 )
 
-func str(n *Node, key, fallback string) string          { return core.Str(n, key, fallback) }
+func str(n *Node, key, fallback string) string          { return widgets.Str(n, key, fallback) }
 func floatVal(v any) (float64, bool)                    { return core.FloatVal(v) }
-func num(n *Node, key string, fallback float64) float64 { return core.Num(n, key, fallback) }
-func flag(n *Node, key string) bool                     { return core.Flag(n, key) }
-func focusable(n *Node) bool                            { return core.Focusable(n) }
-func cloneValue(v any, depth int) (any, error)          { return core.CloneValue(v) }
+func num(n *Node, key string, fallback float64) float64 { return widgets.Num(n, key, fallback) }
+func flag(n *Node, key string) bool                     { return widgets.Flag(n, key) }
+func focusable(n *Node) bool                            { return widgets.Focusable(n) }
+func cloneValue(v any, _ int) (any, error)              { return core.CloneValue(v) }
 func CopyValue(v any) any                               { return core.CopyValue(v) }
-func cloneNode(n *Node) *Node                           { return core.CloneNode(n) }
+func cloneNode(n *Node) *Node                           { return widgets.CloneNode(n) }
 func cloneWidgetState(s *WidgetState) *WidgetState      { return state.CloneWidgetState(s) }
-func checkTreeShape(n *Node) error                      { return core.CheckTreeShape(n) }
-func findNode(root *Node, id string) *Node              { return core.FindNode(root, id) }
-func ordered(n *Node) iter.Seq[*Node]                   { return core.Ordered(n) }
+func checkTreeShape(n *Node) error                      { return widgets.CheckTreeShape(n) }
+func findNode(root *Node, id string) *Node              { return widgets.FindNode(root, id) }
+func ordered(n *Node) iter.Seq[*Node]                   { return widgets.Ordered(n) }
 func finite(v float64) bool                             { return core.Finite(v) }
 func ValidateModel(data map[string]any) error           { return core.ValidateModel(data) }
-func AutoAssignIDs(root *Node)                          { core.AutoAssignIDs(root) }
+func AutoAssignIDs(root *Node)                          { widgets.AutoAssignIDs(root) }
 
 func validateTree(root *Node) (map[string]*Node, error) {
-	return core.ValidateTree(root, validateCollection, validatePrimitive, validateEditor)
+	return widgets.ValidateTree(root, validateCollection, validatePrimitive, validateEditor)
 }
 
 func (r *Runtime) validateActions() error {
@@ -47,7 +48,7 @@ func (r *Runtime) validateActions() error {
 		for _, key := range []string{"on_click", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key"} {
 			if action := str(n, key, ""); action != "" {
 				if !r.hasAction(action) {
-					return &nodeError{Node: n, Property: key, Err: errors.New("unknown action: " + action)}
+					return &nodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: errors.New("unknown action: " + action)}
 				}
 			}
 		}
@@ -55,7 +56,7 @@ func (r *Runtime) validateActions() error {
 			for key, action := range km {
 				if s, ok := action.(string); ok && s != "" {
 					if !r.hasAction(s) {
-						return &nodeError{Node: n, Property: "keymap", Err: fmt.Errorf("unknown action: %s (key %q)", s, key)}
+						return &nodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "keymap", Err: fmt.Errorf("unknown action: %s (key %q)", s, key)}
 					}
 				}
 			}
@@ -66,7 +67,7 @@ func (r *Runtime) validateActions() error {
 				binding, _ := value.(map[string]any)
 				action, _ := binding["action"].(string)
 				if action != "" && !r.hasAction(action) {
-					return &nodeError{Node: n, Property: "keys", Err: errors.New("unknown action: " + action)}
+					return &nodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "keys", Err: errors.New("unknown action: " + action)}
 				}
 			}
 		}
@@ -152,7 +153,7 @@ func (r *Runtime) bindInlineActions(root *Node) error {
 				}
 				fn, supported := wrapInlineAction(raw)
 				if !supported {
-					return &nodeError{Node: n, Property: prop, Err: fmt.Errorf("unsupported inline action type %T", raw)}
+					return &nodeError{NodeID: n.ID, NodeType: n.Type, Property: prop, Err: fmt.Errorf("unsupported inline action type %T", raw)}
 				}
 				if fn == nil {
 					continue

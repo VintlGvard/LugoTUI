@@ -7,6 +7,7 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
 	"github.com/VintlGvard/LugoTUI/internal/transport"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -128,7 +129,7 @@ func (r *Runtime) ApplyJSON(data []byte) error {
 			if err := protocol.StrictJSON(p.Tree, &tree); err != nil {
 				return fmt.Errorf("operations[%d].tree: %w", i+1, err)
 			}
-			ops = append(ops, Operation{ID: p.ID, Replace: true, Tree: tree.ToNode()})
+			ops = append(ops, Operation{ID: p.ID, Replace: true, Tree: widgets.NodeFromCore(tree.ToNode())})
 		default:
 			return protocolError(CodeValidationError, fmt.Errorf("operations[%d]: unknown operation %q", i+1, p.Op))
 		}

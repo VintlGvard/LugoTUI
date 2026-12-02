@@ -9,6 +9,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	utext "github.com/VintlGvard/LugoTUI/internal/text"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
 )
@@ -273,7 +274,7 @@ func (r *Runtime) scrollDigest() uint64 {
 }
 
 func borderGlyphsFor(n *Node) (bool, BorderGlyphs) {
-	if !core.NodeBorderSides(n).Any() {
+	if !widgets.NodeBorderSides(n).Any() {
 		return false, BorderGlyphs{}
 	}
 	if bg, ok := n.Props["border_glyphs"].(BorderGlyphs); ok {
@@ -395,8 +396,8 @@ func (r *Runtime) syncLayoutText() bool {
 			}
 		}
 		curText := str(n, "text", "")
-		if n.LayoutText != bound || n.LayoutBound != isBound || n.LastPropText != curText {
-			n.LayoutText, n.LayoutBound, n.LastPropText = bound, isBound, curText
+		if n.Cache.LayoutText != bound || n.Cache.LayoutBound != isBound || n.Cache.LastPropText != curText {
+			n.Cache.LayoutText, n.Cache.LayoutBound, n.Cache.LastPropText = bound, isBound, curText
 			textChanged = true
 		}
 		for _, child := range n.Children {
@@ -452,7 +453,7 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 			fill(target, n.Clip, st)
 		}
 		rect := n.Rect
-		sides := core.NodeBorderSides(n)
+		sides := widgets.NodeBorderSides(n)
 		if hasB, bg := borderGlyphsFor(n); hasB && rect.W >= 1 && rect.H >= 1 {
 			borderSt := st
 			if bfg := str(n, "border_fg", str(n, "border_color", "")); bfg != "" {
@@ -745,7 +746,7 @@ func (r *Runtime) applyScroll(n *Node) {
 	if n.Type == "scroll" && r.State[n.ID] != nil {
 		cr := contentRect(n)
 		state := r.State[n.ID]
-		state.Scroll = max(0, min(state.Scroll, max(0, n.ScrollExtent-cr.H)))
+		state.Scroll = max(0, min(state.Scroll, max(0, n.Cache.ScrollExtent-cr.H)))
 		if state.Scroll > 0 {
 			viewportClip := intersect(cr, n.Clip)
 			var translate func(*Node, Rect)
@@ -781,17 +782,19 @@ func plainText(n *Node) string {
 }
 
 func cachedLineSpans(n *Node, text string, width int, wrap bool, limit int) []utext.WrappedLine {
-	if n != nil && n.LinesCacheValid && n.LinesCacheText == text && n.LinesCacheWidth == width && n.LinesCacheWrap == wrap && n.LinesCacheLimit == limit {
-		return n.LinesCache
+	if n != nil && n.Cache.LinesCacheValid && n.Cache.LinesCacheText == text && n.Cache.LinesCacheWidth == width && n.Cache.LinesCacheWrap == wrap && n.Cache.LinesCacheLimit == limit {
+		if cached, ok := n.Cache.LinesCacheData.([]utext.WrappedLine); ok {
+			return cached
+		}
 	}
 	lines := utext.WrapLines(text, width, wrap, limit)
 	if n != nil {
-		n.LinesCacheText = text
-		n.LinesCacheWidth = width
-		n.LinesCacheWrap = wrap
-		n.LinesCacheLimit = limit
-		n.LinesCache = lines
-		n.LinesCacheValid = true
+		n.Cache.LinesCacheText = text
+		n.Cache.LinesCacheWidth = width
+		n.Cache.LinesCacheWrap = wrap
+		n.Cache.LinesCacheLimit = limit
+		n.Cache.LinesCacheData = lines
+		n.Cache.LinesCacheValid = true
 	}
 	return lines
 }

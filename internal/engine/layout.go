@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
 type Rect = core.Rect
@@ -28,33 +29,16 @@ func bounded(n *Node, key string, v float64, parent int) float64 {
 }
 
 func nodeInsets(n *Node) core.Sides {
-	return core.PropSides(n, "padding").Add(core.NodeBorderSides(n).Insets())
+	return widgets.PropSides(n, "padding").Add(widgets.NodeBorderSides(n).Insets())
 }
 
 func buttonAffixes(n *Node) (string, string) {
-	bStyle := str(n, "button_style", "")
-	prefix := str(n, "prefix", "")
-	suffix := str(n, "suffix", "")
-	if prefix == "" && suffix == "" {
-		switch strings.ToLower(bStyle) {
-		case "plain":
-			return "", ""
-		case "parens":
-			return "( ", " )"
-		case "chevrons":
-			return "< ", " >"
-		case "filled":
-			return " ", " "
-		default:
-			return "[ ", " ]"
-		}
-	}
-	return prefix, suffix
+	return widgets.ButtonAffixes(n)
 }
 
 func intrinsic(n *Node) (float64, float64) {
-	if n.IntrinsicValid {
-		return n.IntrinsicCache[0], n.IntrinsicCache[1]
+	if n.Cache.IntrinsicValid {
+		return n.Cache.IntrinsicCache[0], n.Cache.IntrinsicCache[1]
 	}
 	if flag(n, "hidden") {
 		return 0, 0
@@ -86,7 +70,7 @@ func intrinsic(n *Node) (float64, float64) {
 			cw, ch := intrinsic(c)
 			cw = size(c, "width", 0, cw)
 			ch = size(c, "height", 0, ch)
-			cm := core.PropSides(c, "margin")
+			cm := widgets.PropSides(c, "margin")
 			if row {
 				w += int(cw) + cm.Horizontal()
 				h = max(h, int(ch)+cm.Vertical())
@@ -102,9 +86,9 @@ func intrinsic(n *Node) (float64, float64) {
 			h += max(0, count-1) * int(num(n, "gap", 0))
 		}
 	}
-	n.IntrinsicCache = [2]float64{float64(w + insets.Horizontal()), float64(h + insets.Vertical())}
-	n.IntrinsicValid = true
-	return n.IntrinsicCache[0], n.IntrinsicCache[1]
+	n.Cache.IntrinsicCache = [2]float64{float64(w + insets.Horizontal()), float64(h + insets.Vertical())}
+	n.Cache.IntrinsicValid = true
+	return n.Cache.IntrinsicCache[0], n.Cache.IntrinsicCache[1]
 }
 
 func Layout(root *Node, w, h int) error {
@@ -120,13 +104,13 @@ func place(n *Node, r, clip Rect) {
 		n.Rect.W = 0
 		n.Rect.H = 0
 		n.Clip = Rect{}
-		n.ScrollExtent = 0
+		n.Cache.ScrollExtent = 0
 		return
 	}
 	insets := nodeInsets(n)
 	inner := Rect{X: r.X + insets.Left, Y: r.Y + insets.Top, W: max(0, r.W-insets.Horizontal()), H: max(0, r.H-insets.Vertical())}
 	if n.Type == "scroll" {
-		n.ScrollExtent = inner.H
+		n.Cache.ScrollExtent = inner.H
 	}
 	if len(n.Children) == 0 {
 		return
@@ -139,7 +123,7 @@ func place(n *Node, r, clip Rect) {
 	}
 	if n.Type == "scroll" && !row {
 		extent := max(inner.H, int(math.Ceil(measuredHeight(n, r.W)))-insets.Vertical())
-		n.ScrollExtent = extent
+		n.Cache.ScrollExtent = extent
 		main = extent
 	}
 	axis, caxis := "height", "width"
@@ -163,7 +147,7 @@ func place(n *Node, r, clip Rect) {
 	used := gap * float64(max(0, len(children)-1))
 	for i, c := range children {
 		iw, ih := intrinsic(c)
-		cm := core.PropSides(c, "margin")
+		cm := widgets.PropSides(c, "margin")
 		margins[i] = cm
 		_, explicitHeight := c.Props["height"]
 		if !row && !explicitHeight && num(c, "grow", 0) == 0 {
@@ -324,15 +308,15 @@ func place(n *Node, r, clip Rect) {
 				maxBottom = b
 			}
 		}
-		n.ScrollExtent = max(inner.H, maxBottom-inner.Y)
+		n.Cache.ScrollExtent = max(inner.H, maxBottom-inner.Y)
 	}
 }
 
 func measureText(n *Node) string {
 	text := plainText(n)
-	if n.LayoutBound {
+	if n.Cache.LayoutBound {
 		if _, spans := n.Props["spans"].([]any); !spans {
-			text = n.LayoutText
+			text = n.Cache.LayoutText
 		}
 	}
 	if n.Type == "button" {
@@ -343,18 +327,22 @@ func measureText(n *Node) string {
 }
 
 func invalidateMeasure(n *Node) {
-	n.IntrinsicValid = false
-	n.MeasuredValid = false
+	n.Cache.IntrinsicValid = false
+	n.Cache.MeasuredValid = false
 	for _, c := range n.Children {
 		invalidateMeasure(c)
 	}
 }
 
 func measuredHeight(n *Node, width int) (heightResult float64) {
-	if n.MeasuredValid && n.MeasuredWidth == width {
-		return n.MeasuredHeightCache
+	if n.Cache.MeasuredValid && n.Cache.MeasuredWidth == width {
+		return n.Cache.MeasuredHeightCache
 	}
-	defer func() { n.MeasuredValid = true; n.MeasuredWidth = width; n.MeasuredHeightCache = heightResult }()
+	defer func() {
+		n.Cache.MeasuredValid = true
+		n.Cache.MeasuredWidth = width
+		n.Cache.MeasuredHeightCache = heightResult
+	}()
 	_, h := intrinsic(n)
 	if flag(n, "hidden") {
 		return 0
@@ -378,7 +366,7 @@ func measuredHeight(n *Node, width int) (heightResult float64) {
 				continue
 			}
 			flowCount++
-			cm := core.PropSides(c, "margin")
+			cm := widgets.PropSides(c, "margin")
 			if _, hasW := c.Props["width"]; hasW {
 				fixedW += int(size(c, "width", inner, 0)) + cm.Horizontal()
 			} else {
@@ -396,7 +384,7 @@ func measuredHeight(n *Node, width int) (heightResult float64) {
 		if flag(c, "hidden") || str(c, "position", "") == "absolute" {
 			continue
 		}
-		cm := core.PropSides(c, "margin")
+		cm := widgets.PropSides(c, "margin")
 		defW := float64(inner - cm.Horizontal())
 		if row {
 			defW = float64(availAutoW - cm.Horizontal())

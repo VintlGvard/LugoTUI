@@ -158,7 +158,7 @@ func validatePrimitive(n *Node) error {
 	specialized := " frames preset interval running percent animated duration gradient show_percentage fill empty percent_format page per_page total mode active_dot inactive_dot reset_key on_timeout keys full separator blink_speed char format subsecond "
 	for key := range n.Props {
 		if strings.Contains(specialized, " "+key+" ") && !strings.Contains(allowed[n.Type], " "+key+" ") {
-			return &nodeError{Node: n, Property: key, Err: fmt.Errorf("property unsupported by %s", n.Type)}
+			return &nodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: fmt.Errorf("property unsupported by %s", n.Type)}
 		}
 	}
 	switch n.Type {
@@ -166,7 +166,9 @@ func validatePrimitive(n *Node) error {
 	default:
 		return nil
 	}
-	fail := func(k, msg string) error { return &nodeError{Node: n, Property: k, Err: fmt.Errorf("%s", msg)} }
+	fail := func(k, msg string) error {
+		return &nodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: k, Err: fmt.Errorf("%s", msg)}
+	}
 	numeric := map[string][2]float64{}
 	switch n.Type {
 	case "cursor":

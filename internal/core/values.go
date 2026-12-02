@@ -18,17 +18,142 @@ const (
 	MaxValueDepth = 32
 )
 
-func Finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
-
-func Str(n *Node, key, fallback string) string {
-	if n == nil || n.Props == nil {
-		return fallback
-	}
-	if v, ok := n.Props[key].(string); ok {
-		return v
-	}
-	return fallback
+type Rect struct {
+	X, Y, W, H int
 }
+
+func (r Rect) Width() int  { return r.W }
+func (r Rect) Height() int { return r.H }
+
+func (r Rect) Intersect(other Rect) Rect {
+	x, y := max(r.X, other.X), max(r.Y, other.Y)
+	return Rect{
+		X: x,
+		Y: y,
+		W: max(0, min(r.X+r.W, other.X+other.W)-x),
+		H: max(0, min(r.Y+r.H, other.Y+other.H)-y),
+	}
+}
+
+type Sides struct {
+	Top, Right, Bottom, Left int
+}
+
+func (s Sides) Horizontal() int { return s.Left + s.Right }
+func (s Sides) Vertical() int   { return s.Top + s.Bottom }
+
+func (s Sides) Add(other Sides) Sides {
+	return Sides{
+		Top:    s.Top + other.Top,
+		Right:  s.Right + other.Right,
+		Bottom: s.Bottom + other.Bottom,
+		Left:   s.Left + other.Left,
+	}
+}
+
+type BorderSides struct {
+	Top, Right, Bottom, Left bool
+}
+
+func (b BorderSides) Any() bool { return b.Top || b.Right || b.Bottom || b.Left }
+func (b BorderSides) All() bool { return b.Top && b.Right && b.Bottom && b.Left }
+
+func (b BorderSides) Insets() Sides {
+	var s Sides
+	if b.Top {
+		s.Top = 1
+	}
+	if b.Right {
+		s.Right = 1
+	}
+	if b.Bottom {
+		s.Bottom = 1
+	}
+	if b.Left {
+		s.Left = 1
+	}
+	return s
+}
+
+type BorderGlyphs struct {
+	Top         rune
+	Bottom      rune
+	Left        rune
+	Right       rune
+	TopLeft     rune
+	TopRight    rune
+	BottomLeft  rune
+	BottomRight rune
+}
+
+var (
+	SingleBorder  = BorderGlyphs{Top: '─', Bottom: '─', Left: '│', Right: '│', TopLeft: '┌', TopRight: '┐', BottomLeft: '└', BottomRight: '┘'}
+	RoundedBorder = BorderGlyphs{Top: '─', Bottom: '─', Left: '│', Right: '│', TopLeft: '╭', TopRight: '╮', BottomLeft: '╰', BottomRight: '╯'}
+	DoubleBorder  = BorderGlyphs{Top: '═', Bottom: '═', Left: '║', Right: '║', TopLeft: '╔', TopRight: '╗', BottomLeft: '╚', BottomRight: '╝'}
+	ThickBorder   = BorderGlyphs{Top: '━', Bottom: '━', Left: '┃', Right: '┃', TopLeft: '┏', TopRight: '┓', BottomLeft: '┗', BottomRight: '┛'}
+	ASCIIBorder   = BorderGlyphs{Top: '-', Bottom: '-', Left: '|', Right: '|', TopLeft: '+', TopRight: '+', BottomLeft: '+', BottomRight: '+'}
+)
+
+type Theme struct {
+	Foreground      string
+	Background      string
+	FocusForeground string
+}
+
+type ThemePreset = Theme
+
+func DefaultTheme() Theme {
+	return Theme{Foreground: "#d8dee9", Background: "#171c26", FocusForeground: "#88c0d0"}
+}
+
+func TokyoNightTheme() Theme {
+	return Theme{Foreground: "#c0caf5", Background: "#1a1b26", FocusForeground: "#7aa2f7"}
+}
+
+func CatppuccinTheme() Theme {
+	return Theme{Foreground: "#cdd6f4", Background: "#1e1e2e", FocusForeground: "#89b4fa"}
+}
+
+func DraculaTheme() Theme {
+	return Theme{Foreground: "#f8f8f2", Background: "#282a36", FocusForeground: "#bd93f9"}
+}
+
+func NordTheme() Theme {
+	return Theme{Foreground: "#d8dee9", Background: "#2e3440", FocusForeground: "#88c0d0"}
+}
+
+type HostEvent struct {
+	Action  string `json:"action"`
+	Payload any    `json:"payload"`
+}
+
+type NodeError struct {
+	NodeID   string
+	NodeType string
+	Node     *Node
+	NodeRef  any
+	Property string
+	Err      error
+}
+
+func (e *NodeError) Error() string {
+	nodeID, nodeType := e.NodeID, e.NodeType
+	if e.Node != nil {
+		nodeID, nodeType = e.Node.ID, e.Node.Type
+	}
+	ctx := "node <nil>"
+	if nodeID != "" || nodeType != "" || e.Node != nil {
+		ctx = fmt.Sprintf("node %q (type %q)", nodeID, nodeType)
+	}
+	if e.Property != "" {
+		ctx += fmt.Sprintf(" property %q", e.Property)
+	}
+	return ctx + ": " + e.Err.Error()
+}
+
+func (e *NodeError) Unwrap() error { return e.Err }
+
+func Finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
 func FloatVal(v any) (float64, bool) {
 	switch x := v.(type) {
@@ -45,29 +170,64 @@ func FloatVal(v any) (float64, bool) {
 	}
 }
 
-func Num(n *Node, key string, fallback float64) float64 {
-	if n == nil || n.Props == nil {
+func StrMap(props map[string]any, key, fallback string) string {
+	if props == nil {
 		return fallback
 	}
-	if v, ok := FloatVal(n.Props[key]); ok {
+	if v, ok := props[key].(string); ok {
 		return v
 	}
 	return fallback
 }
 
-func Flag(n *Node, key string) bool {
-	if n == nil || n.Props == nil {
+func NumMap(props map[string]any, key string, fallback float64) float64 {
+	if props == nil {
+		return fallback
+	}
+	if v, ok := FloatVal(props[key]); ok {
+		return v
+	}
+	return fallback
+}
+
+func FlagMap(props map[string]any, key string) bool {
+	if props == nil {
 		return false
 	}
-	v, _ := n.Props[key].(bool)
+	v, _ := props[key].(bool)
 	return v
+}
+
+func Str(n *Node, key, fallback string) string {
+	if n == nil {
+		return fallback
+	}
+	return StrMap(n.Props, key, fallback)
+}
+
+func Num(n *Node, key string, fallback float64) float64 {
+	if n == nil {
+		return fallback
+	}
+	return NumMap(n.Props, key, fallback)
+}
+
+func Flag(n *Node, key string) bool {
+	if n == nil {
+		return false
+	}
+	return FlagMap(n.Props, key)
+}
+
+func IsFocusableKind(nodeType string, props map[string]any, hasRawKey, hasPaste bool) bool {
+	return !FlagMap(props, "disabled") && !FlagMap(props, "hidden") && (nodeType == "input" || nodeType == "textarea" || nodeType == "button" || nodeType == "list" || nodeType == "scroll" || nodeType == "table" || nodeType == "viewport" || nodeType == "tree" || nodeType == "filepicker" || nodeType == "paginator" || nodeType == "timer" || nodeType == "stopwatch" || nodeType == "help" || nodeType == "cursor" || FlagMap(props, "focusable") || hasRawKey || hasPaste)
 }
 
 func Focusable(n *Node) bool {
 	if n == nil {
 		return false
 	}
-	return !Flag(n, "disabled") && !Flag(n, "hidden") && (n.Type == "input" || n.Type == "textarea" || n.Type == "button" || n.Type == "list" || n.Type == "scroll" || n.Type == "table" || n.Type == "viewport" || n.Type == "tree" || n.Type == "filepicker" || n.Type == "paginator" || n.Type == "timer" || n.Type == "stopwatch" || n.Type == "help" || n.Type == "cursor" || Flag(n, "focusable") || n.RawKey != nil || n.PasteFn != nil)
+	return IsFocusableKind(n.Type, n.Props, false, n.PasteFn != nil)
 }
 
 func estimateStringBytes(s string) int {
@@ -290,6 +450,41 @@ func CopyValue(v any) any {
 	return cloned
 }
 
+func ExtractPayloadText(payload any) string {
+	switch v := payload.(type) {
+	case string:
+		return v
+	case map[string]any:
+		if s, ok := v["value"].(string); ok {
+			return s
+		}
+		if s, ok := v["text"].(string); ok {
+			return s
+		}
+		if s, ok := v["path"].(string); ok {
+			return s
+		}
+	}
+	return fmt.Sprint(payload)
+}
+
+func ExtractPayloadIndexAndValue(payload any) (int, any) {
+	if m, ok := payload.(map[string]any); ok {
+		idx := 0
+		if f, ok := FloatVal(m["index"]); ok {
+			idx = int(f)
+		}
+		if v, exists := m["value"]; exists {
+			return idx, v
+		}
+		if v, exists := m["path"]; exists {
+			return idx, v
+		}
+		return idx, m
+	}
+	return 0, payload
+}
+
 func nonNegInt(v any) (int, bool) {
 	f, ok := FloatVal(v)
 	if !ok || !Finite(f) {
@@ -298,12 +493,12 @@ func nonNegInt(v any) (int, bool) {
 	return max(0, int(f)), true
 }
 
-func PropSides(n *Node, base string) Sides {
-	if n == nil || n.Props == nil || base == "" {
+func PropSidesMap(props map[string]any, base string) Sides {
+	if props == nil || base == "" {
 		return Sides{}
 	}
 	var sides Sides
-	switch raw := n.Props[base].(type) {
+	switch raw := props[base].(type) {
 	case Sides:
 		sides = Sides{
 			Top:    max(0, raw.Top),
@@ -348,28 +543,35 @@ func PropSides(n *Node, base string) Sides {
 		}
 	}
 	for _, k := range [2]string{base + "_x", base + "_horizontal"} {
-		if v, ok := nonNegInt(n.Props[k]); ok {
+		if v, ok := nonNegInt(props[k]); ok {
 			sides.Left, sides.Right = v, v
 		}
 	}
 	for _, k := range [2]string{base + "_y", base + "_vertical"} {
-		if v, ok := nonNegInt(n.Props[k]); ok {
+		if v, ok := nonNegInt(props[k]); ok {
 			sides.Top, sides.Bottom = v, v
 		}
 	}
-	if v, ok := nonNegInt(n.Props[base+"_top"]); ok {
+	if v, ok := nonNegInt(props[base+"_top"]); ok {
 		sides.Top = v
 	}
-	if v, ok := nonNegInt(n.Props[base+"_right"]); ok {
+	if v, ok := nonNegInt(props[base+"_right"]); ok {
 		sides.Right = v
 	}
-	if v, ok := nonNegInt(n.Props[base+"_bottom"]); ok {
+	if v, ok := nonNegInt(props[base+"_bottom"]); ok {
 		sides.Bottom = v
 	}
-	if v, ok := nonNegInt(n.Props[base+"_left"]); ok {
+	if v, ok := nonNegInt(props[base+"_left"]); ok {
 		sides.Left = v
 	}
 	return sides
+}
+
+func PropSides(n *Node, base string) Sides {
+	if n == nil {
+		return Sides{}
+	}
+	return PropSidesMap(n.Props, base)
 }
 
 func sidesFromSlice[T any](vals []T) Sides {
@@ -414,18 +616,18 @@ func borderSidesFromMap(m map[string]any) BorderSides {
 	return bs
 }
 
-func NodeBorderSides(n *Node) BorderSides {
-	if n == nil {
+func BorderSidesFromProps(nodeType string, props map[string]any) BorderSides {
+	if props == nil && nodeType != "panel" {
 		return BorderSides{}
 	}
 	var sides BorderSides
-	switch b := n.Props["border"].(type) {
+	switch b := props["border"].(type) {
 	case BorderSides:
 		sides = b
 	case map[string]any:
 		sides = borderSidesFromMap(b)
 	default:
-		all := n.Type == "panel"
+		all := nodeType == "panel"
 		if flagBool, ok := b.(bool); ok {
 			all = flagBool
 		} else if s, ok := b.(string); ok {
@@ -436,31 +638,48 @@ func NodeBorderSides(n *Node) BorderSides {
 				all = true
 			}
 		}
-		if _, ok := n.Props["border_glyphs"].(BorderGlyphs); ok {
+		if _, ok := props["border_glyphs"].(BorderGlyphs); ok {
 			all = true
 		}
-		if strings.EqualFold(Str(n, "border_style", ""), "none") {
+		if strings.EqualFold(StrMap(props, "border_style", ""), "none") {
 			all = false
 		}
 		sides = BorderSides{Top: all, Right: all, Bottom: all, Left: all}
 	}
-	switch bs := n.Props["border_sides"].(type) {
+	switch bs := props["border_sides"].(type) {
 	case BorderSides:
 		sides = bs
 	case map[string]any:
 		sides = borderSidesFromMap(bs)
 	}
-	if v, ok := n.Props["border_top"].(bool); ok {
+	if v, ok := props["border_top"].(bool); ok {
 		sides.Top = v
 	}
-	if v, ok := n.Props["border_right"].(bool); ok {
+	if v, ok := props["border_right"].(bool); ok {
 		sides.Right = v
 	}
-	if v, ok := n.Props["border_bottom"].(bool); ok {
+	if v, ok := props["border_bottom"].(bool); ok {
 		sides.Bottom = v
 	}
-	if v, ok := n.Props["border_left"].(bool); ok {
+	if v, ok := props["border_left"].(bool); ok {
 		sides.Left = v
 	}
 	return sides
+}
+
+func NodeBorderSides(n *Node) BorderSides {
+	if n == nil {
+		return BorderSides{}
+	}
+	return BorderSidesFromProps(n.Type, n.Props)
+}
+
+func ContentRect(rect Rect, nodeType string, props map[string]any) Rect {
+	insets := PropSidesMap(props, "padding").Add(BorderSidesFromProps(nodeType, props).Insets())
+	return Rect{
+		X: rect.X + insets.Left,
+		Y: rect.Y + insets.Top,
+		W: max(0, rect.W-insets.Horizontal()),
+		H: max(0, rect.H-insets.Vertical()),
+	}
 }

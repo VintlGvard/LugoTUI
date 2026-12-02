@@ -10,6 +10,19 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+type Canvas interface {
+	Width() int
+	Height() int
+	Bounds() core.Rect
+	SetCell(x, y int, r rune, st ...tcell.Style)
+	Print(x, y int, text string, st ...tcell.Style)
+	Printf(x, y int, st tcell.Style, format string, args ...any)
+	Fill(r core.Rect, ch rune, st ...tcell.Style)
+	LineH(x, y, w int, ch rune, st ...tcell.Style)
+	LineV(x, y, h int, ch rune, st ...tcell.Style)
+	IsFocused() bool
+}
+
 type Clipboard interface {
 	Read() (string, error)
 	Write(text string) error

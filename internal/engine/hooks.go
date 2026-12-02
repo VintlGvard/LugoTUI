@@ -19,7 +19,7 @@ var (
 	BorderASCII   = core.ASCIIBorder
 )
 
-type Canvas = core.Canvas
+type Canvas = terminal.Canvas
 
 type Renderer interface {
 	Draw(screen tcell.Screen, rt *Runtime, diagnostic string)
