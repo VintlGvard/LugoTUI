@@ -1,6 +1,8 @@
 # Performance & Benchmarks
 
-The historical v0.4.0 audit compared the tags `v0.3.3`, `v0.4.0`, and the former hardening tree. Its measurements below predate the restoration of the published `Node.Cache` on the patch candidate. See the [v0.4.1 candidate audit](../Audit-0.4.1.md) for new results. These are Linux amd64 results on an Intel Core i5-12450H with Go `1.27.4-X:nodwarf5`, not terminal FPS claims.
+The [v0.4.1 audit](../Audit-0.4.1.md) contains the release measurements. In ten interleaved Linux PTY launches per version, median idle RSS for the same file-backed Lua scene was 13,624 KiB on v0.4.0 and 13,522 KiB on the v0.4.1 candidate. The earlier single-sample increase did not reproduce. The cached textarea benchmark returned to zero allocations, and p95 message latency in the matched 60-second Linux PTY/Unix IPC test was 0.580 ms on v0.4.0 and 0.532 ms on the candidate. These are Linux measurements, not cross-platform latency or FPS guarantees.
+
+The historical measurements below compared `v0.3.3`, `v0.4.0`, and the former hardening tree before restoration of the published `Node.Cache`. They were taken on Linux amd64 (Intel Core i5-12450H, Go `1.27.4-X:nodwarf5`).
 
 ## Go tree mutation and Linux idle audit supplement
 
