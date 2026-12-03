@@ -50,6 +50,8 @@ jobs:
         run: |
           prerelease=()
           if [[ "${TAG%%+*}" == *-* ]]; then prerelease+=(--prerelease); fi
-          gh release create "$TAG" --verify-tag --target "$EXPECTED_COMMIT" --draft --generate-notes "${prerelease[@]}"
+          notes=(--generate-notes)
+          if [[ -f ".github/release-notes/$TAG.md" ]]; then notes=(--notes-file ".github/release-notes/$TAG.md"); fi
+          gh release create "$TAG" --verify-tag --target "$EXPECTED_COMMIT" --draft "${notes[@]}" "${prerelease[@]}"
           gh release upload "$TAG" "$RUNNER_TEMP/release-assets/"*
           gh release edit "$TAG" --draft=false

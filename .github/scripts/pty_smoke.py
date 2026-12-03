@@ -85,11 +85,17 @@ def run(binary, source, sandbox):
 
 
 def supervise(argv):
-    before = termios.tcgetattr(0)
+    def attributes():
+        if sys.platform == "darwin":
+            # Query readiness to settle XNU's transient PENDIN without consuming input.
+            fcntl.ioctl(0, termios.FIONREAD, bytearray(4))
+        return termios.tcgetattr(0)
+
+    before = attributes()
     status = subprocess.run(argv, check=False).returncode
     if status != 0:
         return status
-    after = termios.tcgetattr(0)
+    after = attributes()
     if after != before:
         raise RuntimeError(f"terminal mode was not restored: before={before!r}, after={after!r}")
     print("terminal attributes restored", flush=True)

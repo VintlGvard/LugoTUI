@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-03
+
 ### Fixed
 - Restore Lua dispatch tables and function environments after failed actions, retaining table identity. Lua clipboard writes are now published after commit rather than during evaluation.
 - Execute nested `StageEffect` sequences in order and detach staged descriptors from caller-owned slices. Editor `on_change` commands report the widget as their origin.
@@ -16,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use the internal widget definitions for Text/Button rendering and measurement, Button activation and editor defaults. Generate the canonical component catalog and check it in CI.
 - Preserve unnamed Lua node identity on patch-only commits, without rerunning whole-tree ID assignment.
 - Start the interactive Linux sandbox screen on inherited terminal I/O without opening `/dev/tty` or dropping sandbox isolation.
+- Fix a Windows named-pipe panic under the race detector. Release a worker's running slot before publishing its completion.
 
 ## [0.4.0] - 2026-12-02
 

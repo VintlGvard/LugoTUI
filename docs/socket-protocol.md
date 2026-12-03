@@ -59,7 +59,7 @@ Supported operations in the packet:
 - `"op": "patch"`: Updates specified properties of node `id`.
 - `"op": "replace"`: Replaces the entire subtree at node `id` with a new node definition in `tree`, for example `{"op":"replace","id":"answer","tree":{"type":"text","id":"answer","props":{"text":"Hello"}}}`. Node definitions use lowercase `type`, `id`, `props`, and optional `children`; they are not snapshot `Nodes` entries.
 
-Reactive Go `ViewFunc` mode rejects `apply`. A rejected packet does not change focus or the tree. Clients should always send an explicit `revision`, even when it is zero.
+Reactive Go `ViewFunc` mode rejects `apply`. A rejected packet does not change focus or the tree. Clients should always send an explicit `revision`, even when it is zero. For v1 compatibility an omitted or `null` revision decodes as zero; it is not a wildcard on later revisions.
 
 #### 3. Dispatch Message (`message`)
 Trigger a named Lua action with an optional payload dictionary:
@@ -70,6 +70,8 @@ Trigger a named Lua action with an optional payload dictionary:
   "payload": { "text": "fragment" }
 }
 ```
+
+The socket does not provide a program lifecycle or quit command. Use the runner's reserved keys or the host `Program` API to stop the session.
 
 #### 4. Drain Host Events (`events`)
 Retrieve queued events emitted by Lua via `host.dispatch`:
