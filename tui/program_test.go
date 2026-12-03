@@ -363,9 +363,12 @@ return {
 }
 `
 	var origCalls, mutatedCalls, injectedCalls atomic.Int32
+	origCalled := make(chan struct{}, 1)
 	handlers := map[string]tui.ActionHandler{
 		"ping": func(_ *tui.Runtime, _ any) error {
-			origCalls.Add(1)
+			if origCalls.Add(1) == 1 {
+				origCalled <- struct{}{}
+			}
 			return nil
 		},
 	}
@@ -406,6 +409,12 @@ return {
 
 	if err := p.Send("trigger", nil); err != nil {
 		t.Fatalf("p.Send failed: %v", err)
+	}
+	select {
+	case <-origCalled:
+	case <-time.After(time.Second):
+		p.Quit()
+		t.Fatal("original host handler did not run")
 	}
 	p.Quit()
 

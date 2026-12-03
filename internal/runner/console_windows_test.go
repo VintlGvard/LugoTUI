@@ -20,7 +20,13 @@ func TestWindowsConsoleRestore(t *testing.T) {
 	const childArg = "lugotui-conpty-child"
 	if slices.Contains(os.Args, childArg) {
 		var before, after uint32
-		if err := windows.GetConsoleMode(windows.Stdin, &before); err != nil {
+		input, err := os.OpenFile("CONIN$", os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer input.Close()
+		handle := windows.Handle(input.Fd())
+		if err := windows.GetConsoleMode(handle, &before); err != nil {
 			t.Fatal(err)
 		}
 		if err := RunOptions(Options{
@@ -36,7 +42,7 @@ func TestWindowsConsoleRestore(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := windows.GetConsoleMode(windows.Stdin, &after); err != nil || after != before {
+		if err := windows.GetConsoleMode(handle, &after); err != nil || after != before {
 			t.Fatalf("console input mode after exit: %#x, want %#x (%v)", after, before, err)
 		}
 		return

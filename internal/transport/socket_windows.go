@@ -203,7 +203,8 @@ func (c *winPipeConn) Read(p []byte) (int, error) {
 	deadline := c.readDeadline
 	c.mu.Unlock()
 	n, err := c.doOverlapped(deadline, func(ol *windows.Overlapped) error {
-		return windows.ReadFile(c.h, p, nil, ol)
+		var transferred uint32
+		return windows.ReadFile(c.h, p, &transferred, ol)
 	})
 	if errors.Is(err, windows.ERROR_BROKEN_PIPE) || errors.Is(err, windows.ERROR_NO_DATA) {
 		return n, io.EOF
@@ -216,7 +217,8 @@ func (c *winPipeConn) Write(p []byte) (int, error) {
 	deadline := c.writeDeadline
 	c.mu.Unlock()
 	return c.doOverlapped(deadline, func(ol *windows.Overlapped) error {
-		return windows.WriteFile(c.h, p, nil, ol)
+		var transferred uint32
+		return windows.WriteFile(c.h, p, &transferred, ol)
 	})
 }
 

@@ -2,12 +2,43 @@ package scheduler
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
 )
+
+func TestCompletionReleasesRunningSlotWhenResultsQueueIsFull(t *testing.T) {
+	m := NewManager()
+	defer m.Close()
+	for range MaxConcurrentTasks {
+		m.results <- TaskResult{}
+	}
+	returning := make(chan struct{})
+	if _, err := m.Start("done", func(context.Context) (map[string]any, error) {
+		close(returning)
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-returning:
+	case <-time.After(time.Second):
+		t.Fatal("worker did not return")
+	}
+	deadline := time.Now().Add(time.Second)
+	for m.running.Load() != 0 && time.Now().Before(deadline) {
+		runtime.Gosched()
+	}
+	if count := m.running.Load(); count != 0 {
+		t.Fatalf("%d callbacks counted as running while result publication is blocked", count)
+	}
+	if count := m.ActiveCount(); count != 1 {
+		t.Fatalf("pending tasks = %d, want 1", count)
+	}
+}
 
 func TestManagerTaskPanicLimitAndDebounce(t *testing.T) {
 	m := NewManager()

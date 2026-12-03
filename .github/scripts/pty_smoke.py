@@ -4,8 +4,10 @@ import fcntl
 import os
 import pty
 import selectors
+import signal
 import struct
 import subprocess
+import sys
 import termios
 import time
 from pathlib import Path
@@ -14,7 +16,6 @@ from tempfile import TemporaryDirectory
 
 def run(binary, source, sandbox):
     master, slave = pty.openpty()
-    before = termios.tcgetattr(slave)
 
     def window(rows, cols):
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
@@ -34,7 +35,8 @@ def run(binary, source, sandbox):
         os.setsid()
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
-    process = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave,
+    supervisor = [sys.executable, __file__, "--supervise", *argv]
+    process = subprocess.Popen(supervisor, stdin=slave, stdout=slave, stderr=slave,
                                preexec_fn=child_setup, env={**os.environ, "TERM": "xterm-256color"})
     observed = bytearray()
     selector = selectors.DefaultSelector()
@@ -68,22 +70,34 @@ def run(binary, source, sandbox):
             update_source('return {view=ui.text{id="status",text="restored-frame"}}\n')
             collect(b"restored-frame")
         os.write(master, b"\x11")
+        collect(b"terminal attributes restored")
         collect(None)
         if process.wait(timeout=2) != 0:
             raise RuntimeError(f"exit {process.returncode}: {observed[-2048:]!r}")
-        if termios.tcgetattr(slave) != before:
-            raise RuntimeError("terminal mode was not restored")
         print(f"sandbox={sandbox} exact termios restore, {len(observed)} PTY bytes", flush=True)
     finally:
         if process.poll() is None:
-            process.kill()
+            os.killpg(process.pid, signal.SIGKILL)
             process.wait()
         selector.close()
         os.close(master)
         os.close(slave)
 
 
+def supervise(argv):
+    before = termios.tcgetattr(0)
+    status = subprocess.run(argv, check=False).returncode
+    if status != 0:
+        return status
+    if termios.tcgetattr(0) != before:
+        raise RuntimeError("terminal mode was not restored")
+    print("terminal attributes restored", flush=True)
+    return 0
+
+
 def main():
+    if sys.argv[1:2] == ["--supervise"]:
+        raise SystemExit(supervise(sys.argv[2:]))
     parser = argparse.ArgumentParser(description="Exercise the LugoTUI CLI in a controlling PTY on Linux.")
     parser.add_argument("binary", type=Path)
     parser.add_argument("--sandbox", action="store_true")

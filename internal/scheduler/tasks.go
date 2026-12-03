@@ -79,7 +79,6 @@ func (m *Manager) startAfter(action string, delay time.Duration, work func(conte
 	ctx, cancel := context.WithCancel(context.Background())
 	m.active[id] = cancel
 	run := func() {
-		defer m.running.Add(-1)
 		defer cancel()
 		result := TaskResult{ID: id, Action: action, owner: m}
 		func() {
@@ -90,6 +89,7 @@ func (m *Manager) startAfter(action string, delay time.Duration, work func(conte
 			}()
 			result.Payload, result.Err = work(ctx)
 		}()
+		m.running.Add(-1)
 		if ctx.Err() != nil {
 			return
 		}
