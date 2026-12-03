@@ -62,7 +62,7 @@ def run(binary, source, sandbox):
     try:
         collect(b"first-frame")
         if not sandbox:
-            window(26, 100)
+            window(26, 220)
             update_source("invalid Lua !!!\n")
             collect(b"parse error")
             update_source('return {view=ui.text{id="status",text="restored-frame"}}\n')

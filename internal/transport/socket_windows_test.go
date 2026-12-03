@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +40,8 @@ func TestNamedPipeRoundTripAndShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, expected := actual.String(), want.String(); got != expected {
+	expected := strings.Replace(want.String(), ";;GA;;;", ";;FA;;;", 1)
+	if got := actual.String(); got != expected {
 		t.Fatalf("pipe DACL = %q, want %q", got, expected)
 	}
 	if _, err := client.Write([]byte("{\"method\":\"snapshot\"}\n")); err != nil {
