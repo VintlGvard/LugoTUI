@@ -18,7 +18,7 @@ tui/
   *_test.go                  public API, architecture, oracle, and integration tests
 internal/
   assets/                    embedded demo.lua asset and string export
-  core/                      pure stdlib contracts (node, instance, identity, schema, tree, values)
+  core/                      stdlib-only values, neutral tree, identity, schema, commands
   runtime/                   Runtime coordinator (runtime, lifecycle, reconcile, transaction, reload)
   state/                     widget/collection/primitive state, edit history, revisions, observers
   layout/                    flexbox layout, geometry, measurement, layout/scroll caches
@@ -51,7 +51,7 @@ Users import `github.com/VintlGvard/LugoTUI` (root facade) or `github.com/VintlG
 - The public runtime wraps the internal runtime; getters return detached data copies, and mutations use validated methods.
 
 ### Extension Guide
-- **Add a component:** Constructor/chainable helpers in `internal/widgets/` and `tui/builder.go`, Lua constructor in `internal/script/lua/bindings.go`, validation/render/input in `internal/widgets/{primitives,collections,editors}/`.
+- **Add a component:** Register its canonical kind in `internal/core/schema.go`, then regenerate [the catalog](component-schema.md) with `go test ./internal/core -run '^TestComponentSchemaReference$' -update-schema-reference`. Lua uses those names except for Go-only `custom`; aliases live in the Lua bridge. The internal registry dispatches Text/Button paint and sizing, Button activation, and editor initial values. Collections and advanced primitives keep their specialized paths. This is not a public plugin API.
 - **Add a Lua operation:** Binding in `internal/script/lua/bindings.go`, host bridge in `internal/runtime/lifecycle.go`, atomic application in `internal/runtime/transaction.go`.
 - **Transport or protocol changes:** Belong in `internal/protocol/` and `internal/transport/`, wired by `internal/runtime/reload.go` and never in the terminal loop.
 - **Verification:** Run `make test check`. Benchmark checks: `go test -bench=Benchmark -benchmem ./internal/runtime ./internal/widgets ./tui`. Integration checks: `go test ./tui`. External Lua applications can live anywhere selected with `--app`.
@@ -148,6 +148,7 @@ For a complete worker flow with user-visible errors and cancellation, see [examp
 - **Runtime Lifecycle:** The runner owns `Close`. Do not close a runtime passed to `OnEvent`, consume its task channel, or keep the runtime for later use. Successful reload closes the old runtime, cancels its tasks, and supplies a new runtime to subsequent callbacks; failure keeps the old runtime active. Shutdown cancels tasks without joining workers.
 - **Reserved Keys:** `ReservedKeys: nil` preserves `Ctrl+Q` / `Ctrl+C` to quit and `F5` to reload. A non-nil struct replaces both lists; omitted or empty lists disable that reserved action and let keys pass through to Lua. Names follow `tcell.EventKey.Name()`. OS interrupt/termination signals still terminate the process even when keyboard shortcuts are disabled.
 - **Theming:** `Theme{}` retains built-in defaults; empty fields inherit defaults. Set `Options.Theme` for the stock runner or call `Runtime.SetTheme(theme)` when embedding. Explicit node `fg`/`bg` and rich-span colors override theme colors. Reload preserves the runtime theme. `DefaultTheme()` returns built-in values.
+- **Panic scope:** Managed startup, interactive callbacks and headless rendering recover panics by default. Low-level embedding owns its own recovery policy.
 
 ---
 
@@ -217,7 +218,10 @@ func main() {
 
 - **Single-Goroutine Ownership:** Every runtime method belongs to one owner goroutine, including `StartTask`, `CancelTask`, `TaskResults`, and `Close`. `OnEvent` executes on that goroutine.
 - **Thread Isolation:** No `Runtime` method is goroutine-safe, including read-only getters. Never pass the `Runtime` or raw Lua values to background workers. Capture required input data by value or detached copy and return plain Go payloads. The worker's `context.Context` is safe to observe from the worker; cancellation is cooperative.
+- **Callback boundaries:** Build the tree from state in `ViewFunc`; do not drive lifecycle or protocol ingestion from a view or paint callback. Inside an action, use the staged model and retained-tree mutation methods. Call `ApplyJSON`, `AgentReply`, and `DrainEvents` at the owner boundary, not from an action. External I/O from Go callbacks is not rolled back.
 - **Detached Value Copies:** Read `Revision()` and `Focus()`; `Node(id) *Node`, `Model(key) any`, and `State(id) WidgetState` return detached deep copies. Modifying those copies has no effect on the runtime. Use `Patch`, `Replace`, `SetTheme`, and `SetFocus` for updates.
+- **Terminal node compatibility:** Go `Node` retains the v0.4.0 `Cache` field and its methods, `Canvas`, and raw callbacks. The flat cache selectors used in v0.3.3 moved under `Cache` in v0.4.0; for example, `node.IntrinsicValid` became `node.Cache.IntrinsicValid`. `LinesCache` became `Cache.LinesCacheData`. Let the runtime populate its caches rather than setting those fields in new code. Use keyed literals for `Theme` and `Options`, which gained fields in v0.4.0.
+- **Effects:** Use `StageEffect` when work must not start on rollback. Nested sequences execute depth-first and report the last leaf's payload to one result action. The descriptor tree is copied when staged; closures remain caller-owned. A post-commit launch error does not roll back state or already-started work. `StartTask` retains its immediate-launch behavior.
 - **Worker Management:** `StartTask(action, work)` validates an existing Lua action and starts a Go worker with a cancellable context (maximum 32 pending tasks, including completions not yet handled). The owner reads `TaskResults()` and calls `HandleTask(result)` to invoke the Lua action. `CancelTask(id)` cancels context and discards pending results; it does not wait for the worker. `HandleTask` ignores cancelled, stale and foreign results. Workers from an old runtime are not transferred during reload.
 - **Task Results Channel:** `TaskResults()` is `nil` before the first task is launched. Its channel is not closed by `Close`; do not `range` over it waiting for shutdown. `Close` signals context cancellation and returns without waiting to join workers.
 - **Supported Payload Types:** Workers must return supported Go types:
@@ -260,7 +264,9 @@ Reproduce full test and benchmark suite locally:
 go test -bench=. -benchmem ./...
 ```
 
-#### Raw Benchmark Output
+#### Historical Benchmark Output
+
+These are pre-audit figures, not a result for the current tree. See [the audit comparison](benchmarks.md) for the tagged and hardened builds. Headless frame timings do not predict terminal FPS.
 ```text
 goos: linux
 goarch: amd64

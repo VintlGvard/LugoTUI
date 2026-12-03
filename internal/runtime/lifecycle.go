@@ -179,8 +179,22 @@ func (r *Runtime) luaHost() scriptlua.Host {
 				r.Data[key] = val
 			}
 		},
-		ClipboardGet: func() (string, error) { return r.ClipboardAdapter().Read() },
-		ClipboardSet: func(text string) error { return r.ClipboardAdapter().Write(text) },
+		ClipboardGet: func() (string, error) {
+			if r.stagedClipboard != nil {
+				return *r.stagedClipboard, nil
+			}
+			return r.ClipboardAdapter().Read()
+		},
+		ClipboardSet: func(text string) error {
+			if !r.inAction {
+				return errors.New("clipboard writes are forbidden during initialization")
+			}
+			if len(text) > core.MaxText {
+				return errors.New("clipboard text exceeds 1 MiB")
+			}
+			r.stagedClipboard = &text
+			return nil
+		},
 		EnterAltScreen: func() {
 			r.AltScreen = true
 			r.Inline = false
@@ -393,9 +407,9 @@ func (r *Runtime) focusDirection(dir string) bool {
 
 func (r *Runtime) ReconcileFocus() {
 	st := r.inputState()
-	ctx := r.widgetContextWithFocus(st)
-	input.ReconcileFocus(ctx, st)
-	r.syncWidgetContext(ctx)
+	ctx := r.visualContext()
+	input.ReconcileFocus(&ctx, st)
+	r.Focus = ctx.Focus
 	r.syncInputState(st)
 }
 

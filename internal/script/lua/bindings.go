@@ -28,12 +28,7 @@ type Host struct {
 	ExitAltScreen  func()
 }
 
-var widgetConstructors = []string{
-	"box", "row", "column", "text", "input", "textarea", "button",
-	"list", "scroll", "overlay", "panel", "table", "viewport",
-	"tree", "filepicker", "spinner", "progress", "paginator",
-	"timer", "stopwatch", "help", "cursor",
-}
+var widgetConstructors = slices.DeleteFunc(core.KnownComponentTypes(), func(kind string) bool { return kind == "custom" })
 
 func WidgetConstructors() []string {
 	return slices.Clone(widgetConstructors)

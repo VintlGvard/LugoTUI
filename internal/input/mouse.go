@@ -96,8 +96,8 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			}
 			return nil
 		}
-		if hit.Type == "button" {
-			return ctx.Dispatch(core.OriginWidget, hit.ID, widgets.Str(hit, "on_click", ""), map[string]any{"id": hit.ID})
+		if def, ok := widgets.DefaultRegistry().Lookup(hit.Type); ok && def.Activate != nil {
+			return def.Activate(ctx, hit)
 		}
 		if hit.Type == "list" {
 			cr := layout.ContentRect(hit)

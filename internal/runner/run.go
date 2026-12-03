@@ -172,7 +172,14 @@ func countViewSources(options Options) int {
 	return count
 }
 
-func RunOptions(options Options) error {
+func RunOptions(options Options) (runErr error) {
+	if !options.DisablePanicRecovery {
+		defer func() {
+			if rec := recover(); rec != nil {
+				runErr = fmt.Errorf("%w: %v", ErrPanicRecovered, rec)
+			}
+		}()
+	}
 	if countViewSources(options) > 1 {
 		return errors.New("conflicting view sources: specify at most one of ViewFunc, View, Source, or AppFile")
 	}
@@ -220,9 +227,14 @@ func RunOptions(options Options) error {
 	if err != nil {
 		return err
 	}
-	applyRuntimeOptions(r, options)
+	screenOwnsRuntime := false
+	defer func() {
+		if !screenOwnsRuntime {
+			r.Close()
+		}
+	}()
 	if options.Check || options.Snapshot {
-		defer r.Close()
+		applyRuntimeOptions(r, options)
 		s := tcell.NewSimulationScreen("UTF-8")
 		if err = s.Init(); err != nil {
 			return err
@@ -243,16 +255,15 @@ func RunOptions(options Options) error {
 	}
 	screen := options.Screen
 	if screen == nil {
-		screen, err = tcell.NewScreen()
+		screen, err = newPlatformScreen()
 		if err != nil {
-			r.Close()
 			return err
 		}
 		if err = screen.Init(); err != nil {
-			r.Close()
 			return err
 		}
 	}
+	screenOwnsRuntime = true
 	return runScreenWithStamp(options, screen, r, loadSource, initialStamp)
 }
 
@@ -408,7 +419,6 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				if candidate != r {
 					r.Close()
 					r = candidate
-					applyRuntimeOptions(r, options)
 				}
 				diagnostic = ""
 			}
@@ -426,7 +436,6 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				if candidate != r {
 					r.Close()
 					r = candidate
-					applyRuntimeOptions(r, options)
 				}
 				diagnostic = ""
 			}

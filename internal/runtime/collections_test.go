@@ -323,12 +323,14 @@ func BenchmarkCollectionItemsCached(b *testing.B) {
 	}
 	defer r.Close()
 	n := r.Nodes["lst"]
-	_, c := collections.State(r.widgetContext(), n)
+	ctx := r.visualContext()
+	_, c := collections.State(&ctx, n)
 	c.Query = "it"
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_ = collections.Items(r.widgetContext(), n, c)
+		ctx := r.visualContext()
+		_ = collections.Items(&ctx, n, c)
 	}
 }
 

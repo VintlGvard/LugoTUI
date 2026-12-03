@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Restore Lua dispatch tables and function environments after failed actions, retaining table identity. Lua clipboard writes are now published after commit rather than during evaluation.
+- Execute nested `StageEffect` sequences in order and detach staged descriptors from caller-owned slices. Editor `on_change` commands report the widget as their origin.
+- Preserve runtime settings on failed Go actions and managed reload. Recover panics from the initial managed view and headless rendering when recovery is enabled.
+- Leave focus unchanged on rejected IPC `apply` requests and prevent reentrant requests from consuming staged events or discarding staged patches.
+- Restore binary search for visible textarea rows and avoid constructing input callbacks on the draw path.
+- Use the internal widget definitions for Text/Button rendering and measurement, Button activation and editor defaults. Generate the canonical component catalog and check it in CI.
+- Preserve unnamed Lua node identity on patch-only commits, without rerunning whole-tree ID assignment.
+- Start the interactive Linux sandbox screen on inherited terminal I/O without opening `/dev/tty` or dropping sandbox isolation.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

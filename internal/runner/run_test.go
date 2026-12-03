@@ -194,6 +194,33 @@ func TestCallbackTaskAndReentrantError(t *testing.T) {
 	}
 }
 
+func TestManagedReloadPreservesRuntimeTheme(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	control := make(chan ControlMsg, 2)
+	control <- ControlMsg{Kind: ControlReload}
+	control <- ControlMsg{Kind: ControlQuit}
+	var themes []core.Theme
+	err := RunOptions(Options{
+		Source:  loopSource,
+		Screen:  s,
+		Control: control,
+		Theme:   core.NordTheme(),
+		OnReady: func(r *enginert.Runtime) { r.Theme = core.DraculaTheme() },
+		Renderer: enginert.RendererFunc(func(_ tcell.Screen, r *enginert.Runtime, _ string) {
+			themes = append(themes, r.Theme)
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(themes) < 2 || themes[len(themes)-1] != core.DraculaTheme() {
+		t.Fatalf("theme after managed reload: %+v", themes)
+	}
+}
+
 func TestReloadCancelsTask(t *testing.T) {
 	cancelled := make(chan struct{})
 	started := make(chan struct{}, 1)

@@ -9,7 +9,20 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/gdamore/tcell/v2"
 )
+
+func newPlatformScreen() (tcell.Screen, error) {
+	if os.Getenv("LUGOTUI_SANDBOXED") != "1" {
+		return tcell.NewScreen()
+	}
+	tty, err := tcell.NewStdIoTty()
+	if err != nil {
+		return nil, fmt.Errorf("sandbox terminal: %w", err)
+	}
+	return tcell.NewTerminfoScreenFromTty(tty)
+}
 
 func isDynamicallyLinkedELF(path string) (bool, error) {
 	f, err := elf.Open(path)

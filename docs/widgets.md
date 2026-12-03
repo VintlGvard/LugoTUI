@@ -1,5 +1,7 @@
 # Widgets, Pure-Go DSL & Lua Contract
 
+See the [generated component catalog](component-schema.md) for canonical widget kinds, properties and events.
+
 This document provides a complete reference for the LugoTUI declarative widget system, the Pure-Go View Builder DSL, the Lua application contract, lifecycle rules, Flexbox layout properties, and interaction behaviors.
 
 ---
@@ -68,7 +70,7 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
 ### Custom Canvas API (`Canvas`)
 Widgets created with `Custom(paintFn)` or nodes with `.OnPaint(paintFn)` receive a `Canvas` interface with local coordinates `(0, 0)` at content top-left:
 - `c.Width() int`, `c.Height() int`, `c.Bounds() Rect`
-- `c.SetCell(x, y int, r rune, st ...Style)`
+- `c.SetCell(x, y int, r rune, st ...Style)` writes one cell. Use `Print` for wide or combining graphemes.
 - `c.Print(x, y int, text string, st ...Style)`
 - `c.Printf(x, y int, st Style, format string, args ...any)`
 - `c.Fill(r Rect, ch rune, st ...Style)`
@@ -158,11 +160,12 @@ return {
 - `ui.focus_next()`: Advance focus forward in document order (equivalent to Tab). Returns target ID or `nil`.
 - `ui.focus_prev()`: Retreat focus backward in document order (equivalent to Shift+Tab). Returns target ID or `nil`.
 - `host.dispatch(action, payload)`: Queue a host event to Go; no external side effects during candidate initialization.
+- `ui.clipboard_set(text)` / `ui.clipboard_get()`: In an action, read back a staged clipboard value before commit. Only the final staged write is sent to the backend after commit. Initialization cannot write the clipboard. A post-commit backend error does not undo the committed UI update.
 
 ### Action Transactions & Reload Semantics
 
-- **Transactional consistency:** Action transactions cover UI modifications, model state, queued host events, and focus only. These commit together atomically or roll back cleanly on failure.
-- **State migration across reload:** Lua globals and closure upvalues are rolled back on failed actions, but are not migrated across reloads. Keep persistent application state in the explicit model (`ui.get` / `ui.set`).
+- **Transactional consistency:** Staged UI operations, model values, host events, and focus commit together. This does not undo external Go callback I/O or work already started with `StartTask`.
+- **State migration across reload:** Failed actions restore reachable Lua tables, globals and function environments/upvalues. Reload starts a new VM; keep persistent application state in the explicit model (`ui.get` / `ui.set`).
 - **Input preservation:** Editor keystrokes remain valid user input even when an `on_change` callback fails. Stable `(id, type)` pairs preserve editor state (cursor, scroll, text) across reloads.
 - **Data binding:** Bind editor strings with `bind`; bind list arrays with `source`.
 - **Event signatures:** Callbacks receive events exposing `id`, `value`, and one-based `index` where applicable.

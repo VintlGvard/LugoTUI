@@ -2,7 +2,6 @@ package widgets
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
@@ -25,8 +24,25 @@ type Context struct {
 	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error
-	Text              func(n *Node) string
-	Items             func(n *Node) []any
+}
+
+func (c *Context) Text(n *Node) string {
+	if key := Str(n, "bind", ""); key != "" {
+		if value, ok := c.Data[key].(string); ok {
+			return value
+		}
+	}
+	return Str(n, "text", "")
+}
+
+func (c *Context) Items(n *Node) []any {
+	if key := Str(n, "source", ""); key != "" {
+		if items, ok := c.Data[key].([]any); ok {
+			return items
+		}
+	}
+	items, _ := n.Props["items"].([]any)
+	return items
 }
 
 func (c *Context) Dispatch(origin, nodeID, action string, payload map[string]any) error {
@@ -49,61 +65,91 @@ func (c *Context) Dispatch(origin, nodeID, action string, payload map[string]any
 }
 
 type Definition struct {
-	Type     string
-	Schema   core.ComponentSchema
-	Validate func(n *Node) error
-	Paint    func(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) bool
-	Handle   func(ctx *Context, n *Node, e *tcell.EventKey) (bool, error)
+	kind         string
+	MeasureLabel func(n *Node, label string) string
+	SingleLine   bool
+	WrapHeight   bool
+	Paint        func(screen tcell.Screen, n *Node, label string, st tcell.Style, cr, clip core.Rect)
+	Handle       func(ctx *Context, n *Node, e *tcell.EventKey) (bool, error)
+	Activate     func(ctx *Context, n *Node) error
+	InitialValue func(n *Node) string
 }
 
+func (d Definition) Schema() (core.ComponentSchema, bool) { return core.LookupComponentSchema(d.kind) }
+
 type Registry struct {
-	mu   sync.RWMutex
 	defs map[string]Definition
 }
 
-func NewRegistry() *Registry {
-	return &Registry{defs: map[string]Definition{}}
-}
-
-var defaultRegistry = sync.OnceValue(func() *Registry {
-	reg := NewRegistry()
-	for _, schema := range core.ComponentSchemas() {
-		reg.Register(Definition{
-			Type:   schema.Type,
-			Schema: schema,
-		})
+var defaultRegistry = func() *Registry {
+	reg := &Registry{defs: map[string]Definition{}}
+	for _, kind := range core.KnownComponentTypes() {
+		def := Definition{kind: kind}
+		switch kind {
+		case "text":
+			def.Paint = PaintText
+			def.WrapHeight = true
+		case "button":
+			def.Paint = paintButton
+			def.MeasureLabel = measureButtonLabel
+			def.SingleLine = true
+			def.Activate = activateButton
+			def.Handle = handleButton
+		case "input", "textarea":
+			def.InitialValue = editorInitialValue
+			def.SingleLine = kind == "input"
+		}
+		reg.defs[kind] = def
 	}
 	return reg
-})
+}()
 
 func DefaultRegistry() *Registry {
-	return defaultRegistry()
-}
-
-func (r *Registry) Register(def Definition) {
-	if def.Type == "" {
-		return
-	}
-	r.mu.Lock()
-	r.defs[def.Type] = def
-	r.mu.Unlock()
+	return defaultRegistry
 }
 
 func (r *Registry) Lookup(typ string) (Definition, bool) {
-	r.mu.RLock()
 	def, ok := r.defs[typ]
-	r.mu.RUnlock()
 	return def, ok
 }
 
 func (r *Registry) Types() []string {
-	r.mu.RLock()
-	out := make([]string, 0, len(r.defs))
-	for k := range r.defs {
-		out = append(out, k)
+	return core.KnownComponentTypes()
+}
+
+func editorInitialValue(n *Node) string { return Str(n, "text", "") }
+
+func activateButton(ctx *Context, n *Node) error {
+	return ctx.Dispatch(core.OriginWidget, n.ID, Str(n, "on_click", ""), map[string]any{"id": n.ID})
+}
+
+func handleButton(ctx *Context, n *Node, e *tcell.EventKey) (bool, error) {
+	if e.Key() == tcell.KeyEnter || (e.Key() == tcell.KeyRune && e.Rune() == ' ') {
+		return true, activateButton(ctx, n)
 	}
-	r.mu.RUnlock()
-	return out
+	return false, nil
+}
+
+func measureButtonLabel(n *Node, label string) string {
+	prefix, suffix := ButtonAffixes(n)
+	return prefix + label + suffix
+}
+
+func paintButton(screen tcell.Screen, n *Node, label string, style tcell.Style, bounds, clip core.Rect) {
+	prefix, suffix := ButtonAffixes(n)
+	affixWidth := text.TextWidth(prefix) + text.TextWidth(suffix)
+	switch {
+	case bounds.W <= 0 || bounds.W >= affixWidth+text.TextWidth(label):
+		label = prefix + label + suffix
+	case bounds.W >= affixWidth:
+		label = prefix + text.Truncate(label, bounds.W-affixWidth) + suffix
+	default:
+		label = strings.TrimSpace(prefix) + strings.TrimSpace(suffix)
+		if text.TextWidth(label) > bounds.W {
+			label = string([]rune(label)[:1])
+		}
+	}
+	PaintText(screen, n, label, style, bounds, clip)
 }
 
 type TableColumn struct {

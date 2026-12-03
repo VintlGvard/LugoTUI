@@ -78,6 +78,9 @@ func (r *Runtime) ReloadNamed(source, chunkName string) (*Runtime, error) {
 }
 
 func (r *Runtime) AgentReply(data []byte) []byte {
+	if r.inAction {
+		return protocol.ReplyError(errors.New("agent request is not allowed inside an action"))
+	}
 	request, e := protocol.DecodeRequest(data)
 	if e != nil {
 		return protocol.ReplyJSON(nil, e)
@@ -88,7 +91,6 @@ func (r *Runtime) AgentReply(data []byte) []byte {
 		return protocol.ReplyJSON(json.RawMessage(snapshot), e)
 	case "apply":
 		e := r.ApplyJSON(request.Packet)
-		r.ReconcileFocus()
 		return protocol.ReplyJSON(map[string]any{"revision": r.Revision}, e)
 	case "message":
 		if r.isClosed() {
@@ -116,6 +118,9 @@ func (r *Runtime) AgentReply(data []byte) []byte {
 func (r *Runtime) ApplyJSON(data []byte) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inAction {
+		return protocol.Wrap(protocol.CodeValidationError, errors.New("apply is not allowed inside an action"))
 	}
 	if r.ViewFunc != nil {
 		return protocol.Wrap(protocol.CodeValidationError, errors.New("apply is not supported in reactive ViewFunc mode"))

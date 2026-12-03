@@ -259,8 +259,10 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	if handled, err := primitives.HandleKey(ctx, n, e); handled || err != nil {
 		return err
 	}
-	if n.Type == "button" && (e.Key() == tcell.KeyEnter || (e.Key() == tcell.KeyRune && e.Rune() == ' ')) {
-		return ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_click", ""), map[string]any{"id": n.ID})
+	if def, ok := widgets.DefaultRegistry().Lookup(n.Type); ok && def.Handle != nil {
+		if handled, err := def.Handle(ctx, n, e); handled || err != nil {
+			return err
+		}
 	}
 	if n.Type == "list" {
 		items := ctx.Items(n)

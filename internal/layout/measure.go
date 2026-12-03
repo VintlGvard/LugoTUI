@@ -8,29 +8,15 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
 )
 
-func PlainText(n *widgets.Node) string {
-	if spans, ok := n.Props["spans"].([]any); ok {
-		var b strings.Builder
-		for _, v := range spans {
-			m, _ := v.(map[string]any)
-			s, _ := m["text"].(string)
-			b.WriteString(s)
-		}
-		return b.String()
-	}
-	return widgets.Str(n, "text", widgets.Str(n, "title", ""))
-}
-
-func MeasureText(n *widgets.Node) string {
-	txt := PlainText(n)
+func measureText(n *widgets.Node, def widgets.Definition) string {
+	txt := widgets.PlainText(n)
 	if n.Cache.LayoutBound {
 		if _, spans := n.Props["spans"].([]any); !spans {
 			txt = n.Cache.LayoutText
 		}
 	}
-	if n.Type == "button" {
-		prefix, suffix := widgets.ButtonAffixes(n)
-		return prefix + txt + suffix
+	if def.MeasureLabel != nil {
+		return def.MeasureLabel(n, txt)
 	}
 	return txt
 }
@@ -43,7 +29,8 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 		return 0, 0
 	}
 	insets := Insets(n)
-	txt := MeasureText(n)
+	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
+	txt := measureText(n, def)
 	if primitive := primitives.Text(n); primitive != "" {
 		txt = primitive
 	}
@@ -52,11 +39,13 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 		w = max(w, text.TextWidth(line))
 		h++
 	}
-	switch n.Type {
-	case "input", "button":
+	if def.SingleLine {
 		h = 1
-	case "textarea", "list", "scroll", "table", "viewport", "tree", "filepicker":
-		h = 3
+	} else {
+		switch n.Type {
+		case "textarea", "list", "scroll", "table", "viewport", "tree", "filepicker":
+			h = 3
+		}
 	}
 	if len(n.Children) > 0 {
 		w, h = 0, 0
@@ -105,8 +94,9 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 	}
 	insets := Insets(n)
 	inner := max(0, width-insets.Horizontal())
-	if n.Type == "text" && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
-		return float64(len(text.Lines(MeasureText(n), inner, true)) + insets.Vertical())
+	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
+	if def.WrapHeight && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
+		return float64(len(text.Lines(measureText(n, def), inner, true)) + insets.Vertical())
 	}
 	if len(n.Children) == 0 {
 		return h

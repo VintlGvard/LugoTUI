@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -18,20 +19,9 @@ func visibleEditorRange(positions [][2]int, scroll, height int) (int, int) {
 	if len(positions) <= 1 || height <= 0 {
 		return 0, 0
 	}
-	start, end := len(positions)-1, len(positions)-1
-	for i := 0; i < len(positions)-1; i++ {
-		if positions[i][1] >= scroll {
-			start = i
-			break
-		}
-	}
-	for i := start; i < len(positions)-1; i++ {
-		if positions[i][1] >= scroll+height {
-			end = i
-			break
-		}
-	}
-	return start, end
+	start := sort.Search(len(positions)-1, func(i int) bool { return positions[i][1] >= scroll })
+	end := sort.Search(len(positions)-1, func(i int) bool { return positions[i][1] >= scroll+height })
+	return start, max(start, end)
 }
 
 func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) {
@@ -125,7 +115,12 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 			return
 		}
-		if collections.Paint(ctx, target, n, st, cr, clip) || primitives.Paint(ctx, target, n, st, cr, clip) {
+		def, _ := widgets.DefaultRegistry().Lookup(n.Type)
+		handled := def.Paint != nil
+		if handled {
+			def.Paint(target, n, ctx.Text(n), st, cr, clip)
+		}
+		if handled || collections.Paint(ctx, target, n, st, cr, clip) || primitives.Paint(ctx, target, n, st, cr, clip) {
 			for _, c := range widgets.SortedChildren(n) {
 				paint(c, st)
 			}
@@ -133,30 +128,6 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		}
 		switch n.Type {
 		case "custom":
-		case "text", "button":
-			txt := ctx.Text(n)
-			if n.Type == "button" {
-				prefix, suffix := widgets.ButtonAffixes(n)
-				reqW := utext.TextWidth(txt) + utext.TextWidth(prefix) + utext.TextWidth(suffix)
-				compact := strings.TrimSpace(prefix) + strings.TrimSpace(suffix)
-				if cr.W > 0 {
-					if cr.W >= reqW {
-						txt = prefix + txt + suffix
-					} else if cr.W >= utext.TextWidth(prefix)+utext.TextWidth(suffix) {
-						avail := cr.W - utext.TextWidth(prefix) - utext.TextWidth(suffix)
-						txt = prefix + utext.Truncate(txt, avail) + suffix
-					} else if compact != "" && cr.W >= utext.TextWidth(compact) {
-						txt = compact
-					} else if compact != "" {
-						txt = string([]rune(compact)[:1])
-					} else {
-						txt = ""
-					}
-				} else {
-					txt = prefix + txt + suffix
-				}
-			}
-			PaintText(target, n, txt, st, cr, clip)
 		case "list":
 			if ws != nil {
 				items := ctx.Items(n)
@@ -249,7 +220,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 					}
 				}
 				if ws.Value == "" {
-					PaintText(target, n, editors.Display(n, ws), st.Dim(true), cr, clip)
+					widgets.PaintText(target, n, editors.Display(n, ws), st.Dim(true), cr, clip)
 				}
 				start, end := 0, len(gs)
 				if n.Type == "textarea" {

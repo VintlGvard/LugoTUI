@@ -223,6 +223,11 @@ lugotui --version
 ```
 `--sandbox` enforces Linux `bubblewrap` + `prlimit` process isolation: requires a static `CGO_ENABLED=0` binary on Linux, regular `--app` file `<= 1 MiB`, no network or host filesystem access, and `--socket` is disabled.
 
+When a Go action must schedule work only after a successful commit, use
+`rt.StageEffect(lugotui.Effect{Action: "done", Work: work})`. `StartTask` starts
+immediately. A failed post-commit effect launch is not a rollback.
+Lua clipboard writes also wait for commit and are rejected during initialization.
+
 ### JSON Lines IPC Protocol (`--socket`, permissions `0600`)
 Each request/response is one JSON object per line:
 - **Snapshot**: `{"method":"snapshot"}` -> returns snapshot with `Revision`, `Focus`, `Nodes` (including `Bounds`), etc.

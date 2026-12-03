@@ -9,10 +9,10 @@ LugoTUI provides an optional Unix Domain Socket interface using a **JSON Lines**
 - **Socket Creation:** Configured via `--socket /path/to/socket.sock` in the CLI or `Options.SocketPath` in Go. On Windows, Named Pipes (`\\.\pipe\...`) are supported in addition to `AF_UNIX` socket paths.
 - **Filesystem & Pipe Permissions:** On Unix, the socket is created with strict file permissions **`0600`** (read/write only by the creating user) and existing socket paths are not overwritten. On Windows, Named Pipes enforce an owner-only DACL for the current user and `PIPE_REJECT_REMOTE_CLIENTS`.
 - **Connection Limits:** Supports up to **4 concurrent connections**; additional connections receive `{"ok":false,"code":"busy","error":"agent connection limit reached"}` before closing.
-- **Timeouts & Keep-Alive:** Persistent connections use a 30-second idle read deadline between frames. A 2-second timeout applies once bytes begin arriving for an in-flight frame or write operation.
+- **Timeouts & Keep-Alive:** Persistent connections use a 30-second idle read deadline between frames. Once a frame is in progress, 2 seconds is the deadline between reads, not a fixed total frame deadline. Reply writes have their own 2-second deadline.
 - **Thread Safety:** Runtime message processing remains strictly serialized on the runtime owner goroutine.
 - **Lifecycle:** The managed runner automatically closes all active client connections and unlinks the socket file on shutdown.
-- **Low-level Embedding:** Embedders can decode JSON Lines and feed requests directly to `Runtime.AgentReply(data []byte) []byte` without running the network listener.
+- **Low-level Embedding:** Embedders can decode JSON Lines and feed requests to `Runtime.AgentReply(data []byte) []byte` on the owner loop, outside an active action. To change the tree inside an action, use the staged `Patch` and `Replace` methods instead of `ApplyJSON`.
 - **Security Notice:** The socket provides no network authentication. Do not expose this socket to untrusted local users or bridge it over unauthenticated networks. While `snapshot` excludes internal model values, it is not a general secret-redaction mechanism.
 
 ---
@@ -58,6 +58,8 @@ Stage transactional updates against a specific tree revision:
 Supported operations in the packet:
 - `"op": "patch"`: Updates specified properties of node `id`.
 - `"op": "replace"`: Replaces the entire subtree at node `id` with a new node definition in `tree`, for example `{"op":"replace","id":"answer","tree":{"type":"text","id":"answer","props":{"text":"Hello"}}}`. Node definitions use lowercase `type`, `id`, `props`, and optional `children`; they are not snapshot `Nodes` entries.
+
+Reactive Go `ViewFunc` mode rejects `apply`. A rejected packet does not change focus or the tree. Clients should always send an explicit `revision`, even when it is zero.
 
 #### 3. Dispatch Message (`message`)
 Trigger a named Lua action with an optional payload dictionary:
@@ -105,6 +107,6 @@ Every response is a JSON object with a boolean `ok` field. Clients must branch o
 | `validation_error` | Unknown fields or operations, invalid tree structure, unsupported node properties, or invalid action payload. |
 | `revision_conflict` | The `revision` supplied in the `apply` packet does not match the runtime's current `Revision()`. Client must fetch a new snapshot. |
 | `lua_error` | Execution of the target Lua action failed or exceeded the 50 ms execution deadline. |
-| `task_limit_exceeded` | The engine's pending task limit (32 concurrent workers) has been reached. |
+| `task_limit_exceeded` | The runtime reached its task admission limit. Up to 32 tasks can be pending, including delayed work and completions not yet consumed. Cancellation is cooperative; a canceled callback may still be running. |
 | `busy` | All 4 concurrent agent socket connection slots are occupied. |
 | `internal_error` | Unclassified runtime or serialization failure. |

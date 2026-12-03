@@ -285,11 +285,10 @@ func (r *Runtime) restore(old *Runtime) {
 	for id, n := range r.Nodes {
 		s := &state.WidgetState{
 			Anchor:   -1,
-			Value:    widgets.Str(n, "text", ""),
 			Selected: max(0, int(widgets.Num(n, "selected", 0))),
 		}
-		if n.Type != "input" && n.Type != "textarea" {
-			s.Value = ""
+		if def, ok := widgets.DefaultRegistry().Lookup(n.Type); ok && def.InitialValue != nil {
+			s.Value = def.InitialValue(n)
 		}
 		if old != nil && old.Nodes[id] != nil && old.Nodes[id].Type == n.Type && old.State[id] != nil {
 			s = state.CloneWidgetState(old.State[id])

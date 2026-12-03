@@ -17,12 +17,12 @@ Build modern terminal interfaces in **100% Pure Go** (`QuickViewFunc`, fluent Vi
 
 * 🚀 **Pure Go or Lua:** Write 100% type-safe Go with inline closures (`OnClickDo`, `OnChangeText`, `KeyDo`), or use Lua for instant visual iteration without recompiling.
 * 🔥 **150ms Live Hot-Reload:** Edit `.lua` layouts on the fly; state, cursor position, and keyboard focus are preserved across reloads.
-* ⚡ **Sub-Millisecond Cell-Diffing:** Double-buffered `cellBuffer` renderer and layout dirty-tracking render the 60-node demo scene in **~297 µs (18 allocs)** and a 300-node scene in **~535 µs (12 allocs)**.
+* ⚡ **Cell diffing:** The double-buffered renderer sends changed cells to the terminal. See [benchmarks](docs/benchmarks.md) for headless measurements and their limits.
 * 📐 **Flexbox & 2D Spatial Nav:** Native Flexbox (`row`, `column`, `grow`, `shrink`, `gap`, `padding`), 2D arrow-key navigation, and modal focus traps.
 * 🎨 **Canvas & Custom Borders:** Draw arbitrary widgets with `Custom(func(c Canvas))`, rounded/double/thick borders, and custom button styles.
 * 🧩 **Rich Native Widgets:** Out-of-the-box `table`, `tree`, filterable `list`, `viewport`, `input`, `textarea`, `modal`, `filepicker`, and 12 `spinner` presets with mouse and Vim support.
-* 🤖 **AI Agent-Ready (IPC Socket):** Inspect snapshots, trigger actions, and stream events externally via a JSON Lines Unix domain socket.
-* 🛡️ **Transactional & Sandboxed:** Failed actions roll back cleanly without screen corruption. Optional Linux `bubblewrap` sandbox isolates untrusted scripts.
+* 🤖 **AI Agent-Ready (IPC Socket):** Inspect snapshots, trigger actions, and drain queued events over local JSON Lines IPC.
+* 🛡️ **Transactions & isolation:** Actions stage framework-owned changes. Go callbacks can still perform irreversible external I/O. Use the optional Linux `bubblewrap` sandbox for untrusted scripts.
 
 ---
 
@@ -131,6 +131,7 @@ Or download pre-built binaries from [Releases](https://github.com/VintlGvard/Lug
 * 🔒 **[Linux Sandbox](docs/sandbox.md)** — Bubblewrap containerization for untrusted UI scripts.
 * 💻 **[CLI Installation](docs/install.md)** — Binary archives, checksums, and environment configuration.
 * 🧠 **[Developer & Agent Skill](skills/lugotui/SKILL.md)** — Complete Pure-Go and Go+Lua guide for developers and AI coding agents.
+* **[v0.4.1 candidate audit](Audit-0.4.1.md)** — Findings, compatibility, test evidence, and remaining release gates.
 
 ---
 

@@ -244,7 +244,7 @@ func Flag(n *Node, key string) bool {
 }
 
 func IsFocusableKind(nodeType string, props map[string]any, hasRawKey, hasPaste bool) bool {
-	return !FlagMap(props, "disabled") && !FlagMap(props, "hidden") && (nodeType == "input" || nodeType == "textarea" || nodeType == "button" || nodeType == "list" || nodeType == "scroll" || nodeType == "table" || nodeType == "viewport" || nodeType == "tree" || nodeType == "filepicker" || nodeType == "paginator" || nodeType == "timer" || nodeType == "stopwatch" || nodeType == "help" || nodeType == "cursor" || FlagMap(props, "focusable") || hasRawKey || hasPaste)
+	return !FlagMap(props, "disabled") && !FlagMap(props, "hidden") && (componentSchemaMap[nodeType].Focusable || FlagMap(props, "focusable") || hasRawKey || hasPaste)
 }
 
 func Focusable(n *Node) bool {

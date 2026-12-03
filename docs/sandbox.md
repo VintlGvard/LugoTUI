@@ -58,9 +58,9 @@ The sandboxed process is subjected to strict kernel resource caps:
 ## 4. Operational Considerations & Limitations
 
 - **Terminal I/O:** Standard input and output (`stdin`/`stdout`) remain attached to the user's terminal emulator for interactive TUI rendering. This is process isolation, not a defense against vulnerabilities in terminal emulator escape sequence parsers.
-- **Programmatic Options:** Custom Go callbacks (`OnEvent`), custom reserved keys, and programmatic theme mutations are rejected in subprocess sandbox mode.
+- **Programmatic Options:** The sandbox rejects Go callbacks, custom reserved keys, theme configuration and the managed `Program` control channel. These values cannot cross the subprocess boundary.
 - **Live Hot-Reload in Sandbox:** Editing an external Lua file bound read-only via `--app` may require restarting the sandbox if the editor replaces inodes during atomic saves.
-- **In-Process vs. Subprocess:** `tui.Load(...)` in Go is trusted in-process execution. Restricted Lua libraries and execution deadlines alone do **not** constitute a security boundary. `--sandbox` requests OS process isolation subject to the requirements above.
+- **In-Process vs. Subprocess:** `tui.Load(...)` in Go is trusted in-process execution. Restricted Lua libraries and deadlines do **not** impose a hard VM heap limit or constitute a security boundary. `--sandbox` requests OS process isolation subject to the requirements above.
 
 ### Re-execution and embedded Go hosts
 
@@ -72,4 +72,4 @@ The child root contains no dynamic linker, shared libraries, terminal database o
 
 ### Verification scope
 
-Headless stock CLI checks were verified on Linux (CachyOS, kernel 7.2.11) with `bwrap` and `prlimit` installed, using a `CGO_ENABLED=0` binary and `--sandbox --check`. This verifies process startup and embedded Lua validation, not interactive rendering or a manual terminal compatibility matrix. Automated runner tests cover task cancellation, socket cleanup and `Screen.Fini` on normal exit and socket startup errors. A Linux automated pseudo-terminal check (`TERM=xterm-256color`, normal startup and Ctrl+Q exit) also confirmed identical terminal attributes before and after exit. This is not a manual terminal test; interactive terminal behavior on other OSes remains unverified.
+On the v0.4.1 candidate, both `--sandbox --check` and an interactive Linux PTY smoke passed with a `CGO_ENABLED=0` binary, `bwrap` and `prlimit`. The isolated session has no controlling `/dev/tty`; the sandbox screen uses the existing stdin/stdout terminal without changing isolation or exposing host devices. To repeat the interactive check, run `python3 .github/scripts/pty_smoke.py /path/to/lugotui --sandbox`. It verifies first paint, Ctrl+Q, and exact restoration of terminal attributes. Sandbox resize and other terminal profiles are not covered by this smoke test.

@@ -75,6 +75,7 @@ type Runtime struct {
 	mouseDown                      bool
 	tasks                          *scheduler.Manager
 	stagedFocus                    *string
+	stagedClipboard                *string
 	ChunkName                      string
 	Clipboard                      terminal.Clipboard
 	StateObservers                 []state.Observer
@@ -171,7 +172,8 @@ func (r *Runtime) widgetContext() *widgets.Context {
 }
 
 func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
-	var ctx *widgets.Context
+	view := r.visualContext()
+	ctx := &view
 	syncOut := func() {
 		r.syncWidgetContext(ctx)
 		if st != nil {
@@ -183,19 +185,6 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 		if st != nil {
 			*st = *r.inputState()
 		}
-	}
-	ctx = &widgets.Context{
-		Root:              r.Root,
-		Nodes:             r.Nodes,
-		State:             r.State,
-		Data:              r.Data,
-		Theme:             r.Theme,
-		Focus:             r.Focus,
-		Revision:          r.Revision,
-		AnimationRevision: r.AnimationRevision,
-		Clipboard:         r.Clipboard,
-		Text:              r.text,
-		Items:             r.Items,
 	}
 	ctx.Command = func(cmd core.Command) error {
 		syncOut()
@@ -215,6 +204,12 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 		syncIn()
 		return err
 	}
+	return ctx
+}
+
+func (r *Runtime) visualContext() widgets.Context {
+	var ctx widgets.Context
+	r.refreshWidgetContext(&ctx)
 	return ctx
 }
 
@@ -247,23 +242,9 @@ func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
 	}
 }
 
-func (r *Runtime) text(n *widgets.Node) string {
-	if key := widgets.Str(n, "bind", ""); key != "" {
-		if v, ok := r.Data[key].(string); ok {
-			return v
-		}
-	}
-	return widgets.Str(n, "text", "")
-}
-
 func (r *Runtime) Items(n *widgets.Node) []any {
-	if key := widgets.Str(n, "source", ""); key != "" {
-		if a, ok := r.Data[key].([]any); ok {
-			return a
-		}
-	}
-	a, _ := n.Props["items"].([]any)
-	return a
+	ctx := widgets.Context{Data: r.Data}
+	return ctx.Items(n)
 }
 
 func (r *Runtime) scrollDigest() uint64 {
@@ -310,7 +291,8 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if r.cellBuf == nil {
 		r.cellBuf = &render.CellBuffer{}
 	}
-	render.Draw(r.widgetContext(), r.cellBuf, s, w, h, diagnostic)
+	ctx := r.visualContext()
+	render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
 }
 
 func (r *Runtime) Tick(now time.Time) error {
@@ -327,7 +309,8 @@ func (r *Runtime) NeedsTick() bool {
 	if r.isClosed() {
 		return false
 	}
-	return primitives.NeedsTick(r.widgetContext())
+	ctx := r.visualContext()
+	return primitives.NeedsTick(&ctx)
 }
 
 func (r *Runtime) String(key string, fallback ...string) string {

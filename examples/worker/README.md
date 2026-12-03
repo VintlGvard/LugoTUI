@@ -34,6 +34,9 @@ input before `StartTask`; workers never access the runtime. A normal returned
 Go error becomes a runner diagnostic and does not invoke `finished`. Expected
 application errors therefore travel as successful payloads with an `error`
 field, which Lua renders. The example performs no network or filesystem work.
+`OnEvent` runs after the originating action commits, so this example can start a
+task directly. To schedule work from inside a Go action without starting it on
+rollback, use `Runtime.StageEffect` instead.
 
 This example and the portable skill deliberately carry self-contained versions
 of the same small flow: the skill must remain usable after copying its directory

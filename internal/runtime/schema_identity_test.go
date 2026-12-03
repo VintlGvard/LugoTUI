@@ -1,6 +1,8 @@
 package runtime
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -18,7 +20,8 @@ func TestSchemaParityAcrossCoreRegistryAndLua(t *testing.T) {
 	reg := widgets.DefaultRegistry()
 	for _, s := range schemas {
 		def, ok := reg.Lookup(s.Type)
-		if !ok || def.Schema.Type != s.Type || def.Schema.RequiresID != s.RequiresID {
+		schema, hasSchema := def.Schema()
+		if !ok || !hasSchema || schema.Type != s.Type || schema.RequiresID != s.RequiresID {
 			t.Fatalf("registry schema mismatch for %q: ok=%v def=%+v", s.Type, ok, def)
 		}
 	}
@@ -89,5 +92,65 @@ func TestScopedIdentityPreservesStateAcrossReorderRemoveAndReload(t *testing.T) 
 	}
 	if reloaded.Nodes[widgets.ScopedID("row_a", "name")] != nil {
 		t.Fatal("removed scoped item still present after reload")
+	}
+}
+
+func TestPatchPreservesUnnamedLuaNodeIdentity(t *testing.T) {
+	r, err := Load(`return { view = ui.column {
+		id = "root",
+		ui.text { text = "unnamed" },
+		ui.text { id = "target", text = "before" }
+	} }`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.Patch("target", map[string]any{"text": "after"}); err != nil {
+		t.Fatal(err)
+	}
+	if id := r.Root.Children[0].ID; id != "" {
+		t.Fatalf("patching a sibling assigned unrelated ID %q", id)
+	}
+}
+
+func TestSchemaValidationParityOnSupportedKinds(t *testing.T) {
+	for _, tt := range []struct {
+		kind, prop, badLua string
+		bad                any
+	}{
+		{"text", "text", "true", true},
+		{"button", "button_style", "true", true},
+		{"input", "char_limit", "-1", -1},
+		{"list", "items", "true", true},
+		{"row", "gap", "'invalid'", "invalid"},
+	} {
+		t.Run(tt.kind, func(t *testing.T) {
+			n := widgets.NewNode(tt.kind).SetID("target")
+			if _, err := LoadNode(widgets.CloneNode(n).Prop(tt.prop, tt.bad), nil, nil, false); err == nil {
+				t.Fatal("Go accepted invalid property")
+			}
+			src := fmt.Sprintf("return {view=ui.%s{id='target', %s=%s}}", tt.kind, tt.prop, tt.badLua)
+			if _, err := Load(src); err == nil {
+				t.Fatal("Lua accepted invalid property")
+			}
+			r, err := LoadNode(n, nil, nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			payload, err := json.Marshal(map[string]any{
+				"revision": r.Revision,
+				"operations": []map[string]any{{
+					"op": "patch", "id": n.ID, "props": map[string]any{tt.prop: tt.bad},
+				}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			revision := r.Revision
+			if err := r.ApplyJSON(payload); err == nil || r.Revision != revision {
+				t.Fatalf("IPC accepted invalid property or changed revision: err=%v revision=%d", err, r.Revision)
+			}
+		})
 	}
 }

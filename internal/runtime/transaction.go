@@ -245,12 +245,14 @@ func (r *Runtime) Commit() error {
 		}
 		return err
 	}
+	hasReplacement := false
 	for i, op := range r.Staged {
 		n := widgets.FindNode(root, op.ID)
 		if n == nil {
 			return fmt.Errorf("operations[%d]: unknown id %q", i+1, op.ID)
 		}
 		if op.Replace {
+			hasReplacement = true
 			if err := widgets.CheckTreeShape(op.Tree); err != nil {
 				return fmt.Errorf("operations[%d]: %w", i+1, err)
 			}
@@ -290,7 +292,9 @@ func (r *Runtime) Commit() error {
 			}
 		}
 	}
-	widgets.AutoAssignIDs(root)
+	if hasReplacement {
+		widgets.AutoAssignIDs(root)
+	}
 	candidate := *r
 	candidate.GoActions = cloneGoActions(r.GoActions)
 	if len(r.Staged) > 0 {
@@ -365,48 +369,86 @@ func (r *Runtime) SetCommandGuard(guard core.CommandGuard) {
 	}
 }
 
-func (r *Runtime) validateEffect(eff Effect, depth int) error {
+func (r *Runtime) copyEffect(eff Effect, depth int, remaining *int) (Effect, error) {
 	if depth > 16 {
-		return errors.New("effect nesting exceeds 16")
-	}
-	if len(eff.Sequence) > 0 {
-		if len(eff.Sequence) > MaxStagedEffects {
-			return errors.New("effect sequence exceeds limit")
-		}
-		for _, step := range eff.Sequence {
-			if err := r.validateEffect(step, depth+1); err != nil {
-				return err
-			}
-		}
-		if eff.Action != "" && !r.hasAction(eff.Action) {
-			return fmt.Errorf("unknown action %s", eff.Action)
-		}
-		return nil
-	}
-	if eff.Work == nil {
-		return errors.New("effect work is nil")
+		return Effect{}, errors.New("effect nesting exceeds 16")
 	}
 	if eff.Action != "" && !r.hasAction(eff.Action) {
-		return fmt.Errorf("unknown action %s", eff.Action)
+		return Effect{}, fmt.Errorf("unknown action %s", eff.Action)
 	}
-	return nil
+	if len(eff.Sequence) > *remaining {
+		return Effect{}, errors.New("effect sequence exceeds limit")
+	}
+	*remaining -= len(eff.Sequence)
+	if len(eff.Sequence) > 0 {
+		steps := make([]Effect, len(eff.Sequence))
+		for i, step := range eff.Sequence {
+			owned, err := r.copyEffect(step, depth+1, remaining)
+			if err != nil {
+				return Effect{}, err
+			}
+			steps[i] = owned
+		}
+		eff.Sequence = steps
+		if eff.Action == "" {
+			eff.Action = steps[len(steps)-1].Action
+		}
+		return eff, nil
+	}
+	if eff.Work == nil {
+		return Effect{}, errors.New("effect work is nil")
+	}
+	return eff, nil
 }
 
 func (r *Runtime) StageEffect(eff Effect) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
-	if err := r.validateEffect(eff, 0); err != nil {
+	remaining := MaxStagedEffects
+	owned, err := r.copyEffect(eff, 0, &remaining)
+	if err != nil {
 		return err
+	}
+	if owned.Action == "" {
+		return errors.New("effect requires a result action")
 	}
 	if r.inAction {
 		if len(r.stagedEffects) >= MaxStagedEffects {
 			return errors.New("too many staged effects")
 		}
-		r.stagedEffects = append(r.stagedEffects, eff)
+		r.stagedEffects = append(r.stagedEffects, owned)
 		return nil
 	}
-	return r.runEffects([]Effect{eff})
+	return r.runEffects([]Effect{owned})
+}
+
+func runEffectSequence(ctx context.Context, steps []Effect) (map[string]any, error) {
+	var out map[string]any
+	for _, step := range steps {
+		if step.Delay > 0 {
+			timer := time.NewTimer(step.Delay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			case <-timer.C:
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var err error
+		if len(step.Sequence) > 0 {
+			out, err = runEffectSequence(ctx, step.Sequence)
+		} else {
+			out, err = step.Work(ctx)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (r *Runtime) runEffects(effects []Effect) error {
@@ -414,47 +456,21 @@ func (r *Runtime) runEffects(effects []Effect) error {
 		if r.isClosed() {
 			return errors.New("runtime closed")
 		}
-		action := eff.Action
 		work := eff.Work
 		if len(eff.Sequence) > 0 {
-			seq := append([]Effect(nil), eff.Sequence...)
-			if action == "" {
-				action = seq[len(seq)-1].Action
-			}
+			steps := eff.Sequence
 			work = func(ctx context.Context) (map[string]any, error) {
-				var out map[string]any
-				for _, step := range seq {
-					if ctx.Err() != nil {
-						return nil, ctx.Err()
-					}
-					if step.Delay > 0 {
-						timer := time.NewTimer(step.Delay)
-						select {
-						case <-ctx.Done():
-							timer.Stop()
-							return nil, ctx.Err()
-						case <-timer.C:
-						}
-					}
-					if step.Work != nil {
-						res, err := step.Work(ctx)
-						if err != nil {
-							return nil, err
-						}
-						out = res
-					}
-				}
-				return out, nil
+				return runEffectSequence(ctx, steps)
 			}
 		}
 		var err error
 		switch {
 		case eff.Delay > 0:
-			_, err = r.StartTaskDebounced(eff.Name, eff.Delay, action, work)
+			_, err = r.StartTaskDebounced(eff.Name, eff.Delay, eff.Action, work)
 		case eff.Name != "":
-			_, err = r.StartTaskNamed(eff.Name, action, work)
+			_, err = r.StartTaskNamed(eff.Name, eff.Action, work)
 		default:
-			_, err = r.StartTask(action, work)
+			_, err = r.StartTask(eff.Action, work)
 		}
 		if err != nil {
 			return err
@@ -519,15 +535,22 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	oldRevision := r.Revision
 	oldModelRev := r.modelRev
 	oldStructureRev := r.structureRev
+	oldAnimationRevision := r.AnimationRevision
 	oldLayoutValid := r.layoutValid
 	oldAltScreen := r.AltScreen
 	oldInline := r.Inline
 	oldInlineHeight := r.InlineHeight
+	oldTheme := r.Theme
+	oldClipboard := r.Clipboard
+	oldObservers := r.StateObservers
+	oldGuard := r.CommandGuard
 	oldGoActions := cloneGoActions(r.GoActions)
 	oldInlineKeys := maps.Clone(r.inlineActionKeys)
 	oldFocus := r.Focus
 	oldPrevious := r.PreviousFocus
 	oldModal := r.modalID
+	oldDragID := r.dragID
+	oldMouseDown := r.mouseDown
 	oldData := r.Data
 	r.Data = state.CloneData(oldData)
 	oldEvents := cloneEvents(r.Events)
@@ -535,6 +558,7 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	r.Staged = nil
 	r.stagedFocus = nil
 	r.stagedEffects = nil
+	r.stagedClipboard = nil
 	r.inAction = true
 	committed := false
 	defer func() {
@@ -546,19 +570,27 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 			r.Revision = oldRevision
 			r.modelRev = oldModelRev
 			r.structureRev = oldStructureRev
+			r.AnimationRevision = oldAnimationRevision
 			r.layoutValid = oldLayoutValid
 			r.AltScreen = oldAltScreen
 			r.Inline = oldInline
 			r.InlineHeight = oldInlineHeight
+			r.Theme = oldTheme
+			r.Clipboard = oldClipboard
+			r.StateObservers = oldObservers
+			r.CommandGuard = oldGuard
 			r.GoActions = oldGoActions
 			r.inlineActionKeys = oldInlineKeys
 			r.Data = oldData
 			scriptlua.Restore(r.L, oldSnap)
 			r.PreviousFocus = oldPrevious
 			r.modalID = oldModal
+			r.dragID = oldDragID
+			r.mouseDown = oldMouseDown
 			r.Staged = nil
 			r.stagedFocus = nil
 			r.stagedEffects = oldEffects
+			r.stagedClipboard = nil
 			r.Events = oldEvents
 			r.Focus = oldFocus
 		}
@@ -603,8 +635,16 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	r.layoutValid = false
 	pendingEffects := r.stagedEffects
 	r.stagedEffects = nil
+	clipboardText := r.stagedClipboard
+	r.stagedClipboard = nil
 	committed = true
 	r.inAction = false
+	var effectErr error
+	if clipboardText != nil {
+		if err := r.ClipboardAdapter().Write(*clipboardText); err != nil {
+			effectErr = fmt.Errorf("action committed; clipboard write: %w", err)
+		}
+	}
 	if len(r.StateObservers) > 0 {
 		for k, v := range r.Data {
 			if oldVal, exists := oldData[k]; !exists || !state.EqualValue(oldVal, v) {
@@ -619,13 +659,13 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	}
 	if !quitRequested && len(pendingEffects) > 0 {
 		if err := r.runEffects(pendingEffects); err != nil {
-			return err
+			effectErr = errors.Join(effectErr, fmt.Errorf("action committed; starting effects: %w", err))
 		}
 	}
 	if quitRequested {
 		return ErrQuit
 	}
-	return nil
+	return effectErr
 }
 
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
@@ -673,7 +713,13 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 		}
 		return nil
 	}
-	err := r.Action(action, map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)})
+	err := r.DispatchCommand(core.Command{
+		ID:      action,
+		Origin:  core.OriginWidget,
+		NodeID:  n.ID,
+		Focus:   r.Focus,
+		Payload: map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)},
+	})
 	if err != nil {
 		r.Revision++
 		return err
