@@ -89,8 +89,9 @@ def supervise(argv):
     status = subprocess.run(argv, check=False).returncode
     if status != 0:
         return status
-    if termios.tcgetattr(0) != before:
-        raise RuntimeError("terminal mode was not restored")
+    after = termios.tcgetattr(0)
+    if after != before:
+        raise RuntimeError(f"terminal mode was not restored: before={before!r}, after={after!r}")
     print("terminal attributes restored", flush=True)
     return 0
 
