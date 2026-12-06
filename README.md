@@ -131,7 +131,6 @@ Or download pre-built binaries from [Releases](https://github.com/VintlGvard/Lug
 * 🔒 **[Linux Sandbox](docs/sandbox.md)** — Bubblewrap containerization for untrusted UI scripts.
 * 💻 **[CLI Installation](docs/install.md)** — Binary archives, checksums, and environment configuration.
 * 🧠 **[Developer & Agent Skill](skills/lugotui/SKILL.md)** — Complete Pure-Go and Go+Lua guide for developers and AI coding agents.
-* **[v0.4.1 candidate audit](Audit-0.4.1.md)** — Findings, compatibility, test evidence, and remaining release gates.
 
 ---
 
