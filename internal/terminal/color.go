@@ -88,17 +88,19 @@ func nearest256(r, g, b int32) tcell.Color {
 		grayI = 23
 	}
 	gv := int32(8 + 10*grayI)
-	if gd := colorDistSq(r, g, b, gv, gv, gv); gd < bestDist {
-		bestDist = gd
+	if colorDistSq(r, g, b, gv, gv, gv) < bestDist {
 		bestIdx = 232 + grayI
 	}
-	_ = bestDist
 	return tcell.PaletteColor(bestIdx)
+}
+
+func isMonochrome(profile CapabilityProfile) bool {
+	return profile.NoColor || (profile.Known && profile.Colors <= 2 && !profile.TrueColor)
 }
 
 func QuantizeRGB(r, g, b int32, profile CapabilityProfile) tcell.Color {
 	r, g, b = clampByte(r), clampByte(g), clampByte(b)
-	if profile.NoColor || (profile.Known && profile.Colors <= 2 && !profile.TrueColor) {
+	if isMonochrome(profile) {
 		return tcell.ColorDefault
 	}
 	if profile.TrueColor {
@@ -164,7 +166,7 @@ func ResolveColor(spec string, profile CapabilityProfile) tcell.Color {
 	if low == "default" || low == "reset" {
 		return tcell.ColorReset
 	}
-	if profile.NoColor || (profile.Known && profile.Colors <= 2 && !profile.TrueColor) {
+	if isMonochrome(profile) {
 		return tcell.ColorDefault
 	}
 	if r, g, b, ok := parseColorSpecRGB(spec); ok {

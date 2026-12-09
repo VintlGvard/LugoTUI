@@ -219,20 +219,8 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			}
 		}
 	case "underline_style":
-		var us string
-		switch x := v.(type) {
-		case UnderlineStyle:
-			us = string(x)
-		case string:
-			us = x
-		default:
-			return errors.New("underline_style must be string")
-		}
-		if us != "" && !ValidUnderlineStyle(us) {
-			return fmt.Errorf("invalid underline_style %q", us)
-		}
-		if total != nil {
-			*total += len(us)
+		if err := validateUnderlineStyleValue(v, "", total); err != nil {
+			return err
 		}
 	case "cursor_style":
 		var cs string
@@ -251,24 +239,8 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			*total += len(cs)
 		}
 	case "style":
-		switch x := v.(type) {
-		case Style:
-			if err := x.Validate(); err != nil {
-				return err
-			}
-			if total != nil {
-				*total += len(x.fg) + len(x.bg) + len(x.underlineColor) + len(x.url)
-			}
-		case map[string]any:
-			parsed, err := StyleFromMap(x)
-			if err != nil {
-				return err
-			}
-			if total != nil {
-				*total += len(parsed.fg) + len(parsed.bg) + len(parsed.underlineColor) + len(parsed.url)
-			}
-		default:
-			return errors.New("style must be Style or object")
+		if err := validateStyleValue(v, "", total); err != nil {
+			return err
 		}
 	case "border":
 		switch b := v.(type) {
@@ -371,40 +343,12 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 						return fmt.Errorf("span %s must be boolean", key)
 					}
 				case "underline_style":
-					var us string
-					switch x := value.(type) {
-					case UnderlineStyle:
-						us = string(x)
-					case string:
-						us = x
-					default:
-						return errors.New("span underline_style must be string")
-					}
-					if us != "" && !ValidUnderlineStyle(us) {
-						return fmt.Errorf("invalid underline_style %q", us)
-					}
-					if total != nil {
-						*total += len(us)
+					if err := validateUnderlineStyleValue(value, "span ", total); err != nil {
+						return err
 					}
 				case "style":
-					switch x := value.(type) {
-					case Style:
-						if err := x.Validate(); err != nil {
-							return err
-						}
-						if total != nil {
-							*total += len(x.fg) + len(x.bg) + len(x.underlineColor) + len(x.url)
-						}
-					case map[string]any:
-						parsed, err := StyleFromMap(x)
-						if err != nil {
-							return err
-						}
-						if total != nil {
-							*total += len(parsed.fg) + len(parsed.bg) + len(parsed.underlineColor) + len(parsed.url)
-						}
-					default:
-						return errors.New("span style must be Style or object")
+					if err := validateStyleValue(value, "span ", total); err != nil {
+						return err
 					}
 				default:
 					return fmt.Errorf("unknown span property %s", key)
@@ -485,4 +429,46 @@ func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node
 		return nil
 	}
 	return ids, walk(root, 0)
+}
+
+func validateUnderlineStyleValue(v any, prefix string, total *int) error {
+	var us string
+	switch x := v.(type) {
+	case UnderlineStyle:
+		us = string(x)
+	case string:
+		us = x
+	default:
+		return fmt.Errorf("%sunderline_style must be string", prefix)
+	}
+	if us != "" && !ValidUnderlineStyle(us) {
+		return fmt.Errorf("invalid underline_style %q", us)
+	}
+	if total != nil {
+		*total += len(us)
+	}
+	return nil
+}
+
+func validateStyleValue(v any, prefix string, total *int) error {
+	switch x := v.(type) {
+	case Style:
+		if err := x.Validate(); err != nil {
+			return err
+		}
+		if total != nil {
+			*total += len(x.fg) + len(x.bg) + len(x.underlineColor) + len(x.url)
+		}
+	case map[string]any:
+		parsed, err := StyleFromMap(x)
+		if err != nil {
+			return err
+		}
+		if total != nil {
+			*total += len(parsed.fg) + len(parsed.bg) + len(parsed.underlineColor) + len(parsed.url)
+		}
+	default:
+		return fmt.Errorf("%sstyle must be Style or object", prefix)
+	}
+	return nil
 }

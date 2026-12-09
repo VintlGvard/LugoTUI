@@ -183,12 +183,10 @@ func TestModalBackdropScrimLayering(t *testing.T) {
 
 	_, _, bgSt, _ := sim.GetContent(0, 0)
 	bgFg, _, _ := bgSt.Decompose()
-	expectedScrim := core.ResolveThemeTokens(core.TokyoNightTheme())
 	origCol := tcell.GetColor("#c0caf5")
 	if bgFg == origCol {
 		t.Fatalf("expected background text behind modal scrim to be dimmed/blended, still %v", bgFg)
 	}
-	_ = expectedScrim
 
 	inNode := widgets.FindNode(root, "in_txt")
 	mc, _, inSt, _ := sim.GetContent(inNode.Rect.X, inNode.Rect.Y)

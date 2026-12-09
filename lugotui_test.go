@@ -151,6 +151,10 @@ func TestRootPackageFacadeCompleteness(t *testing.T) {
 	if def := lugotui.DefaultCapabilities(); !def.Known {
 		t.Fatalf("expected default capabilities: %+v", def)
 	}
-	_ = lugotui.DetectCapabilities(nil)
-	_ = lugotui.ResolveColor("#ffffff", lugotui.DefaultCapabilities())
+	if detected := lugotui.DetectCapabilities(nil); detected.Known {
+		t.Fatalf("expected unknown capabilities for nil screen: %+v", detected)
+	}
+	if c := lugotui.ResolveColor("#ffffff", lugotui.DefaultCapabilities()); !c.Valid() {
+		t.Fatalf("expected valid color from ResolveColor, got %v", c)
+	}
 }

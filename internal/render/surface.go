@@ -84,11 +84,7 @@ func (s *Surface) Clear(st ...tcell.Style) {
 	if s == nil {
 		return
 	}
-	style := s.baseSt
-	if len(st) > 0 {
-		style = st[0]
-	}
-	empty := DiffCell{mainc: ' ', width: 1, style: style}
+	empty := DiffCell{mainc: ' ', width: 1, style: s.styleOrBase(st)}
 	for i := range s.cells {
 		s.cells[i] = empty
 	}

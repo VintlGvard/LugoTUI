@@ -18,8 +18,6 @@ func BenchmarkCanvasPrintASCII(b *testing.B) {
 	sim.SetSize(120, 40)
 
 	b.Run("direct", func(b *testing.B) {
-		var cb CellBuffer
-		cb.Begin(sim, 120, 40)
 		cv := &canvasImpl{
 			screen: sim,
 			cr:     core.Rect{X: 0, Y: 0, W: 120, H: 40},

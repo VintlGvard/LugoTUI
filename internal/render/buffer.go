@@ -194,6 +194,10 @@ func fillRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, ch rune, st tcel
 	return true
 }
 
+func isLowColor(cap terminal.CapabilityProfile) bool {
+	return cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+}
+
 func dimRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, amount float64, cap terminal.CapabilityProfile) bool {
 	a, ok := normalizeAlpha(amount)
 	if !ok {
@@ -204,7 +208,7 @@ func dimRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, amount float64, c
 	if x0 >= x1 || y0 >= y1 {
 		return false
 	}
-	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+	lowColor := isLowColor(cap)
 	factor := 1 - a
 	for y := y0; y < y1; y++ {
 		row := y * bw
@@ -256,7 +260,7 @@ func blendRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, tint tcell.Colo
 	if x0 >= x1 || y0 >= y1 {
 		return false
 	}
-	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+	lowColor := isLowColor(cap)
 	tr, tg, tb := tint.RGB()
 	if lowColor || tr < 0 {
 		return dimRectInSlice(cells, bw, bh, r, a, cap)

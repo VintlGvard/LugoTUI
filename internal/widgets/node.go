@@ -401,36 +401,20 @@ func (n *Node) BorderStyle(style string) *Node { return n.Prop("border_style", s
 func (n *Node) BorderSides(sides core.BorderSides) *Node {
 	return n.Prop("border_sides", sides)
 }
-func (n *Node) BorderTop(v ...bool) *Node {
+func (n *Node) setBorderSide(key string, v []bool) *Node {
 	b := true
 	if len(v) > 0 {
 		b = v[0]
 	}
-	return n.Prop("border_top", b)
+	return n.Prop(key, b)
 }
-func (n *Node) BorderRight(v ...bool) *Node {
-	b := true
-	if len(v) > 0 {
-		b = v[0]
-	}
-	return n.Prop("border_right", b)
-}
-func (n *Node) BorderBottom(v ...bool) *Node {
-	b := true
-	if len(v) > 0 {
-		b = v[0]
-	}
-	return n.Prop("border_bottom", b)
-}
-func (n *Node) BorderLeft(v ...bool) *Node {
-	b := true
-	if len(v) > 0 {
-		b = v[0]
-	}
-	return n.Prop("border_left", b)
-}
-func (n *Node) BorderFG(color string) *Node { return n.Prop("border_fg", color) }
-func (n *Node) BorderBG(color string) *Node { return n.Prop("border_bg", color) }
+
+func (n *Node) BorderTop(v ...bool) *Node    { return n.setBorderSide("border_top", v) }
+func (n *Node) BorderRight(v ...bool) *Node  { return n.setBorderSide("border_right", v) }
+func (n *Node) BorderBottom(v ...bool) *Node { return n.setBorderSide("border_bottom", v) }
+func (n *Node) BorderLeft(v ...bool) *Node   { return n.setBorderSide("border_left", v) }
+func (n *Node) BorderFG(color string) *Node  { return n.Prop("border_fg", color) }
+func (n *Node) BorderBG(color string) *Node  { return n.Prop("border_bg", color) }
 
 func (n *Node) BorderColor(fg string, bg ...string) *Node {
 	n.Prop("border_fg", fg)

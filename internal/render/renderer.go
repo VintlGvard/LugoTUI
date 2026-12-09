@@ -154,20 +154,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 					terminal.PutRune(target, x1, y, bg.Right, borderSt, n.Clip)
 				}
 			}
-			if rect.W >= 2 && rect.H >= 2 {
-				if sides.Top && sides.Left {
-					terminal.PutRune(target, x0, y0, bg.TopLeft, borderSt, n.Clip)
-				}
-				if sides.Top && sides.Right {
-					terminal.PutRune(target, x1, y0, bg.TopRight, borderSt, n.Clip)
-				}
-				if sides.Bottom && sides.Left {
-					terminal.PutRune(target, x0, y1, bg.BottomLeft, borderSt, n.Clip)
-				}
-				if sides.Bottom && sides.Right {
-					terminal.PutRune(target, x1, y1, bg.BottomRight, borderSt, n.Clip)
-				}
-			} else if rect.W >= 1 && rect.H >= 1 {
+			if rect.W >= 1 && rect.H >= 1 {
 				if sides.Top && sides.Left && (!sides.Right || rect.W >= 2) && (!sides.Bottom || rect.H >= 2) {
 					terminal.PutRune(target, x0, y0, bg.TopLeft, borderSt, n.Clip)
 				}

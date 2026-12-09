@@ -314,7 +314,6 @@ func DetectCapabilitiesWithEnv(s tcell.Screen, lookup func(string) (string, bool
 	trueColor := !noColor && (colors >= 1<<24 || strings.Contains(colorterm, "truecolor") || strings.Contains(colorterm, "24bit"))
 	if noColor {
 		colors = 0
-		trueColor = false
 	}
 	modernTerm := strings.Contains(term, "kitty") ||
 		strings.Contains(term, "wezterm") ||
