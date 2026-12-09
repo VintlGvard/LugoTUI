@@ -50,6 +50,13 @@ func PaintText(screen tcell.Screen, n *Node, txt string, base tcell.Style, cr, c
 		styles = make([]tcell.Style, 0, len(spans))
 		ends = make([]int, 0, len(spans))
 		cap := terminal.DefaultCapabilities()
+		if cp, ok := screen.(interface {
+			Capabilities() terminal.CapabilityProfile
+		}); ok {
+			cap = cp.Capabilities()
+		} else if screen != nil {
+			cap = terminal.DetectCapabilities(screen)
+		}
 		for _, v := range spans {
 			m := v.(map[string]any)
 			st := terminal.ApplyStyle(base, core.StyleFromProps(m), cap)

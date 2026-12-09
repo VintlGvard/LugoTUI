@@ -25,6 +25,11 @@ func visibleEditorRange(positions [][2]int, scroll, height int) (int, int) {
 }
 
 func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) {
+	cap := ctx.Capabilities
+	if !cap.Known && cap.Name == "" {
+		cap = terminal.DetectCapabilities(s)
+	}
+	cb.SetCapabilities(cap)
 	cb.Begin(s, w, h)
 	target := tcell.Screen(cb)
 	cursorVisible := false
@@ -34,7 +39,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if widgets.Flag(n, "hidden") || n.Clip.W == 0 || n.Clip.H == 0 {
 			return
 		}
-		st := ThemeStyle(ctx.Theme, n, ctx.Focus == n.ID)
+		st := ThemeStyleWithCapabilities(ctx.Theme, n, ctx.Focus == n.ID, cap)
 		forceFill := widgets.Str(n, "position", "") == "absolute" || widgets.Num(n, "z_index", 0) != 0 || widgets.Flag(n, "modal")
 		if forceFill || st != bgStyle {
 			terminal.Fill(target, n.Clip, st)
@@ -48,10 +53,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				bfg = ctx.Theme.BorderForeground
 			}
 			if bfg != "" {
-				borderSt = borderSt.Foreground(tcell.GetColor(bfg))
+				borderSt = borderSt.Foreground(terminal.ResolveColor(bfg, cap))
 			}
 			if bbg := widgets.Str(n, "border_bg", ""); bbg != "" {
-				borderSt = borderSt.Background(tcell.GetColor(bbg))
+				borderSt = borderSt.Background(terminal.ResolveColor(bbg, cap))
 			}
 			x0, x1 := rect.X, rect.X+rect.W-1
 			y0, y1 := rect.Y, rect.Y+rect.H-1
@@ -93,7 +98,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			if title != "" && sides.Top && rect.W >= 3 {
 				titleSt := borderSt
 				if tfg := widgets.Str(n, "title_fg", ""); tfg != "" {
-					titleSt = titleSt.Foreground(tcell.GetColor(tfg))
+					titleSt = titleSt.Foreground(terminal.ResolveColor(tfg, cap))
 				}
 				terminal.Put(target, rect.X+2, rect.Y, title, titleSt, n.Clip.Intersect(core.Rect{X: rect.X + 1, Y: rect.Y, W: max(0, rect.W-2), H: 1}))
 			}
@@ -148,10 +153,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 					if index == ws.Selected {
 						ls = ls.Reverse(true)
 						if sfg := widgets.Str(n, "selected_fg", ""); sfg != "" {
-							ls = ls.Foreground(tcell.GetColor(sfg)).Reverse(false)
+							ls = ls.Foreground(terminal.ResolveColor(sfg, cap)).Reverse(false)
 						}
 						if sbg := widgets.Str(n, "selected_bg", ""); sbg != "" {
-							ls = ls.Background(tcell.GetColor(sbg)).Reverse(false)
+							ls = ls.Background(terminal.ResolveColor(sbg, cap)).Reverse(false)
 						}
 						if widgets.Flag(n, "selected_bold") {
 							ls = ls.Bold(true)

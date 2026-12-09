@@ -83,3 +83,98 @@ func TestCapabilitiesAndSessionLedgerRestore(t *testing.T) {
 		t.Fatalf("expected idempotent single Restore, got %+v", ledger)
 	}
 }
+
+type fakeCapScreen struct {
+	tcell.Screen
+	colors int
+	chars  string
+	hasTty bool
+}
+
+func (f fakeCapScreen) Colors() int          { return f.colors }
+func (f fakeCapScreen) CharacterSet() string { return f.chars }
+func (f fakeCapScreen) Tty() (tcell.Tty, bool) {
+	return nil, f.hasTty
+}
+
+func envLookup(m map[string]string) func(string) (string, bool) {
+	return func(k string) (string, bool) {
+		v, ok := m[k]
+		return v, ok
+	}
+}
+
+func TestCapabilitiesEnvAndColorDegradation(t *testing.T) {
+	kitty := DetectCapabilitiesWithEnv(fakeCapScreen{colors: 1 << 24, chars: "UTF-8", hasTty: true}, envLookup(map[string]string{
+		"TERM":      "xterm-kitty",
+		"COLORTERM": "truecolor",
+	}))
+	if !kitty.TrueColor || !kitty.SyncOutput || !kitty.UnderlineStyle || !kitty.Hyperlinks || !kitty.CursorStyle || kitty.NoColor {
+		t.Fatalf("unexpected kitty capabilities: %+v", kitty)
+	}
+
+	tmuxed := DetectCapabilitiesWithEnv(fakeCapScreen{colors: 256, chars: "UTF-8", hasTty: true}, envLookup(map[string]string{
+		"TERM": "xterm-kitty",
+		"TMUX": "/tmp/tmux-1000/default,1,0",
+	}))
+	if tmuxed.SyncOutput {
+		t.Fatalf("expected SyncOutput conservative false inside tmux, got %+v", tmuxed)
+	}
+
+	dumb := DetectCapabilitiesWithEnv(fakeCapScreen{colors: 8, chars: "US-ASCII", hasTty: true}, envLookup(map[string]string{
+		"TERM": "dumb",
+	}))
+	if dumb.SyncOutput || dumb.UnderlineStyle || dumb.Hyperlinks || dumb.CursorStyle || dumb.Colors != 0 || dumb.UTF8 {
+		t.Fatalf("unexpected dumb terminal capabilities: %+v", dumb)
+	}
+
+	noColorProf := DetectCapabilitiesWithEnv(fakeCapScreen{colors: 1 << 24, chars: "UTF-8", hasTty: true}, envLookup(map[string]string{
+		"TERM":     "xterm-256color",
+		"NO_COLOR": "1",
+	}))
+	if !noColorProf.NoColor || noColorProf.TrueColor || noColorProf.Colors != 0 {
+		t.Fatalf("unexpected NO_COLOR profile: %+v", noColorProf)
+	}
+
+	if c := ResolveColor("#123456", noColorProf); c != tcell.ColorDefault {
+		t.Fatalf("NO_COLOR ResolveColor = %v, want ColorDefault", c)
+	}
+	if c := ResolveColor("reset", DefaultCapabilities()); c != tcell.ColorReset {
+		t.Fatalf("reset ResolveColor = %v, want ColorReset", c)
+	}
+
+	tcProf := CapabilityProfile{Known: true, Colors: 1 << 24, TrueColor: true, UnderlineStyle: true, Hyperlinks: true}
+	if c := ResolveColor("#f80", tcProf); c != tcell.NewRGBColor(0xff, 0x88, 0x00) {
+		t.Fatalf("truecolor #f80 = %v, want #ff8800", c)
+	}
+	if c := ResolveColor("rgb(10, 20, 30)", tcProf); c != tcell.NewRGBColor(10, 20, 30) {
+		t.Fatalf("truecolor rgb(...) = %v", c)
+	}
+
+	p256 := CapabilityProfile{Known: true, Colors: 256}
+	c256 := ResolveColor("#ff8800", p256)
+	if c256.IsRGB() || !c256.Valid() {
+		t.Fatalf("expected 256-palette quantized color, got %v", c256)
+	}
+
+	p16 := CapabilityProfile{Known: true, Colors: 16}
+	c16 := ResolveColor("#ff0000", p16)
+	if c16.IsRGB() || c16 != tcell.PaletteColor(9) {
+		t.Fatalf("expected 16-color red palette(9), got %v", c16)
+	}
+
+	cUnk := ResolveColor("#00ff00", UnknownCapabilities())
+	if cUnk.IsRGB() || cUnk != tcell.PaletteColor(10) {
+		t.Fatalf("unknown capability should degrade to 16-color green palette(10), got %v", cUnk)
+	}
+
+	st := core.NewStyle().FG("#ff8800").UnderlineStyle(core.UnderlineCurly).UnderlineColor("#00ff00").URL("https://example.com")
+	degraded := ApplyStyle(tcell.StyleDefault, st, CapabilityProfile{Known: true, Colors: 16})
+	_, _, attrs := degraded.Decompose()
+	if attrs&tcell.AttrUnderline == 0 || degraded.GetUnderlineStyle() != tcell.UnderlineStyleSolid {
+		t.Fatalf("expected curly underline fallback to solid when UnderlineStyle=false, got style=%v attrs=%v", degraded.GetUnderlineStyle(), attrs)
+	}
+	if degraded.GetUnderlineColor() != tcell.ColorDefault {
+		t.Fatalf("expected underline color stripped when UnderlineStyle=false, got %v", degraded.GetUnderlineColor())
+	}
+}

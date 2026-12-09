@@ -20,6 +20,8 @@ type Context struct {
 	Revision          uint64
 	AnimationRevision uint64
 	LayoutDirty       bool
+	Inline            bool
+	Capabilities      terminal.CapabilityProfile
 	Clipboard         terminal.Clipboard
 	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error

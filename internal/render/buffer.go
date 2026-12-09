@@ -2,6 +2,7 @@ package render
 
 import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
 )
@@ -17,6 +18,23 @@ type CellBuffer struct {
 	cursorVisible  bool
 	cursorX        int
 	cursorY        int
+	capabilities   terminal.CapabilityProfile
+}
+
+func (cb *CellBuffer) SetCapabilities(cap terminal.CapabilityProfile) {
+	if cb != nil {
+		cb.capabilities = cap
+	}
+}
+
+func (cb *CellBuffer) Capabilities() terminal.CapabilityProfile {
+	if cb == nil {
+		return terminal.UnknownCapabilities()
+	}
+	if !cb.capabilities.Known && cb.capabilities.Name == "" {
+		return terminal.DefaultCapabilities()
+	}
+	return cb.capabilities
 }
 
 func (cb *CellBuffer) Invalidate() {

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"sync"
 
@@ -110,14 +111,14 @@ func ApplyStyle(base tcell.Style, style core.Style, cap CapabilityProfile) tcell
 		if fg == "" {
 			st = st.Foreground(tcell.ColorDefault)
 		} else {
-			st = st.Foreground(tcell.GetColor(fg))
+			st = st.Foreground(ResolveColor(fg, cap))
 		}
 	}
 	if bg, ok := style.Background(); ok {
 		if bg == "" {
 			st = st.Background(tcell.ColorDefault)
 		} else {
-			st = st.Background(tcell.GetColor(bg))
+			st = st.Background(ResolveColor(bg, cap))
 		}
 	}
 	if v, ok := style.IsBold(); ok {
@@ -130,15 +131,19 @@ func ApplyStyle(base tcell.Style, style core.Style, cap CapabilityProfile) tcell
 		st = st.Italic(v)
 	}
 	if us, ok := style.GetUnderlineStyle(); ok {
-		st = st.Underline(mapUnderlineStyle(us))
+		if cap.UnderlineStyle || us == core.UnderlineNone {
+			st = st.Underline(mapUnderlineStyle(us))
+		} else {
+			st = st.Underline(true)
+		}
 	} else if v, ok := style.IsUnderline(); ok {
 		st = st.Underline(v)
 	}
 	if uc, ok := style.GetUnderlineColor(); ok {
-		if uc == "" {
+		if uc == "" || cap.NoColor || !cap.UnderlineStyle {
 			st = st.Underline(tcell.ColorDefault)
 		} else {
-			st = st.Underline(tcell.GetColor(uc))
+			st = st.Underline(ResolveColor(uc, cap))
 		}
 	}
 	if v, ok := style.IsStrikeThrough(); ok {
@@ -148,9 +153,12 @@ func ApplyStyle(base tcell.Style, style core.Style, cap CapabilityProfile) tcell
 		st = st.Reverse(v)
 	}
 	if u, ok := style.GetURL(); ok {
-		st = st.Url(u)
+		if cap.Hyperlinks {
+			st = st.Url(u)
+		} else {
+			st = st.Url("")
+		}
 	}
-	_ = cap
 	return st
 }
 
@@ -160,7 +168,7 @@ func ResolveNodeStyle(theme core.Theme, style core.Style, focused bool, cap Capa
 	if focused {
 		fg = theme.FocusForeground
 	}
-	base := tcell.StyleDefault.Foreground(tcell.GetColor(fg)).Background(tcell.GetColor(theme.Background))
+	base := tcell.StyleDefault.Foreground(ResolveColor(fg, cap)).Background(ResolveColor(theme.Background, cap))
 	return ApplyStyle(base, style, cap)
 }
 
@@ -168,10 +176,15 @@ type CapabilityProfile struct {
 	Name           string
 	Colors         int
 	TrueColor      bool
+	NoColor        bool
 	UTF8           bool
 	Mouse          bool
 	BracketedPaste bool
 	OSC52          bool
+	SyncOutput     bool
+	CursorStyle    bool
+	UnderlineStyle bool
+	Hyperlinks     bool
 	Known          bool
 }
 
@@ -186,29 +199,102 @@ func DefaultCapabilities() CapabilityProfile {
 	return CapabilityProfile{
 		Name:           "default",
 		Colors:         256,
+		TrueColor:      true,
 		UTF8:           true,
 		Mouse:          true,
 		BracketedPaste: true,
 		OSC52:          true,
+		CursorStyle:    true,
+		UnderlineStyle: true,
+		Hyperlinks:     true,
 		Known:          true,
 	}
 }
 
+func lookupEnvStr(lookup func(string) (string, bool), key string) string {
+	if lookup == nil {
+		return ""
+	}
+	v, _ := lookup(key)
+	return v
+}
+
 func DetectCapabilities(s tcell.Screen) CapabilityProfile {
+	return DetectCapabilitiesWithEnv(s, os.LookupEnv)
+}
+
+func DetectCapabilitiesWithEnv(s tcell.Screen, lookup func(string) (string, bool)) CapabilityProfile {
 	if s == nil {
 		return UnknownCapabilities()
 	}
+	noColor := lookupEnvStr(lookup, "NO_COLOR") != ""
 	colors := s.Colors()
 	charset := strings.ToUpper(s.CharacterSet())
 	utf8 := charset == "" || strings.Contains(charset, "UTF")
+	if _, isSim := s.(tcell.SimulationScreen); isSim {
+		if noColor {
+			colors = 0
+		}
+		return CapabilityProfile{
+			Name:           "tcell",
+			Colors:         colors,
+			TrueColor:      !noColor,
+			NoColor:        noColor,
+			UTF8:           utf8,
+			Mouse:          true,
+			BracketedPaste: true,
+			OSC52:          true,
+			CursorStyle:    true,
+			UnderlineStyle: true,
+			Hyperlinks:     true,
+			Known:          true,
+		}
+	}
+	term := strings.ToLower(strings.TrimSpace(lookupEnvStr(lookup, "TERM")))
+	if term == "dumb" {
+		return CapabilityProfile{
+			Name:    "dumb",
+			Colors:  0,
+			NoColor: noColor,
+			UTF8:    utf8,
+			Known:   true,
+		}
+	}
+	colorterm := strings.ToLower(strings.TrimSpace(lookupEnvStr(lookup, "COLORTERM")))
+	termProgram := strings.ToLower(strings.TrimSpace(lookupEnvStr(lookup, "TERM_PROGRAM")))
+	trueColor := !noColor && (colors >= 1<<24 || strings.Contains(colorterm, "truecolor") || strings.Contains(colorterm, "24bit"))
+	if noColor {
+		colors = 0
+		trueColor = false
+	}
+	modernTerm := strings.Contains(term, "kitty") ||
+		strings.Contains(term, "wezterm") ||
+		strings.Contains(term, "ghostty") ||
+		strings.Contains(term, "alacritty") ||
+		strings.Contains(term, "foot") ||
+		strings.Contains(term, "contour") ||
+		termProgram == "wezterm" ||
+		termProgram == "ghostty" ||
+		termProgram == "iterm.app" ||
+		termProgram == "vscode" ||
+		lookupEnvStr(lookup, "KITTY_WINDOW_ID") != "" ||
+		lookupEnvStr(lookup, "WT_SESSION") != ""
+	vte := lookupEnvStr(lookup, "VTE_VERSION") != ""
+	_, hasTty := s.Tty()
+	inTmux := lookupEnvStr(lookup, "TMUX") != ""
 	return CapabilityProfile{
 		Name:           "tcell",
 		Colors:         colors,
-		TrueColor:      colors >= 1<<24,
+		TrueColor:      trueColor,
+		NoColor:        noColor,
 		UTF8:           utf8,
 		Mouse:          true,
 		BracketedPaste: true,
 		OSC52:          true,
+		SyncOutput:     hasTty && !inTmux && modernTerm,
+		CursorStyle:    true,
+		UnderlineStyle: trueColor || modernTerm || vte,
+		Hyperlinks:     trueColor || modernTerm || vte,
 		Known:          true,
 	}
 }
