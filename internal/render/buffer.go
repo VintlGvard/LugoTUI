@@ -1,6 +1,8 @@
 package render
 
 import (
+	"math"
+
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/gdamore/tcell/v2"
@@ -132,6 +134,134 @@ func (cb *CellBuffer) SetContent(x, y int, mainc rune, combc []rune, style tcell
 	}
 	w := uniseg.StringWidth(string(mainc) + comb)
 	cb.PutCellWidth(x, y, mainc, comb, max(1, w), style)
+}
+
+func (cb *CellBuffer) GetCell(x, y int) (rune, string, tcell.Style, bool) {
+	if cb == nil || x < 0 || x >= cb.w || y < 0 || y >= cb.h {
+		return 0, "", tcell.StyleDefault, false
+	}
+	c := cb.back[y*cb.w+x]
+	return c.mainc, c.comb, c.style, true
+}
+
+func normalizeAlpha(v float64) (float64, bool) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return 0, false
+	}
+	if v > 1 {
+		return 1, true
+	}
+	return v, true
+}
+
+func scaleColorComponent(c int32, factor float64) int32 {
+	return int32(math.Round(float64(c) * factor))
+}
+
+func blendColorComponent(orig, tint int32, alpha float64) int32 {
+	return int32(math.Round(float64(orig)*(1-alpha) + float64(tint)*alpha))
+}
+
+func (cb *CellBuffer) DimRect(r core.Rect, amount float64) {
+	a, ok := normalizeAlpha(amount)
+	if !ok || cb == nil {
+		return
+	}
+	x0, y0 := max(0, r.X), max(0, r.Y)
+	x1, y1 := min(cb.w, r.X+r.W), min(cb.h, r.Y+r.H)
+	if x0 >= x1 || y0 >= y1 {
+		return
+	}
+	cap := cb.Capabilities()
+	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+	factor := 1 - a
+	for y := y0; y < y1; y++ {
+		row := y * cb.w
+		for x := x0; x < x1; x++ {
+			cell := &cb.back[row+x]
+			if lowColor {
+				cell.style = cell.style.Dim(true)
+				continue
+			}
+			fg, bg, _ := cell.style.Decompose()
+			applied := false
+			if fg != tcell.ColorDefault && fg != tcell.ColorReset {
+				if fr, fg0, fb := fg.RGB(); fr >= 0 {
+					cell.style = cell.style.Foreground(terminal.QuantizeRGB(
+						scaleColorComponent(fr, factor),
+						scaleColorComponent(fg0, factor),
+						scaleColorComponent(fb, factor),
+						cap,
+					))
+					applied = true
+				}
+			}
+			if bg != tcell.ColorDefault && bg != tcell.ColorReset {
+				if br, bg0, bb := bg.RGB(); br >= 0 {
+					cell.style = cell.style.Background(terminal.QuantizeRGB(
+						scaleColorComponent(br, factor),
+						scaleColorComponent(bg0, factor),
+						scaleColorComponent(bb, factor),
+						cap,
+					))
+					applied = true
+				}
+			}
+			if !applied || fg == tcell.ColorDefault {
+				cell.style = cell.style.Dim(true)
+			}
+		}
+	}
+}
+
+func (cb *CellBuffer) BlendRect(r core.Rect, tint tcell.Color, alpha float64) {
+	a, ok := normalizeAlpha(alpha)
+	if !ok || cb == nil {
+		return
+	}
+	x0, y0 := max(0, r.X), max(0, r.Y)
+	x1, y1 := min(cb.w, r.X+r.W), min(cb.h, r.Y+r.H)
+	if x0 >= x1 || y0 >= y1 {
+		return
+	}
+	cap := cb.Capabilities()
+	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+	tr, tg, tb := tint.RGB()
+	if lowColor || tr < 0 {
+		cb.DimRect(r, a)
+		return
+	}
+	for y := y0; y < y1; y++ {
+		row := y * cb.w
+		for x := x0; x < x1; x++ {
+			cell := &cb.back[row+x]
+			fg, bg, _ := cell.style.Decompose()
+			if fg != tcell.ColorDefault && fg != tcell.ColorReset {
+				if fr, fg0, fb := fg.RGB(); fr >= 0 {
+					cell.style = cell.style.Foreground(terminal.QuantizeRGB(
+						blendColorComponent(fr, tr, a),
+						blendColorComponent(fg0, tg, a),
+						blendColorComponent(fb, tb, a),
+						cap,
+					))
+				} else {
+					cell.style = cell.style.Dim(true)
+				}
+			} else {
+				cell.style = cell.style.Dim(true)
+			}
+			if bg != tcell.ColorDefault && bg != tcell.ColorReset {
+				if br, bg0, bb := bg.RGB(); br >= 0 {
+					cell.style = cell.style.Background(terminal.QuantizeRGB(
+						blendColorComponent(br, tr, a),
+						blendColorComponent(bg0, tg, a),
+						blendColorComponent(bb, tb, a),
+						cap,
+					))
+				}
+			}
+		}
+	}
 }
 
 func (cb *CellBuffer) Flush(s tcell.Screen) bool {

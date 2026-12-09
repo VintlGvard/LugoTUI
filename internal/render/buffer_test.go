@@ -1,9 +1,13 @@
 package render
 
 import (
+	"math"
 	"testing"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/layout"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -60,5 +64,142 @@ func TestCellBufferWideContinuationAndCanvas(t *testing.T) {
 	mc, _, _, _ := sim.GetContent(1, 1)
 	if mc != 'h' {
 		t.Fatalf("expected clipped canvas print at (1,1) = 'h', got %q", mc)
+	}
+}
+
+func TestCellBufferGetCellDimAndBlendRect(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(12, 4)
+
+	var cb CellBuffer
+	cb.SetCapabilities(terminal.CapabilityProfile{Known: true, Colors: 1 << 24, TrueColor: true})
+	cb.Begin(sim, 12, 4)
+
+	if _, _, _, ok := cb.GetCell(-1, 0); ok {
+		t.Fatal("expected out-of-bounds GetCell false")
+	}
+	if _, _, _, ok := cb.GetCell(12, 0); ok {
+		t.Fatal("expected out-of-bounds right GetCell false")
+	}
+
+	baseSt := tcell.StyleDefault.Foreground(tcell.NewRGBColor(200, 100, 50)).Background(tcell.NewRGBColor(40, 80, 120))
+	cb.SetContent(1, 0, '界', nil, baseSt)
+	cb.SetContent(3, 0, 'e', []rune{'\u0301'}, baseSt)
+	cb.SetContent(5, 0, 'Z', nil, baseSt)
+
+	cb.DimRect(core.Rect{X: -2, Y: 0, W: 6, H: 1}, 0.5)
+	r, _, st, ok := cb.GetCell(1, 0)
+	if !ok || r != '界' {
+		t.Fatalf("expected wide glyph preserved after DimRect, got (%q, %v)", r, ok)
+	}
+	if !cb.back[0*12+2].continuation {
+		t.Fatal("expected wide glyph continuation ownership preserved after DimRect")
+	}
+	fg, bg, _ := st.Decompose()
+	fr, fg0, fb := fg.RGB()
+	br, bg0, bb := bg.RGB()
+	if fr != 100 || fg0 != 50 || fb != 25 || br != 20 || bg0 != 40 || bb != 60 {
+		t.Fatalf("unexpected dimmed RGB: fg=(%d,%d,%d) bg=(%d,%d,%d)", fr, fg0, fb, br, bg0, bb)
+	}
+
+	rComb, comb, _, ok := cb.GetCell(3, 0)
+	if !ok || rComb != 'e' || comb != "\u0301" {
+		t.Fatalf("expected combining glyph preserved, got (%q, %q, %v)", rComb, comb, ok)
+	}
+
+	_, _, stZ, _ := cb.GetCell(5, 0)
+	if stZ != baseSt {
+		t.Fatal("cell outside clipped DimRect should be unchanged")
+	}
+
+	cb.BlendRect(core.Rect{X: 5, Y: 0, W: 2, H: 1}, tcell.NewRGBColor(0, 200, 250), 0.5)
+	_, _, stBlended, _ := cb.GetCell(5, 0)
+	bfg, bbg, _ := stBlended.Decompose()
+	bfr, bfg0, bfb := bfg.RGB()
+	bbr, bbg0, bbb := bbg.RGB()
+	if bfr != 100 || bfg0 != 150 || bfb != 150 || bbr != 20 || bbg0 != 140 || bbb != 185 {
+		t.Fatalf("unexpected blended RGB: fg=(%d,%d,%d) bg=(%d,%d,%d)", bfr, bfg0, bfb, bbr, bbg0, bbb)
+	}
+
+	cb.DimRect(core.Rect{X: 5, Y: 0, W: 2, H: 1}, math.NaN())
+	cb.BlendRect(core.Rect{X: 5, Y: 0, W: 2, H: 1}, tcell.NewRGBColor(0, 0, 0), -0.5)
+	_, _, stUnchanged, _ := cb.GetCell(5, 0)
+	if stUnchanged != stBlended {
+		t.Fatal("NaN or non-positive alpha should be a no-op")
+	}
+
+	cb.SetCapabilities(terminal.CapabilityProfile{Known: true, Colors: 16})
+	cb.Begin(sim, 12, 4)
+	cb.SetContent(0, 0, 'X', nil, tcell.StyleDefault.Foreground(tcell.PaletteColor(1)))
+	cb.DimRect(core.Rect{X: 0, Y: 0, W: 1, H: 1}, 0.5)
+	_, _, st16, _ := cb.GetCell(0, 0)
+	if _, _, attrs := st16.Decompose(); attrs&tcell.AttrDim == 0 {
+		t.Fatal("16-color DimRect should set AttrDim fallback")
+	}
+
+	cb.SetCapabilities(terminal.CapabilityProfile{Known: true, NoColor: true})
+	cb.Begin(sim, 12, 4)
+	cb.SetContent(0, 0, 'Y', nil, tcell.StyleDefault)
+	cb.BlendRect(core.Rect{X: 0, Y: 0, W: 1, H: 1}, tcell.NewRGBColor(10, 20, 30), 0.7)
+	_, _, stNoCol, _ := cb.GetCell(0, 0)
+	if _, _, attrs := stNoCol.Decompose(); attrs&tcell.AttrDim == 0 {
+		t.Fatal("NO_COLOR BlendRect should set AttrDim fallback")
+	}
+}
+
+func TestModalBackdropScrimLayering(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(24, 8)
+
+	root := widgets.Box(
+		widgets.Text("BG").SetID("bg_txt").FG("#c0caf5").BG("#1a1b26").Size(6, 1),
+		widgets.Modal("dlg", "Modal", widgets.Text("IN").SetID("in_txt").FG("#c0caf5").BG("#1a1b26")).
+			Backdrop("scrim").
+			Inset(2, 4, 2, 4).
+			ZIndex(10),
+		widgets.Text("TOP").SetID("top_txt").FG("#ffffff").BG("#1a1b26").Absolute(0, 7).Size(4, 1).ZIndex(20),
+	).SetID("root")
+
+	layout.Layout(root, 24, 8)
+	var cb CellBuffer
+	ctx := widgets.Context{
+		Root:  root,
+		Theme: core.TokyoNightTheme(),
+		Capabilities: terminal.CapabilityProfile{
+			Known:     true,
+			Colors:    1 << 24,
+			TrueColor: true,
+		},
+	}
+	Draw(&ctx, &cb, sim, 24, 8, "")
+
+	_, _, bgSt, _ := sim.GetContent(0, 0)
+	bgFg, _, _ := bgSt.Decompose()
+	expectedScrim := core.ResolveThemeTokens(core.TokyoNightTheme())
+	origCol := tcell.GetColor("#c0caf5")
+	if bgFg == origCol {
+		t.Fatalf("expected background text behind modal scrim to be dimmed/blended, still %v", bgFg)
+	}
+	_ = expectedScrim
+
+	inNode := widgets.FindNode(root, "in_txt")
+	mc, _, inSt, _ := sim.GetContent(inNode.Rect.X, inNode.Rect.Y)
+	inFg, _, _ := inSt.Decompose()
+	if mc != 'I' || inFg != origCol {
+		t.Fatalf("modal content should not be dimmed by backdrop scrim: ch=%q fg=%v want %v", mc, inFg, origCol)
+	}
+
+	topC, _, topSt, _ := sim.GetContent(0, 7)
+	topFg, _, _ := topSt.Decompose()
+	if topC != 'T' || topFg != tcell.GetColor("#ffffff") {
+		t.Fatalf("higher z-index layer should not be dimmed by lower modal scrim: ch=%q fg=%v", topC, topFg)
 	}
 }

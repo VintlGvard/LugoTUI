@@ -39,6 +39,19 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if widgets.Flag(n, "hidden") || n.Clip.W == 0 || n.Clip.H == 0 {
 			return
 		}
+		if backdrop := strings.ToLower(strings.TrimSpace(widgets.Str(n, "backdrop", ""))); backdrop != "" && backdrop != "none" && backdrop != "false" {
+			resolvedTheme := core.ResolveThemeTokens(ctx.Theme)
+			screenRect := core.Rect{X: 0, Y: 0, W: w, H: h}
+			if backdrop == "dim" {
+				cb.DimRect(screenRect, resolvedTheme.ScrimAlpha)
+			} else {
+				scrimSpec := resolvedTheme.ScrimColor
+				if backdrop != "scrim" && backdrop != "true" {
+					scrimSpec = widgets.Str(n, "backdrop", "")
+				}
+				cb.BlendRect(screenRect, terminal.ResolveColor(scrimSpec, cap), resolvedTheme.ScrimAlpha)
+			}
+		}
 		st := ThemeStyleWithCapabilities(ctx.Theme, n, ctx.Focus == n.ID, cap)
 		forceFill := widgets.Str(n, "position", "") == "absolute" || widgets.Num(n, "z_index", 0) != 0 || widgets.Flag(n, "modal")
 		if forceFill || st != bgStyle {

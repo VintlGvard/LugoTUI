@@ -104,7 +104,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "query", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change"}},
 	{Type: "overlay", Category: "container", Props: []string{"padding", "margin", "keymap", "on_key"}},
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
-	{Type: "panel", Category: "container", Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "keymap", "on_key"}},
+	{Type: "panel", Category: "container", Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "backdrop", "keymap", "on_key"}},
 	{Type: "progress", Category: "primitive", RequiresID: true, Props: []string{"percent", "animated", "duration", "gradient", "show_percentage", "percent_format", "fill", "empty"}},
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key"}},
