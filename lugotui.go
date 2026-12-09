@@ -8,39 +8,43 @@ import (
 )
 
 type (
-	Program         = tui.Program
-	Option          = tui.Option
-	Options         = tui.Options
-	Runtime         = tui.Runtime
-	ViewFunc        = tui.ViewFunc
-	HostEvent       = tui.HostEvent
-	Effect          = tui.Effect
-	Command         = tui.Command
-	CommandGuard    = tui.CommandGuard
-	EventHandler    = tui.EventHandler
-	EventMiddleware = tui.EventMiddleware
-	ActionHandler   = tui.ActionHandler
-	InputFilter     = tui.InputFilter
-	StateObserver   = tui.StateObserver
-	Renderer        = tui.Renderer
-	RendererFunc    = tui.RendererFunc
-	Clipboard       = tui.Clipboard
-	OSC52Clipboard  = tui.OSC52Clipboard
-	Node            = tui.Node
-	Rect            = tui.Rect
-	WidgetState     = tui.WidgetState
-	TaskResult      = tui.TaskResult
-	Theme           = tui.Theme
-	TableColumn     = tui.TableColumn
-	TreeItem        = tui.TreeItem
-	FileEntry       = tui.FileEntry
-	HelpBinding     = tui.HelpBinding
-	HighlightSpan   = tui.HighlightSpan
-	BorderGlyphs    = tui.BorderGlyphs
-	Canvas          = tui.Canvas
-	ReservedKeys    = tui.ReservedKeys
-	NodeJSON        = tui.NodeJSON
-	ProtocolError   = tui.ProtocolError
+	Program           = tui.Program
+	Option            = tui.Option
+	Options           = tui.Options
+	Runtime           = tui.Runtime
+	ViewFunc          = tui.ViewFunc
+	HostEvent         = tui.HostEvent
+	Effect            = tui.Effect
+	Command           = tui.Command
+	CommandGuard      = tui.CommandGuard
+	EventHandler      = tui.EventHandler
+	EventMiddleware   = tui.EventMiddleware
+	ActionHandler     = tui.ActionHandler
+	InputFilter       = tui.InputFilter
+	StateObserver     = tui.StateObserver
+	Renderer          = tui.Renderer
+	RendererFunc      = tui.RendererFunc
+	Clipboard         = tui.Clipboard
+	OSC52Clipboard    = tui.OSC52Clipboard
+	Node              = tui.Node
+	Rect              = tui.Rect
+	WidgetState       = tui.WidgetState
+	TaskResult        = tui.TaskResult
+	Theme             = tui.Theme
+	Style             = tui.Style
+	UnderlineStyle    = tui.UnderlineStyle
+	CapabilityProfile = tui.CapabilityProfile
+	TableColumn       = tui.TableColumn
+	TreeItem          = tui.TreeItem
+	FileEntry         = tui.FileEntry
+	HelpBinding       = tui.HelpBinding
+	HighlightSpan     = tui.HighlightSpan
+	BorderGlyphs      = tui.BorderGlyphs
+	BorderSides       = tui.BorderSides
+	Canvas            = tui.Canvas
+	ReservedKeys      = tui.ReservedKeys
+	NodeJSON          = tui.NodeJSON
+	ProtocolError     = tui.ProtocolError
 )
 
 const (
@@ -59,6 +63,13 @@ const (
 	OriginIPC     = tui.OriginIPC
 	OriginTask    = tui.OriginTask
 	OriginHost    = tui.OriginHost
+
+	UnderlineNone   = tui.UnderlineNone
+	UnderlineSolid  = tui.UnderlineSolid
+	UnderlineDouble = tui.UnderlineDouble
+	UnderlineCurly  = tui.UnderlineCurly
+	UnderlineDotted = tui.UnderlineDotted
+	UnderlineDashed = tui.UnderlineDashed
 )
 
 var (
@@ -89,6 +100,18 @@ var (
 	CatppuccinTheme      = tui.CatppuccinTheme
 	DraculaTheme         = tui.DraculaTheme
 	NordTheme            = tui.NordTheme
+	ResolveThemeTokens   = tui.ResolveThemeTokens
+	NewStyle             = tui.NewStyle
+	DetectCapabilities   = tui.DetectCapabilities
+	UnknownCapabilities  = tui.UnknownCapabilities
+	DefaultCapabilities  = tui.DefaultCapabilities
+	ResolveColor         = tui.ResolveColor
+	BorderTop            = tui.BorderTop
+	BorderRight          = tui.BorderRight
+	BorderBottom         = tui.BorderBottom
+	BorderLeft           = tui.BorderLeft
+	BorderAll            = tui.BorderAll
+	BorderNone           = tui.BorderNone
 	Demo                 = tui.Demo
 	ErrorCode            = tui.ErrorCode
 	WithAppFile          = tui.WithAppFile

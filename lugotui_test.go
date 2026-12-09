@@ -132,5 +132,25 @@ func TestRootPackageFacadeCompleteness(t *testing.T) {
 		if th.Foreground == "" || th.Background == "" || th.FocusForeground == "" {
 			t.Fatalf("incomplete theme preset: %+v", th)
 		}
+		resolved := lugotui.ResolveThemeTokens(th)
+		if resolved.SurfaceBackground == "" || resolved.ScrimColor == "" {
+			t.Fatalf("incomplete resolved theme tokens: %+v", resolved)
+		}
 	}
+	st := lugotui.NewStyle().FG("#112233").UnderlineStyle(lugotui.UnderlineCurly)
+	if st.IsZero() {
+		t.Fatal("expected non-zero Style")
+	}
+	bs := lugotui.BorderLeft()
+	if !bs.Left || bs.Right || bs.Top || bs.Bottom {
+		t.Fatalf("unexpected BorderLeft(): %+v", bs)
+	}
+	if unk := lugotui.UnknownCapabilities(); unk.Known {
+		t.Fatalf("expected unknown capabilities: %+v", unk)
+	}
+	if def := lugotui.DefaultCapabilities(); !def.Known {
+		t.Fatalf("expected default capabilities: %+v", def)
+	}
+	_ = lugotui.DetectCapabilities(nil)
+	_ = lugotui.ResolveColor("#ffffff", lugotui.DefaultCapabilities())
 }

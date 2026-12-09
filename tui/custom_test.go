@@ -134,6 +134,64 @@ func TestBorderStylesAndColors(t *testing.T) {
 	}
 }
 
+func TestBorderSidesSingle1x1IntersectionAndClipping(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	screen.SetSize(12, 6)
+
+	view := tui.Column(
+		tui.Box(tui.Text("L")).Border(tui.BorderLeft()).Size(4, 2).SetID("left_only"),
+		tui.Box(tui.Text("R")).BorderSides(tui.BorderRight()).Size(4, 2).SetID("right_only"),
+		tui.Box().BorderTop().BorderLeft().Size(3, 1).SetID("top_left_1h"),
+		tui.Box().Border(tui.BorderAll()).Size(1, 1).SetID("one_by_one"),
+	).SetID("root")
+
+	rt, err := tui.LoadView(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	rt.Draw(screen, "")
+
+	r0, _, _, _ := screen.GetContent(0, 0)
+	r1, _, _, _ := screen.GetContent(1, 0)
+	if r0 != '│' || r1 != 'L' {
+		t.Fatalf("left-only border row0 = (%q, %q), want ('│', 'L')", r0, r1)
+	}
+	rr, _, _, _ := screen.GetContent(3, 2)
+	rl, _, _, _ := screen.GetContent(0, 2)
+	if rl != 'R' || rr != '│' {
+		t.Fatalf("right-only border row2 = (%q, %q), want ('R', '│')", rl, rr)
+	}
+	tl0, _, _, _ := screen.GetContent(0, 4)
+	tl1, _, _, _ := screen.GetContent(1, 4)
+	if tl0 != '┌' || tl1 != '─' {
+		t.Fatalf("top+left 3x1 intersection = (%q, %q), want ('┌', '─')", tl0, tl1)
+	}
+	ob0, _, _, _ := screen.GetContent(0, 5)
+	if ob0 == ' ' || ob0 == 0 {
+		t.Fatalf("expected 1x1 border cell to be drawn, got %q", ob0)
+	}
+
+	screen.SetSize(3, 2)
+	clipped := tui.Box(tui.Text("clip")).Border(tui.BorderTop()).Size(8, 3).SetID("clipped")
+	rt2, err := tui.LoadView(clipped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt2.Close()
+	rt2.Draw(screen, "")
+	for x := 0; x < 3; x++ {
+		ch, _, _, _ := screen.GetContent(x, 0)
+		if ch != '─' {
+			t.Fatalf("clipped top border at x=%d = %q, want '─'", x, ch)
+		}
+	}
+}
+
 func TestCustomButtonStyles(t *testing.T) {
 	screen := tcell.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {

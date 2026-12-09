@@ -18,7 +18,16 @@ type HighlightSpan = widgets.HighlightSpan
 
 type BorderGlyphs = core.BorderGlyphs
 
+type BorderSides = core.BorderSides
+
 type Canvas = terminal.Canvas
+
+func BorderTop() BorderSides    { return core.BorderTop() }
+func BorderRight() BorderSides  { return core.BorderRight() }
+func BorderBottom() BorderSides { return core.BorderBottom() }
+func BorderLeft() BorderSides   { return core.BorderLeft() }
+func BorderAll() BorderSides    { return core.BorderAll() }
+func BorderNone() BorderSides   { return core.BorderNone() }
 
 var (
 	BorderSingle  = core.SingleBorder

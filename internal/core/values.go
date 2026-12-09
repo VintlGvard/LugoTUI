@@ -55,6 +55,13 @@ type BorderSides struct {
 	Top, Right, Bottom, Left bool
 }
 
+func BorderTop() BorderSides    { return BorderSides{Top: true} }
+func BorderRight() BorderSides  { return BorderSides{Right: true} }
+func BorderBottom() BorderSides { return BorderSides{Bottom: true} }
+func BorderLeft() BorderSides   { return BorderSides{Left: true} }
+func BorderAll() BorderSides    { return BorderSides{Top: true, Right: true, Bottom: true, Left: true} }
+func BorderNone() BorderSides   { return BorderSides{} }
+
 func (b BorderSides) Any() bool { return b.Top || b.Right || b.Bottom || b.Left }
 func (b BorderSides) All() bool { return b.Top && b.Right && b.Bottom && b.Left }
 

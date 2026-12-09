@@ -49,6 +49,31 @@ type NodeJSON = protocol.NodeJSON
 
 type Theme = core.Theme
 
+type Style = core.Style
+
+type UnderlineStyle = core.UnderlineStyle
+
+const (
+	UnderlineNone   = core.UnderlineNone
+	UnderlineSolid  = core.UnderlineSolid
+	UnderlineDouble = core.UnderlineDouble
+	UnderlineCurly  = core.UnderlineCurly
+	UnderlineDotted = core.UnderlineDotted
+	UnderlineDashed = core.UnderlineDashed
+)
+
+func NewStyle() Style { return core.NewStyle() }
+
+type CapabilityProfile = terminal.CapabilityProfile
+
+func DetectCapabilities(s tcell.Screen) CapabilityProfile { return terminal.DetectCapabilities(s) }
+func UnknownCapabilities() CapabilityProfile              { return terminal.UnknownCapabilities() }
+func DefaultCapabilities() CapabilityProfile              { return terminal.DefaultCapabilities() }
+func ResolveColor(spec string, p CapabilityProfile) tcell.Color {
+	return terminal.ResolveColor(spec, p)
+}
+func ResolveThemeTokens(theme Theme) Theme { return core.ResolveThemeTokens(theme) }
+
 type Clipboard = terminal.Clipboard
 
 type OSC52Clipboard = terminal.OSC52Clipboard
