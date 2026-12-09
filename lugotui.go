@@ -33,6 +33,7 @@ type (
 	Theme             = tui.Theme
 	Style             = tui.Style
 	UnderlineStyle    = tui.UnderlineStyle
+	CursorStyle       = tui.CursorStyle
 	CapabilityProfile = tui.CapabilityProfile
 	TableColumn       = tui.TableColumn
 	TreeItem          = tui.TreeItem
@@ -42,6 +43,9 @@ type (
 	BorderGlyphs      = tui.BorderGlyphs
 	BorderSides       = tui.BorderSides
 	Canvas            = tui.Canvas
+	CursorCanvas      = tui.CursorCanvas
+	ClusterCanvas     = tui.ClusterCanvas
+	BlendCanvas       = tui.BlendCanvas
 	ReservedKeys      = tui.ReservedKeys
 	NodeJSON          = tui.NodeJSON
 	ProtocolError     = tui.ProtocolError
@@ -70,6 +74,17 @@ const (
 	UnderlineCurly  = tui.UnderlineCurly
 	UnderlineDotted = tui.UnderlineDotted
 	UnderlineDashed = tui.UnderlineDashed
+
+	CursorDefault           = tui.CursorDefault
+	CursorBlock             = tui.CursorBlock
+	CursorBar               = tui.CursorBar
+	CursorUnderline         = tui.CursorUnderline
+	CursorBlinkingBlock     = tui.CursorBlinkingBlock
+	CursorSteadyBlock       = tui.CursorSteadyBlock
+	CursorBlinkingBar       = tui.CursorBlinkingBar
+	CursorSteadyBar         = tui.CursorSteadyBar
+	CursorBlinkingUnderline = tui.CursorBlinkingUnderline
+	CursorSteadyUnderline   = tui.CursorSteadyUnderline
 )
 
 var (

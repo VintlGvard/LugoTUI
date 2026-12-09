@@ -16,6 +16,33 @@ const (
 	UnderlineDashed UnderlineStyle = "dashed"
 )
 
+type CursorStyle string
+
+const (
+	CursorDefault           CursorStyle = "default"
+	CursorBlock             CursorStyle = "block"
+	CursorBar               CursorStyle = "bar"
+	CursorUnderline         CursorStyle = "underline"
+	CursorBlinkingBlock     CursorStyle = "blinking_block"
+	CursorSteadyBlock       CursorStyle = "steady_block"
+	CursorBlinkingBar       CursorStyle = "blinking_bar"
+	CursorSteadyBar         CursorStyle = "steady_bar"
+	CursorBlinkingUnderline CursorStyle = "blinking_underline"
+	CursorSteadyUnderline   CursorStyle = "steady_underline"
+)
+
+func ValidCursorStyle(s string) bool {
+	switch CursorStyle(strings.ToLower(s)) {
+	case CursorDefault, CursorBlock, CursorBar, CursorUnderline,
+		CursorBlinkingBlock, CursorSteadyBlock,
+		CursorBlinkingBar, CursorSteadyBar,
+		CursorBlinkingUnderline, CursorSteadyUnderline:
+		return true
+	default:
+		return false
+	}
+}
+
 func ValidUnderlineStyle(s string) bool {
 	switch UnderlineStyle(strings.ToLower(s)) {
 	case UnderlineNone, UnderlineSolid, UnderlineDouble, UnderlineCurly, UnderlineDotted, UnderlineDashed:

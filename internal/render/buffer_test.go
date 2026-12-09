@@ -247,3 +247,97 @@ func TestCanvasFastPathClippingAndBorrowedLifetime(t *testing.T) {
 		t.Fatalf("borrowed canvas mutated buffer after callback returned: %q", c0)
 	}
 }
+
+type legacyMockCanvas struct{}
+
+func (legacyMockCanvas) Width() int                                   { return 10 }
+func (legacyMockCanvas) Height() int                                  { return 5 }
+func (legacyMockCanvas) Bounds() core.Rect                            { return core.Rect{W: 10, H: 5} }
+func (legacyMockCanvas) SetCell(int, int, rune, ...tcell.Style)       {}
+func (legacyMockCanvas) Print(int, int, string, ...tcell.Style)       {}
+func (legacyMockCanvas) Printf(int, int, tcell.Style, string, ...any) {}
+func (legacyMockCanvas) Fill(core.Rect, rune, ...tcell.Style)         {}
+func (legacyMockCanvas) LineH(int, int, int, rune, ...tcell.Style)    {}
+func (legacyMockCanvas) LineV(int, int, int, rune, ...tcell.Style)    {}
+func (legacyMockCanvas) IsFocused() bool                              { return false }
+
+func TestOptionalCanvasCapabilitiesAndClusterBlend(t *testing.T) {
+	var legacy terminal.Canvas = legacyMockCanvas{}
+	if _, ok := legacy.(terminal.CursorCanvas); ok {
+		t.Fatal("legacy mock Canvas should not implement CursorCanvas")
+	}
+	if _, ok := legacy.(terminal.ClusterCanvas); ok {
+		t.Fatal("legacy mock Canvas should not implement ClusterCanvas")
+	}
+	if _, ok := legacy.(terminal.BlendCanvas); ok {
+		t.Fatal("legacy mock Canvas should not implement BlendCanvas")
+	}
+
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(16, 4)
+
+	noBufCanvas := &canvasImpl{
+		screen: sim,
+		cr:     core.Rect{X: 0, Y: 0, W: 16, H: 4},
+		clip:   core.Rect{X: 0, Y: 0, W: 16, H: 4},
+		baseSt: tcell.StyleDefault,
+	}
+	noBufCanvas.DimRect(core.Rect{X: 0, Y: 0, W: 4, H: 1}, 0.5)
+	noBufCanvas.BlendRect(core.Rect{X: 0, Y: 0, W: 4, H: 1}, tcell.ColorRed, 0.5)
+
+	var cb CellBuffer
+	node := widgets.Custom(func(c terminal.Canvas) {
+		cc, ok1 := c.(terminal.ClusterCanvas)
+		bc, ok2 := c.(terminal.BlendCanvas)
+		cur, ok3 := c.(terminal.CursorCanvas)
+		if !ok1 || !ok2 || !ok3 {
+			t.Fatalf("expected optional canvas interfaces: cluster=%v blend=%v cursor=%v", ok1, ok2, ok3)
+		}
+		st := tcell.StyleDefault.Foreground(tcell.NewRGBColor(200, 100, 50)).Background(tcell.NewRGBColor(20, 40, 60))
+		cc.SetCluster(0, 0, "👩‍💻", st)
+		cc.SetCluster(2, 0, "e\u0301", st)
+		cc.SetCluster(3, 0, "界", st)
+		cc.SetCluster(15, 0, "界", st)
+		bc.DimRect(core.Rect{X: 0, Y: 0, W: 2, H: 1}, 0.5)
+		cur.SetCursor(1, 0)
+		cur.SetCursorStyle(core.CursorBar)
+	}).SetID("opt")
+	node.Rect = core.Rect{X: 0, Y: 0, W: 16, H: 4}
+	node.Clip = node.Rect
+
+	ctx := widgets.Context{
+		Root:  node,
+		Theme: core.DefaultTheme(),
+		Capabilities: terminal.CapabilityProfile{
+			Known:     true,
+			Colors:    1 << 24,
+			TrueColor: true,
+		},
+	}
+	Draw(&ctx, &cb, sim, 16, 4, "")
+
+	rZWJ, combZWJ, stZWJ, _ := cb.GetCell(0, 0)
+	if rZWJ != '👩' || combZWJ == "" {
+		t.Fatalf("expected ZWJ cluster at (0,0), got (%q, %q)", rZWJ, combZWJ)
+	}
+	fgZWJ, _, _ := stZWJ.Decompose()
+	if fr, _, _ := fgZWJ.RGB(); fr != 100 {
+		t.Fatalf("expected dimmed RGB fg red=100, got %d", fr)
+	}
+	rComb, comb, _, _ := cb.GetCell(2, 0)
+	if rComb != 'e' || comb != "\u0301" {
+		t.Fatalf("expected combining cluster at (2,0), got (%q, %q)", rComb, comb)
+	}
+	rWide, _, _, _ := cb.GetCell(3, 0)
+	if rWide != '界' {
+		t.Fatalf("expected wide cluster at (3,0), got %q", rWide)
+	}
+	rClip, _, _, _ := cb.GetCell(15, 0)
+	if rClip != ' ' {
+		t.Fatalf("wide cluster overflowing right clip edge should not be drawn, got %q", rClip)
+	}
+}

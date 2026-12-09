@@ -25,6 +25,21 @@ type Canvas interface {
 	IsFocused() bool
 }
 
+type CursorCanvas interface {
+	SetCursor(x, y int)
+	HideCursor()
+	SetCursorStyle(style core.CursorStyle)
+}
+
+type ClusterCanvas interface {
+	SetCluster(x, y int, cluster string, st ...tcell.Style)
+}
+
+type BlendCanvas interface {
+	DimRect(r core.Rect, factor float64)
+	BlendRect(r core.Rect, color tcell.Color, alpha float64)
+}
+
 type Clipboard interface {
 	Read() (string, error)
 	Write(text string) error

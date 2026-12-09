@@ -22,6 +22,27 @@ type BorderSides = core.BorderSides
 
 type Canvas = terminal.Canvas
 
+type CursorCanvas = terminal.CursorCanvas
+
+type ClusterCanvas = terminal.ClusterCanvas
+
+type BlendCanvas = terminal.BlendCanvas
+
+type CursorStyle = core.CursorStyle
+
+const (
+	CursorDefault           = core.CursorDefault
+	CursorBlock             = core.CursorBlock
+	CursorBar               = core.CursorBar
+	CursorUnderline         = core.CursorUnderline
+	CursorBlinkingBlock     = core.CursorBlinkingBlock
+	CursorSteadyBlock       = core.CursorSteadyBlock
+	CursorBlinkingBar       = core.CursorBlinkingBar
+	CursorSteadyBar         = core.CursorSteadyBar
+	CursorBlinkingUnderline = core.CursorBlinkingUnderline
+	CursorSteadyUnderline   = core.CursorSteadyUnderline
+)
+
 func BorderTop() BorderSides    { return core.BorderTop() }
 func BorderRight() BorderSides  { return core.BorderRight() }
 func BorderBottom() BorderSides { return core.BorderBottom() }

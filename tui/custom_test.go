@@ -192,6 +192,32 @@ func TestBorderSidesSingle1x1IntersectionAndClipping(t *testing.T) {
 	}
 }
 
+type legacyPublicCanvas struct{}
+
+func (legacyPublicCanvas) Width() int                                   { return 1 }
+func (legacyPublicCanvas) Height() int                                  { return 1 }
+func (legacyPublicCanvas) Bounds() tui.Rect                             { return tui.Rect{W: 1, H: 1} }
+func (legacyPublicCanvas) SetCell(int, int, rune, ...tcell.Style)       {}
+func (legacyPublicCanvas) Print(int, int, string, ...tcell.Style)       {}
+func (legacyPublicCanvas) Printf(int, int, tcell.Style, string, ...any) {}
+func (legacyPublicCanvas) Fill(tui.Rect, rune, ...tcell.Style)          {}
+func (legacyPublicCanvas) LineH(int, int, int, rune, ...tcell.Style)    {}
+func (legacyPublicCanvas) LineV(int, int, int, rune, ...tcell.Style)    {}
+func (legacyPublicCanvas) IsFocused() bool                              { return false }
+
+func TestPublicLegacyCanvasCompat(t *testing.T) {
+	var c tui.Canvas = legacyPublicCanvas{}
+	if _, ok := c.(tui.CursorCanvas); ok {
+		t.Fatal("legacy canvas unexpectedly satisfies CursorCanvas")
+	}
+	if _, ok := c.(tui.ClusterCanvas); ok {
+		t.Fatal("legacy canvas unexpectedly satisfies ClusterCanvas")
+	}
+	if _, ok := c.(tui.BlendCanvas); ok {
+		t.Fatal("legacy canvas unexpectedly satisfies BlendCanvas")
+	}
+}
+
 func TestCustomButtonStyles(t *testing.T) {
 	screen := tcell.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
