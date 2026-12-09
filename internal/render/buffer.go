@@ -2,6 +2,7 @@ package render
 
 import (
 	"math"
+	"math/bits"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
@@ -11,18 +12,57 @@ import (
 
 type CellBuffer struct {
 	tcell.Screen
-	w, h           int
-	front          []DiffCell
-	back           []DiffCell
-	lastScreen     tcell.Screen
-	forceAll       bool
-	hasCursorState bool
-	cursorVisible  bool
-	cursorX        int
-	cursorY        int
-	cursorStyle    tcell.CursorStyle
-	capabilities   terminal.CapabilityProfile
-	canvas         canvasImpl
+	w, h            int
+	front           []DiffCell
+	back            []DiffCell
+	lastScreen      tcell.Screen
+	forceAll        bool
+	hasCursorState  bool
+	cursorVisible   bool
+	cursorX         int
+	cursorY         int
+	cursorStyle     tcell.CursorStyle
+	capabilities    terminal.CapabilityProfile
+	canvas          canvasImpl
+	rowTouched      []uint64
+	prevRowNonEmpty []uint64
+	lastBackDirty   []uint64
+	combScratch     []rune
+}
+
+func (cb *CellBuffer) ensureRowBitsets(h int) {
+	words := (h + 63) / 64
+	resizeBits := func(b []uint64) []uint64 {
+		if cap(b) < words {
+			return make([]uint64, words)
+		}
+		return b[:words]
+	}
+	cb.rowTouched = resizeBits(cb.rowTouched)
+	cb.prevRowNonEmpty = resizeBits(cb.prevRowNonEmpty)
+	cb.lastBackDirty = resizeBits(cb.lastBackDirty)
+}
+
+func markRow(bits []uint64, y int) {
+	if y >= 0 && y>>6 < len(bits) {
+		bits[y>>6] |= 1 << uint(y&63)
+	}
+}
+
+func markRowRange(bits []uint64, y0, y1 int) {
+	for y := y0; y < y1; y++ {
+		markRow(bits, y)
+	}
+}
+
+func clearRowBit(bits []uint64, y int) {
+	if y >= 0 && y>>6 < len(bits) {
+		bits[y>>6] &^= 1 << uint(y&63)
+	}
+}
+
+func hasRowBit(bits []uint64, y int) bool {
+	return y >= 0 && y>>6 < len(bits) && (bits[y>>6]&(1<<uint(y&63))) != 0
 }
 
 func (cb *CellBuffer) SetCapabilities(cap terminal.CapabilityProfile) {
@@ -61,6 +101,7 @@ func (cb *CellBuffer) Begin(s tcell.Screen, w, h int) {
 			needReset = true
 		}
 	}
+	empty := DiffCell{mainc: ' ', width: 1, style: tcell.StyleDefault}
 	if needReset {
 		cb.lastScreen = s
 		cb.w, cb.h = w, h
@@ -74,17 +115,37 @@ func (cb *CellBuffer) Begin(s tcell.Screen, w, h int) {
 		} else {
 			cb.back = cb.back[:size]
 		}
+		cb.ensureRowBitsets(h)
+		clear(cb.rowTouched)
+		clear(cb.prevRowNonEmpty)
+		clear(cb.lastBackDirty)
+		for i := range cb.back {
+			cb.back[i] = empty
+		}
 		cb.forceAll = true
 		cb.hasCursorState = false
 		cb.cursorStyle = tcell.CursorStyleDefault
 		s.Clear()
-	} else {
-		cb.forceAll = false
+		return
 	}
-	empty := DiffCell{mainc: ' ', width: 1, style: tcell.StyleDefault}
-	for i := range cb.back {
-		cb.back[i] = empty
+	cb.forceAll = false
+	for wordIdx := range cb.lastBackDirty {
+		mask := cb.lastBackDirty[wordIdx] | cb.rowTouched[wordIdx]
+		for mask != 0 {
+			bit := bits.TrailingZeros64(mask)
+			mask &= mask - 1
+			y := wordIdx*64 + bit
+			if y >= cb.h {
+				break
+			}
+			row := cb.back[y*cb.w : (y+1)*cb.w]
+			for x := range row {
+				row[x] = empty
+			}
+		}
 	}
+	clear(cb.lastBackDirty)
+	clear(cb.rowTouched)
 }
 
 func putCellWidthInSlice(cells []DiffCell, bw, bh, x, y int, mainc rune, comb string, w int, st tcell.Style) bool {
@@ -238,14 +299,18 @@ func (cb *CellBuffer) PutCellWidth(x, y int, mainc rune, comb string, w int, st 
 	if cb == nil {
 		return
 	}
-	putCellWidthInSlice(cb.back, cb.w, cb.h, x, y, mainc, comb, w, st)
+	if putCellWidthInSlice(cb.back, cb.w, cb.h, x, y, mainc, comb, w, st) {
+		markRow(cb.rowTouched, y)
+	}
 }
 
 func (cb *CellBuffer) FillRect(r core.Rect, st tcell.Style) {
 	if cb == nil {
 		return
 	}
-	fillRectInSlice(cb.back, cb.w, cb.h, r, ' ', st)
+	if fillRectInSlice(cb.back, cb.w, cb.h, r, ' ', st) {
+		markRowRange(cb.rowTouched, max(0, r.Y), min(cb.h, r.Y+r.H))
+	}
 }
 
 func (cb *CellBuffer) SetContent(x, y int, mainc rune, combc []rune, style tcell.Style) {
@@ -287,14 +352,18 @@ func (cb *CellBuffer) DimRect(r core.Rect, amount float64) {
 	if cb == nil {
 		return
 	}
-	dimRectInSlice(cb.back, cb.w, cb.h, r, amount, cb.Capabilities())
+	if dimRectInSlice(cb.back, cb.w, cb.h, r, amount, cb.Capabilities()) {
+		markRowRange(cb.rowTouched, max(0, r.Y), min(cb.h, r.Y+r.H))
+	}
 }
 
 func (cb *CellBuffer) BlendRect(r core.Rect, tint tcell.Color, alpha float64) {
 	if cb == nil {
 		return
 	}
-	blendRectInSlice(cb.back, cb.w, cb.h, r, tint, alpha, cb.Capabilities())
+	if blendRectInSlice(cb.back, cb.w, cb.h, r, tint, alpha, cb.Capabilities()) {
+		markRowRange(cb.rowTouched, max(0, r.Y), min(cb.h, r.Y+r.H))
+	}
 }
 
 func (cb *CellBuffer) Flush(s tcell.Screen) bool {
@@ -302,21 +371,43 @@ func (cb *CellBuffer) Flush(s tcell.Screen) bool {
 		return cb.forceAll
 	}
 	changed := cb.forceAll
-	for i, c := range cb.back {
-		if cb.forceAll || c != cb.front[i] {
-			cb.front[i] = c
-			if c.continuation {
-				continue
+	for y := 0; y < cb.h; y++ {
+		touched := hasRowBit(cb.rowTouched, y)
+		hadContent := hasRowBit(cb.prevRowNonEmpty, y)
+		if !cb.forceAll && !touched && !hadContent {
+			continue
+		}
+		rowStart := y * cb.w
+		rowEnd := rowStart + cb.w
+		rowBack := cb.back[rowStart:rowEnd]
+		rowFront := cb.front[rowStart:rowEnd]
+		for x := 0; x < cb.w; x++ {
+			c := rowBack[x]
+			if cb.forceAll || c != rowFront[x] {
+				rowFront[x] = c
+				if c.continuation {
+					continue
+				}
+				changed = true
+				var comb []rune
+				if c.comb != "" {
+					cb.combScratch = cb.combScratch[:0]
+					for _, r := range c.comb {
+						cb.combScratch = append(cb.combScratch, r)
+					}
+					comb = cb.combScratch
+				}
+				s.SetContent(x, y, c.mainc, comb, c.style)
 			}
-			changed = true
-			x, y := i%cb.w, i/cb.w
-			var comb []rune
-			if c.comb != "" {
-				comb = []rune(c.comb)
-			}
-			s.SetContent(x, y, c.mainc, comb, c.style)
+		}
+		if touched {
+			markRow(cb.prevRowNonEmpty, y)
+		} else {
+			clearRowBit(cb.prevRowNonEmpty, y)
 		}
 	}
+	copy(cb.lastBackDirty, cb.rowTouched)
+	clear(cb.rowTouched)
 	cb.forceAll = false
 	return changed
 }

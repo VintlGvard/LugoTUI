@@ -341,3 +341,125 @@ func TestOptionalCanvasCapabilitiesAndClusterBlend(t *testing.T) {
 		t.Fatalf("wide cluster overflowing right clip edge should not be drawn, got %q", rClip)
 	}
 }
+
+type setContentCountScreen struct {
+	tcell.Screen
+	setCalls int
+}
+
+func (s *setContentCountScreen) SetContent(x, y int, mainc rune, combc []rune, style tcell.Style) {
+	s.setCalls++
+	s.Screen.SetContent(x, y, mainc, combc, style)
+}
+
+func TestCellBufferDirtyRowMaskAndHotPathScenarios(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(16, 6)
+	scr := &setContentCountScreen{Screen: sim}
+
+	var cb CellBuffer
+	cb.Begin(scr, 16, 6)
+	cb.SetContent(1, 0, 'A', nil, tcell.StyleDefault)
+	cb.SetContent(0, 2, '界', nil, tcell.StyleDefault)
+	cb.SetContent(2, 4, 'e', []rune{'\u0301'}, tcell.StyleDefault)
+	if !cb.Flush(scr) {
+		t.Fatal("initial Flush should report changed")
+	}
+	if got, _, _, _ := sim.GetContent(2, 4); got != 'e' {
+		t.Fatalf("expected combining glyph base 'e' at (2,4), got %q", got)
+	}
+
+	scr.setCalls = 0
+	cb.Begin(scr, 16, 6)
+	cb.SetContent(1, 0, 'A', nil, tcell.StyleDefault)
+	cb.SetContent(0, 2, '界', nil, tcell.StyleDefault)
+	cb.SetContent(2, 4, 'e', []rune{'\u0301'}, tcell.StyleDefault)
+	if cb.Flush(scr) || scr.setCalls != 0 {
+		t.Fatalf("identical frame should not flush or call SetContent, setCalls=%d", scr.setCalls)
+	}
+
+	scr.setCalls = 0
+	cb.Begin(scr, 16, 6)
+	cb.SetContent(1, 0, 'A', nil, tcell.StyleDefault.Bold(true))
+	if !cb.Flush(scr) {
+		t.Fatal("style-only change and disappeared rows must flush")
+	}
+	if r2, _, _, _ := sim.GetContent(0, 2); r2 != ' ' {
+		t.Fatalf("disappeared wide row 2 must be erased to space, got %q", r2)
+	}
+	if r4, _, _, _ := sim.GetContent(2, 4); r4 != ' ' {
+		t.Fatalf("disappeared combining row 4 must be erased to space, got %q", r4)
+	}
+	if _, _, st0, _ := sim.GetContent(1, 0); st0 != tcell.StyleDefault.Bold(true) {
+		t.Fatalf("style-only change at (1,0) not flushed: %+v", st0)
+	}
+
+	scr.setCalls = 0
+	cb.Begin(scr, 16, 6)
+	cb.SetContent(1, 0, 'A', nil, tcell.StyleDefault.Bold(true))
+	if cb.Flush(scr) || scr.setCalls != 0 {
+		t.Fatalf("cleared rows should stay skipped on subsequent identical frame, setCalls=%d", scr.setCalls)
+	}
+
+	cb.Begin(scr, 16, 6)
+	cb.SetContent(4, 1, '界', nil, tcell.StyleDefault)
+	cb.SetContent(5, 1, 'X', nil, tcell.StyleDefault)
+	cb.SetContent(0, 3, 'e', []rune{'\u0301', '\u0327'}, tcell.StyleDefault)
+	cb.SetContent(5, 3, 'Z', nil, tcell.StyleDefault)
+	if !cb.Flush(scr) {
+		t.Fatal("expected partial wide overwrite and multi-combining flush")
+	}
+	if lead, _, _, _ := sim.GetContent(4, 1); lead != ' ' {
+		t.Fatalf("overwritten wide lead cell at (4,1) = %q, want ' '", lead)
+	}
+	if ch, _, _, _ := sim.GetContent(5, 1); ch != 'X' {
+		t.Fatalf("overwriting cell at (5,1) = %q, want 'X'", ch)
+	}
+	if ch, comb, _, _ := sim.GetContent(0, 3); ch != 'e' || string(comb) != "\u0301\u0327" {
+		t.Fatalf("expected multi-combining rune at (0,3), got (%q, %q)", ch, string(comb))
+	}
+	if ch, comb, _, _ := sim.GetContent(5, 3); ch != 'Z' || len(comb) != 0 {
+		t.Fatalf("reused combScratch leaked combining marks onto (5,3): (%q, %v)", ch, comb)
+	}
+
+	cb.Begin(scr, 16, 6)
+	cb.FillRect(core.Rect{X: 2, Y: 1, W: 6, H: 3}, tcell.StyleDefault.Background(tcell.ColorBlue))
+	cb.SetContent(3, 2, 'M', nil, tcell.StyleDefault)
+	if !cb.Flush(scr) {
+		t.Fatal("overlay open should flush")
+	}
+	if ch, _, _, _ := sim.GetContent(3, 2); ch != 'M' {
+		t.Fatalf("overlay cell at (3,2) = %q, want 'M'", ch)
+	}
+	cb.Begin(scr, 16, 6)
+	cb.SetContent(0, 3, 'R', nil, tcell.StyleDefault)
+	if !cb.Flush(scr) {
+		t.Fatal("overlay close should flush restored/cleared region")
+	}
+	if ch, _, st, _ := sim.GetContent(3, 2); ch != ' ' || st != tcell.StyleDefault {
+		t.Fatalf("closed overlay cell at (3,2) should reset to space/default, got (%q, %+v)", ch, st)
+	}
+
+	sim.SetSize(20, 8)
+	cb.Begin(scr, 20, 8)
+	cb.SetContent(19, 7, 'W', nil, tcell.StyleDefault)
+	if !cb.Flush(scr) {
+		t.Fatal("resize grow should flush")
+	}
+	if ch, _, _, _ := sim.GetContent(19, 7); ch != 'W' {
+		t.Fatalf("resized cell at (19,7) = %q, want 'W'", ch)
+	}
+	sim.SetSize(10, 4)
+	cb.Begin(scr, 10, 4)
+	cb.SetContent(9, 3, 'S', nil, tcell.StyleDefault)
+	if !cb.Flush(scr) {
+		t.Fatal("resize shrink should flush")
+	}
+	if ch, _, _, _ := sim.GetContent(9, 3); ch != 'S' {
+		t.Fatalf("shrunk cell at (9,3) = %q, want 'S'", ch)
+	}
+}
