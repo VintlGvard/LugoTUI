@@ -133,14 +133,17 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		clip := cr.Intersect(n.Clip)
 		ws := ctx.State[n.ID]
 		if n.CustomPaint != nil {
-			cv := &canvasImpl{
+			cb.canvas = canvasImpl{
 				screen:  target,
+				cb:      cb,
 				cr:      cr,
 				clip:    clip,
 				focused: ctx.Focus == n.ID,
 				baseSt:  st,
 			}
-			n.CustomPaint(cv)
+			n.CustomPaint(&cb.canvas)
+			cb.canvas.screen = nil
+			cb.canvas.cb = nil
 			for _, c := range widgets.SortedChildren(n) {
 				paint(c, st)
 			}

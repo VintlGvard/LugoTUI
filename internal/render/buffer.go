@@ -21,6 +21,7 @@ type CellBuffer struct {
 	cursorX        int
 	cursorY        int
 	capabilities   terminal.CapabilityProfile
+	canvas         canvasImpl
 }
 
 func (cb *CellBuffer) SetCapabilities(cap terminal.CapabilityProfile) {

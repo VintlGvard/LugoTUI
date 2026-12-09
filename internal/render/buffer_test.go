@@ -203,3 +203,47 @@ func TestModalBackdropScrimLayering(t *testing.T) {
 		t.Fatalf("higher z-index layer should not be dimmed by lower modal scrim: ch=%q fg=%v", topC, topFg)
 	}
 }
+
+func TestCanvasFastPathClippingAndBorrowedLifetime(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(12, 4)
+
+	var escaped terminal.Canvas
+	node := widgets.Custom(func(c terminal.Canvas) {
+		escaped = c
+		c.Fill(core.Rect{X: -1, Y: 0, W: 6, H: 2}, ' ')
+		c.Print(-2, 0, "ABCD")
+		c.Print(0, 1, "界X")
+		c.LineH(0, 2, 4, '=')
+		c.LineV(5, 0, 3, '|')
+	}).SetID("c")
+	node.Rect = core.Rect{X: 2, Y: 1, W: 6, H: 3}
+	node.Clip = core.Rect{X: 2, Y: 1, W: 6, H: 3}
+
+	var cb CellBuffer
+	ctx := widgets.Context{Root: node, Theme: core.DefaultTheme()}
+	Draw(&ctx, &cb, sim, 12, 4, "")
+
+	if c0, _, _, _ := sim.GetContent(2, 1); c0 != 'C' {
+		t.Fatalf("negative local x clipped print at (2,1) = %q, want 'C'", c0)
+	}
+	if cw, _, _, _ := sim.GetContent(2, 2); cw != '界' {
+		t.Fatalf("wide glyph at (2,2) = %q, want '界'", cw)
+	}
+	if cx, _, _, _ := sim.GetContent(4, 2); cx != 'X' {
+		t.Fatalf("char after wide glyph at (4,2) = %q, want 'X'", cx)
+	}
+	if cl, _, _, _ := sim.GetContent(7, 1); cl != '|' {
+		t.Fatalf("LineV at (7,1) = %q, want '|'", cl)
+	}
+
+	escaped.Print(0, 0, "MUTATED")
+	escaped.Fill(core.Rect{X: 0, Y: 0, W: 4, H: 1}, '#')
+	if c0, _, _, _ := cb.GetCell(2, 1); c0 == '#' || c0 == 'M' {
+		t.Fatalf("borrowed canvas mutated buffer after callback returned: %q", c0)
+	}
+}
