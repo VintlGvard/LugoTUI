@@ -95,35 +95,290 @@ var (
 )
 
 type Theme struct {
-	Foreground       string
-	Background       string
-	FocusForeground  string
-	AccentForeground string
-	MutedForeground  string
-	BorderForeground string
-	ErrorForeground  string
+	Foreground            string
+	Background            string
+	FocusForeground       string
+	AccentForeground      string
+	MutedForeground       string
+	BorderForeground      string
+	ErrorForeground       string
+	SurfaceBackground     string
+	PanelBackground       string
+	ElevatedBackground    string
+	SelectionForeground   string
+	SelectionBackground   string
+	SuccessForeground     string
+	WarningForeground     string
+	InfoForeground        string
+	DisabledForeground    string
+	FocusBorderForeground string
+	ScrimColor            string
+	ScrimAlpha            float64
+	DiffAddForeground     string
+	DiffAddBackground     string
+	DiffRemoveForeground  string
+	DiffRemoveBackground  string
+	DiffContextForeground string
+	SyntaxKeyword         string
+	SyntaxString          string
+	SyntaxComment         string
+	SyntaxNumber          string
+	SyntaxType            string
+	SyntaxFunction        string
 }
 
 type ThemePreset = Theme
 
 func DefaultTheme() Theme {
-	return Theme{Foreground: "#d8dee9", Background: "#171c26", FocusForeground: "#88c0d0"}
+	return Theme{
+		Foreground:            "#d8dee9",
+		Background:            "#171c26",
+		FocusForeground:       "#88c0d0",
+		SurfaceBackground:     "#1d2432",
+		PanelBackground:       "#222938",
+		ElevatedBackground:    "#2a3244",
+		SelectionForeground:   "#171c26",
+		SelectionBackground:   "#88c0d0",
+		SuccessForeground:     "#a3be8c",
+		WarningForeground:     "#ebcb8b",
+		InfoForeground:        "#81a1c1",
+		DisabledForeground:    "#616e88",
+		FocusBorderForeground: "#88c0d0",
+		ScrimColor:            "#0b0e14",
+		ScrimAlpha:            0.55,
+		DiffAddForeground:     "#a3be8c",
+		DiffAddBackground:     "#1e2f26",
+		DiffRemoveForeground:  "#bf616a",
+		DiffRemoveBackground:  "#342026",
+		DiffContextForeground: "#8b95a7",
+		SyntaxKeyword:         "#81a1c1",
+		SyntaxString:          "#a3be8c",
+		SyntaxComment:         "#616e88",
+		SyntaxNumber:          "#b48ead",
+		SyntaxType:            "#8fbcbb",
+		SyntaxFunction:        "#88c0d0",
+	}
 }
 
 func TokyoNightTheme() Theme {
-	return Theme{Foreground: "#c0caf5", Background: "#1a1b26", FocusForeground: "#7aa2f7"}
+	return Theme{
+		Foreground:            "#c0caf5",
+		Background:            "#1a1b26",
+		FocusForeground:       "#7aa2f7",
+		SurfaceBackground:     "#1f2335",
+		PanelBackground:       "#24283b",
+		ElevatedBackground:    "#292e42",
+		SelectionForeground:   "#1a1b26",
+		SelectionBackground:   "#7aa2f7",
+		SuccessForeground:     "#9ece6a",
+		WarningForeground:     "#e0af68",
+		InfoForeground:        "#7dcfff",
+		DisabledForeground:    "#565f89",
+		FocusBorderForeground: "#7aa2f7",
+		ScrimColor:            "#0f1018",
+		ScrimAlpha:            0.55,
+		DiffAddForeground:     "#9ece6a",
+		DiffAddBackground:     "#20303b",
+		DiffRemoveForeground:  "#f7768e",
+		DiffRemoveBackground:  "#37222c",
+		DiffContextForeground: "#737aa2",
+		SyntaxKeyword:         "#bb9af7",
+		SyntaxString:          "#9ece6a",
+		SyntaxComment:         "#565f89",
+		SyntaxNumber:          "#ff9e64",
+		SyntaxType:            "#2ac3de",
+		SyntaxFunction:        "#7aa2f7",
+	}
 }
 
 func CatppuccinTheme() Theme {
-	return Theme{Foreground: "#cdd6f4", Background: "#1e1e2e", FocusForeground: "#89b4fa"}
+	return Theme{
+		Foreground:            "#cdd6f4",
+		Background:            "#1e1e2e",
+		FocusForeground:       "#89b4fa",
+		SurfaceBackground:     "#242436",
+		PanelBackground:       "#313244",
+		ElevatedBackground:    "#45475a",
+		SelectionForeground:   "#1e1e2e",
+		SelectionBackground:   "#89b4fa",
+		SuccessForeground:     "#a6e3a1",
+		WarningForeground:     "#f9e2af",
+		InfoForeground:        "#89dceb",
+		DisabledForeground:    "#6c7086",
+		FocusBorderForeground: "#89b4fa",
+		ScrimColor:            "#11111b",
+		ScrimAlpha:            0.55,
+		DiffAddForeground:     "#a6e3a1",
+		DiffAddBackground:     "#25342e",
+		DiffRemoveForeground:  "#f38ba8",
+		DiffRemoveBackground:  "#3b242f",
+		DiffContextForeground: "#9399b2",
+		SyntaxKeyword:         "#cba6f7",
+		SyntaxString:          "#a6e3a1",
+		SyntaxComment:         "#6c7086",
+		SyntaxNumber:          "#fab387",
+		SyntaxType:            "#94e2d5",
+		SyntaxFunction:        "#89b4fa",
+	}
 }
 
 func DraculaTheme() Theme {
-	return Theme{Foreground: "#f8f8f2", Background: "#282a36", FocusForeground: "#bd93f9"}
+	return Theme{
+		Foreground:            "#f8f8f2",
+		Background:            "#282a36",
+		FocusForeground:       "#bd93f9",
+		SurfaceBackground:     "#2e303e",
+		PanelBackground:       "#343746",
+		ElevatedBackground:    "#44475a",
+		SelectionForeground:   "#282a36",
+		SelectionBackground:   "#bd93f9",
+		SuccessForeground:     "#50fa7b",
+		WarningForeground:     "#f1fa8c",
+		InfoForeground:        "#8be9fd",
+		DisabledForeground:    "#6272a4",
+		FocusBorderForeground: "#bd93f9",
+		ScrimColor:            "#15161e",
+		ScrimAlpha:            0.55,
+		DiffAddForeground:     "#50fa7b",
+		DiffAddBackground:     "#233a30",
+		DiffRemoveForeground:  "#ff5555",
+		DiffRemoveBackground:  "#40242c",
+		DiffContextForeground: "#6272a4",
+		SyntaxKeyword:         "#ff79c6",
+		SyntaxString:          "#f1fa8c",
+		SyntaxComment:         "#6272a4",
+		SyntaxNumber:          "#bd93f9",
+		SyntaxType:            "#8be9fd",
+		SyntaxFunction:        "#50fa7b",
+	}
 }
 
 func NordTheme() Theme {
-	return Theme{Foreground: "#d8dee9", Background: "#2e3440", FocusForeground: "#88c0d0"}
+	return Theme{
+		Foreground:            "#d8dee9",
+		Background:            "#2e3440",
+		FocusForeground:       "#88c0d0",
+		SurfaceBackground:     "#333a47",
+		PanelBackground:       "#3b4252",
+		ElevatedBackground:    "#434c5e",
+		SelectionForeground:   "#2e3440",
+		SelectionBackground:   "#88c0d0",
+		SuccessForeground:     "#a3be8c",
+		WarningForeground:     "#ebcb8b",
+		InfoForeground:        "#81a1c1",
+		DisabledForeground:    "#616e88",
+		FocusBorderForeground: "#88c0d0",
+		ScrimColor:            "#191d24",
+		ScrimAlpha:            0.55,
+		DiffAddForeground:     "#a3be8c",
+		DiffAddBackground:     "#2a3934",
+		DiffRemoveForeground:  "#bf616a",
+		DiffRemoveBackground:  "#3f2c33",
+		DiffContextForeground: "#7b88a1",
+		SyntaxKeyword:         "#81a1c1",
+		SyntaxString:          "#a3be8c",
+		SyntaxComment:         "#616e88",
+		SyntaxNumber:          "#b48ead",
+		SyntaxType:            "#8fbcbb",
+		SyntaxFunction:        "#88c0d0",
+	}
+}
+
+func ResolveThemeTokens(theme Theme) Theme {
+	defaults := DefaultTheme()
+	if theme.Foreground == "" {
+		theme.Foreground = defaults.Foreground
+	}
+	if theme.Background == "" {
+		theme.Background = defaults.Background
+	}
+	if theme.FocusForeground == "" {
+		theme.FocusForeground = defaults.FocusForeground
+	}
+	if theme.AccentForeground == "" {
+		theme.AccentForeground = theme.FocusForeground
+	}
+	if theme.MutedForeground == "" {
+		theme.MutedForeground = theme.Foreground
+	}
+	if theme.BorderForeground == "" {
+		theme.BorderForeground = theme.Foreground
+	}
+	if theme.ErrorForeground == "" {
+		theme.ErrorForeground = theme.Foreground
+	}
+	if theme.SurfaceBackground == "" {
+		theme.SurfaceBackground = theme.Background
+	}
+	if theme.PanelBackground == "" {
+		theme.PanelBackground = theme.SurfaceBackground
+	}
+	if theme.ElevatedBackground == "" {
+		theme.ElevatedBackground = theme.PanelBackground
+	}
+	if theme.SelectionForeground == "" {
+		theme.SelectionForeground = theme.Background
+	}
+	if theme.SelectionBackground == "" {
+		theme.SelectionBackground = theme.FocusForeground
+	}
+	if theme.SuccessForeground == "" {
+		theme.SuccessForeground = defaults.SuccessForeground
+	}
+	if theme.WarningForeground == "" {
+		theme.WarningForeground = defaults.WarningForeground
+	}
+	if theme.InfoForeground == "" {
+		theme.InfoForeground = theme.AccentForeground
+	}
+	if theme.DisabledForeground == "" {
+		theme.DisabledForeground = theme.MutedForeground
+	}
+	if theme.FocusBorderForeground == "" {
+		theme.FocusBorderForeground = theme.FocusForeground
+	}
+	if theme.ScrimColor == "" {
+		theme.ScrimColor = defaults.ScrimColor
+	}
+	if !Finite(theme.ScrimAlpha) || theme.ScrimAlpha <= 0 {
+		theme.ScrimAlpha = defaults.ScrimAlpha
+	} else if theme.ScrimAlpha > 1 {
+		theme.ScrimAlpha = 1
+	}
+	if theme.DiffAddForeground == "" {
+		theme.DiffAddForeground = theme.SuccessForeground
+	}
+	if theme.DiffAddBackground == "" {
+		theme.DiffAddBackground = defaults.DiffAddBackground
+	}
+	if theme.DiffRemoveForeground == "" {
+		theme.DiffRemoveForeground = theme.ErrorForeground
+	}
+	if theme.DiffRemoveBackground == "" {
+		theme.DiffRemoveBackground = defaults.DiffRemoveBackground
+	}
+	if theme.DiffContextForeground == "" {
+		theme.DiffContextForeground = theme.MutedForeground
+	}
+	if theme.SyntaxKeyword == "" {
+		theme.SyntaxKeyword = theme.AccentForeground
+	}
+	if theme.SyntaxString == "" {
+		theme.SyntaxString = theme.SuccessForeground
+	}
+	if theme.SyntaxComment == "" {
+		theme.SyntaxComment = theme.MutedForeground
+	}
+	if theme.SyntaxNumber == "" {
+		theme.SyntaxNumber = theme.WarningForeground
+	}
+	if theme.SyntaxType == "" {
+		theme.SyntaxType = theme.InfoForeground
+	}
+	if theme.SyntaxFunction == "" {
+		theme.SyntaxFunction = theme.FocusForeground
+	}
+	return theme
 }
 
 type HostEvent struct {

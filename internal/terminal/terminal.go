@@ -62,29 +62,7 @@ func (c *OSC52Clipboard) Write(text string) error {
 }
 
 func ResolveThemeTokens(theme core.Theme) core.Theme {
-	defaults := core.DefaultTheme()
-	if theme.Foreground == "" {
-		theme.Foreground = defaults.Foreground
-	}
-	if theme.Background == "" {
-		theme.Background = defaults.Background
-	}
-	if theme.FocusForeground == "" {
-		theme.FocusForeground = defaults.FocusForeground
-	}
-	if theme.AccentForeground == "" {
-		theme.AccentForeground = theme.FocusForeground
-	}
-	if theme.MutedForeground == "" {
-		theme.MutedForeground = theme.Foreground
-	}
-	if theme.BorderForeground == "" {
-		theme.BorderForeground = theme.Foreground
-	}
-	if theme.ErrorForeground == "" {
-		theme.ErrorForeground = theme.Foreground
-	}
-	return theme
+	return core.ResolveThemeTokens(theme)
 }
 
 func ResolveThemeStyle(theme core.Theme, fgOverride, bgOverride string, bold, focused bool) tcell.Style {

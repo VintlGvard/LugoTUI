@@ -64,6 +64,47 @@ func TestBorderGlyphsAndThemePresets(t *testing.T) {
 		if th.Foreground == "" || th.Background == "" || th.FocusForeground == "" {
 			t.Fatalf("theme preset %d has empty color: %+v", i, th)
 		}
+		resolved := ResolveThemeTokens(th)
+		for _, tok := range []string{
+			resolved.Foreground, resolved.Background, resolved.FocusForeground,
+			resolved.AccentForeground, resolved.MutedForeground, resolved.BorderForeground, resolved.ErrorForeground,
+			resolved.SurfaceBackground, resolved.PanelBackground, resolved.ElevatedBackground,
+			resolved.SelectionForeground, resolved.SelectionBackground,
+			resolved.SuccessForeground, resolved.WarningForeground, resolved.InfoForeground, resolved.DisabledForeground,
+			resolved.FocusBorderForeground, resolved.ScrimColor,
+			resolved.DiffAddForeground, resolved.DiffAddBackground, resolved.DiffRemoveForeground, resolved.DiffRemoveBackground, resolved.DiffContextForeground,
+			resolved.SyntaxKeyword, resolved.SyntaxString, resolved.SyntaxComment, resolved.SyntaxNumber, resolved.SyntaxType, resolved.SyntaxFunction,
+		} {
+			if tok == "" {
+				t.Fatalf("theme preset %d has unresolved empty token: %+v", i, resolved)
+			}
+		}
+		if resolved.ScrimAlpha <= 0 || resolved.ScrimAlpha > 1 {
+			t.Fatalf("theme preset %d invalid ScrimAlpha %v", i, resolved.ScrimAlpha)
+		}
+	}
+
+	legacy := Theme{
+		Foreground:       "#eeeeee",
+		Background:       "#111111",
+		FocusForeground:  "#00aaff",
+		AccentForeground: "#ffaa00",
+		MutedForeground:  "#777777",
+		BorderForeground: "#444444",
+		ErrorForeground:  "#ff3333",
+	}
+	resolvedLegacy := ResolveThemeTokens(legacy)
+	if resolvedLegacy != ResolveThemeTokens(legacy) {
+		t.Fatal("ResolveThemeTokens must be deterministic and comparable")
+	}
+	if resolvedLegacy.SurfaceBackground != "#111111" || resolvedLegacy.FocusBorderForeground != "#00aaff" ||
+		resolvedLegacy.DisabledForeground != "#777777" || resolvedLegacy.DiffRemoveForeground != "#ff3333" ||
+		resolvedLegacy.ScrimColor == "" || resolvedLegacy.ScrimAlpha != DefaultTheme().ScrimAlpha {
+		t.Fatalf("unexpected legacy theme fallback: %+v", resolvedLegacy)
+	}
+	clamped := ResolveThemeTokens(Theme{ScrimAlpha: 2.5})
+	if clamped.ScrimAlpha != 1 {
+		t.Fatalf("expected ScrimAlpha clamped to 1, got %v", clamped.ScrimAlpha)
 	}
 }
 
