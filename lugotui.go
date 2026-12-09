@@ -46,6 +46,7 @@ type (
 	CursorCanvas      = tui.CursorCanvas
 	ClusterCanvas     = tui.ClusterCanvas
 	BlendCanvas       = tui.BlendCanvas
+	Surface           = tui.Surface
 	ReservedKeys      = tui.ReservedKeys
 	NodeJSON          = tui.NodeJSON
 	ProtocolError     = tui.ProtocolError
@@ -127,6 +128,7 @@ var (
 	BorderLeft           = tui.BorderLeft
 	BorderAll            = tui.BorderAll
 	BorderNone           = tui.BorderNone
+	NewSurface           = tui.NewSurface
 	Demo                 = tui.Demo
 	ErrorCode            = tui.ErrorCode
 	WithAppFile          = tui.WithAppFile

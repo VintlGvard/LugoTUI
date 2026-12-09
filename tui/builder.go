@@ -2,6 +2,7 @@ package tui
 
 import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/render"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
@@ -27,6 +28,12 @@ type CursorCanvas = terminal.CursorCanvas
 type ClusterCanvas = terminal.ClusterCanvas
 
 type BlendCanvas = terminal.BlendCanvas
+
+type Surface = render.Surface
+
+func NewSurface(w, h int) *Surface {
+	return render.NewSurface(w, h)
+}
 
 type CursorStyle = core.CursorStyle
 

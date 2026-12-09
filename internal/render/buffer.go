@@ -87,48 +87,165 @@ func (cb *CellBuffer) Begin(s tcell.Screen, w, h int) {
 	}
 }
 
-func (cb *CellBuffer) PutCellWidth(x, y int, mainc rune, comb string, w int, st tcell.Style) {
-	if x < 0 || x >= cb.w || y < 0 || y >= cb.h {
-		return
+func putCellWidthInSlice(cells []DiffCell, bw, bh, x, y int, mainc rune, comb string, w int, st tcell.Style) bool {
+	if x < 0 || x >= bw || y < 0 || y >= bh {
+		return false
 	}
 	if w < 1 {
 		w = 1
 	}
-	idx := y*cb.w + x
-	if cb.back[idx].continuation && x > 0 {
-		cb.back[idx-1] = DiffCell{mainc: ' ', width: 1, style: cb.back[idx-1].style}
+	idx := y*bw + x
+	if cells[idx].continuation && x > 0 {
+		cells[idx-1] = DiffCell{mainc: ' ', width: 1, style: cells[idx-1].style}
 	}
-	if cb.back[idx].width > 1 && x+1 < cb.w && cb.back[idx+1].continuation {
-		cb.back[idx+1] = DiffCell{mainc: ' ', width: 1, style: cb.back[idx+1].style}
+	if cells[idx].width > 1 && x+1 < bw && cells[idx+1].continuation {
+		cells[idx+1] = DiffCell{mainc: ' ', width: 1, style: cells[idx+1].style}
 	}
-	if w > 1 && x+1 < cb.w {
-		if cb.back[idx+1].width > 1 && x+2 < cb.w && cb.back[idx+2].continuation {
-			cb.back[idx+2] = DiffCell{mainc: ' ', width: 1, style: cb.back[idx+2].style}
+	if w > 1 && x+1 < bw {
+		if cells[idx+1].width > 1 && x+2 < bw && cells[idx+2].continuation {
+			cells[idx+2] = DiffCell{mainc: ' ', width: 1, style: cells[idx+2].style}
 		}
-		cb.back[idx+1] = DiffCell{continuation: true, style: st}
+		cells[idx+1] = DiffCell{continuation: true, style: st}
 	}
-	cb.back[idx] = DiffCell{mainc: mainc, comb: comb, width: w, style: st}
+	cells[idx] = DiffCell{mainc: mainc, comb: comb, width: w, style: st}
+	return true
+}
+
+func fillRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, ch rune, st tcell.Style) bool {
+	x0, y0 := max(0, r.X), max(0, r.Y)
+	x1, y1 := min(bw, r.X+r.W), min(bh, r.Y+r.H)
+	if x0 >= x1 || y0 >= y1 {
+		return false
+	}
+	cell := DiffCell{mainc: ch, width: 1, style: st}
+	for y := y0; y < y1; y++ {
+		row := y * bw
+		if x0 > 0 && cells[row+x0].continuation {
+			cells[row+x0-1] = DiffCell{mainc: ' ', width: 1, style: cells[row+x0-1].style}
+		}
+		if x1 < bw && cells[row+x1].continuation {
+			cells[row+x1] = DiffCell{mainc: ' ', width: 1, style: cells[row+x1].style}
+		}
+		for x := x0; x < x1; x++ {
+			cells[row+x] = cell
+		}
+	}
+	return true
+}
+
+func dimRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, amount float64, cap terminal.CapabilityProfile) bool {
+	a, ok := normalizeAlpha(amount)
+	if !ok {
+		return false
+	}
+	x0, y0 := max(0, r.X), max(0, r.Y)
+	x1, y1 := min(bw, r.X+r.W), min(bh, r.Y+r.H)
+	if x0 >= x1 || y0 >= y1 {
+		return false
+	}
+	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+	factor := 1 - a
+	for y := y0; y < y1; y++ {
+		row := y * bw
+		for x := x0; x < x1; x++ {
+			cell := &cells[row+x]
+			if lowColor {
+				cell.style = cell.style.Dim(true)
+				continue
+			}
+			fg, bg, _ := cell.style.Decompose()
+			applied := false
+			if fg != tcell.ColorDefault && fg != tcell.ColorReset {
+				if fr, fg0, fb := fg.RGB(); fr >= 0 {
+					cell.style = cell.style.Foreground(terminal.QuantizeRGB(
+						scaleColorComponent(fr, factor),
+						scaleColorComponent(fg0, factor),
+						scaleColorComponent(fb, factor),
+						cap,
+					))
+					applied = true
+				}
+			}
+			if bg != tcell.ColorDefault && bg != tcell.ColorReset {
+				if br, bg0, bb := bg.RGB(); br >= 0 {
+					cell.style = cell.style.Background(terminal.QuantizeRGB(
+						scaleColorComponent(br, factor),
+						scaleColorComponent(bg0, factor),
+						scaleColorComponent(bb, factor),
+						cap,
+					))
+					applied = true
+				}
+			}
+			if !applied || fg == tcell.ColorDefault {
+				cell.style = cell.style.Dim(true)
+			}
+		}
+	}
+	return true
+}
+
+func blendRectInSlice(cells []DiffCell, bw, bh int, r core.Rect, tint tcell.Color, alpha float64, cap terminal.CapabilityProfile) bool {
+	a, ok := normalizeAlpha(alpha)
+	if !ok {
+		return false
+	}
+	x0, y0 := max(0, r.X), max(0, r.Y)
+	x1, y1 := min(bw, r.X+r.W), min(bh, r.Y+r.H)
+	if x0 >= x1 || y0 >= y1 {
+		return false
+	}
+	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
+	tr, tg, tb := tint.RGB()
+	if lowColor || tr < 0 {
+		return dimRectInSlice(cells, bw, bh, r, a, cap)
+	}
+	for y := y0; y < y1; y++ {
+		row := y * bw
+		for x := x0; x < x1; x++ {
+			cell := &cells[row+x]
+			fg, bg, _ := cell.style.Decompose()
+			if fg != tcell.ColorDefault && fg != tcell.ColorReset {
+				if fr, fg0, fb := fg.RGB(); fr >= 0 {
+					cell.style = cell.style.Foreground(terminal.QuantizeRGB(
+						blendColorComponent(fr, tr, a),
+						blendColorComponent(fg0, tg, a),
+						blendColorComponent(fb, tb, a),
+						cap,
+					))
+				} else {
+					cell.style = cell.style.Dim(true)
+				}
+			} else {
+				cell.style = cell.style.Dim(true)
+			}
+			if bg != tcell.ColorDefault && bg != tcell.ColorReset {
+				if br, bg0, bb := bg.RGB(); br >= 0 {
+					cell.style = cell.style.Background(terminal.QuantizeRGB(
+						blendColorComponent(br, tr, a),
+						blendColorComponent(bg0, tg, a),
+						blendColorComponent(bb, tb, a),
+						cap,
+					))
+				}
+			}
+		}
+	}
+	return true
+}
+
+func (cb *CellBuffer) PutCellWidth(x, y int, mainc rune, comb string, w int, st tcell.Style) {
+	if cb == nil {
+		return
+	}
+	putCellWidthInSlice(cb.back, cb.w, cb.h, x, y, mainc, comb, w, st)
 }
 
 func (cb *CellBuffer) FillRect(r core.Rect, st tcell.Style) {
-	x0, y0 := max(0, r.X), max(0, r.Y)
-	x1, y1 := min(cb.w, r.X+r.W), min(cb.h, r.Y+r.H)
-	if x0 >= x1 || y0 >= y1 {
+	if cb == nil {
 		return
 	}
-	cell := DiffCell{mainc: ' ', width: 1, style: st}
-	for y := y0; y < y1; y++ {
-		row := y * cb.w
-		if x0 > 0 && cb.back[row+x0].continuation {
-			cb.back[row+x0-1] = DiffCell{mainc: ' ', width: 1, style: cb.back[row+x0-1].style}
-		}
-		if x1 < cb.w && cb.back[row+x1].continuation {
-			cb.back[row+x1] = DiffCell{mainc: ' ', width: 1, style: cb.back[row+x1].style}
-		}
-		for x := x0; x < x1; x++ {
-			cb.back[row+x] = cell
-		}
-	}
+	fillRectInSlice(cb.back, cb.w, cb.h, r, ' ', st)
 }
 
 func (cb *CellBuffer) SetContent(x, y int, mainc rune, combc []rune, style tcell.Style) {
@@ -167,105 +284,17 @@ func blendColorComponent(orig, tint int32, alpha float64) int32 {
 }
 
 func (cb *CellBuffer) DimRect(r core.Rect, amount float64) {
-	a, ok := normalizeAlpha(amount)
-	if !ok || cb == nil {
+	if cb == nil {
 		return
 	}
-	x0, y0 := max(0, r.X), max(0, r.Y)
-	x1, y1 := min(cb.w, r.X+r.W), min(cb.h, r.Y+r.H)
-	if x0 >= x1 || y0 >= y1 {
-		return
-	}
-	cap := cb.Capabilities()
-	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
-	factor := 1 - a
-	for y := y0; y < y1; y++ {
-		row := y * cb.w
-		for x := x0; x < x1; x++ {
-			cell := &cb.back[row+x]
-			if lowColor {
-				cell.style = cell.style.Dim(true)
-				continue
-			}
-			fg, bg, _ := cell.style.Decompose()
-			applied := false
-			if fg != tcell.ColorDefault && fg != tcell.ColorReset {
-				if fr, fg0, fb := fg.RGB(); fr >= 0 {
-					cell.style = cell.style.Foreground(terminal.QuantizeRGB(
-						scaleColorComponent(fr, factor),
-						scaleColorComponent(fg0, factor),
-						scaleColorComponent(fb, factor),
-						cap,
-					))
-					applied = true
-				}
-			}
-			if bg != tcell.ColorDefault && bg != tcell.ColorReset {
-				if br, bg0, bb := bg.RGB(); br >= 0 {
-					cell.style = cell.style.Background(terminal.QuantizeRGB(
-						scaleColorComponent(br, factor),
-						scaleColorComponent(bg0, factor),
-						scaleColorComponent(bb, factor),
-						cap,
-					))
-					applied = true
-				}
-			}
-			if !applied || fg == tcell.ColorDefault {
-				cell.style = cell.style.Dim(true)
-			}
-		}
-	}
+	dimRectInSlice(cb.back, cb.w, cb.h, r, amount, cb.Capabilities())
 }
 
 func (cb *CellBuffer) BlendRect(r core.Rect, tint tcell.Color, alpha float64) {
-	a, ok := normalizeAlpha(alpha)
-	if !ok || cb == nil {
+	if cb == nil {
 		return
 	}
-	x0, y0 := max(0, r.X), max(0, r.Y)
-	x1, y1 := min(cb.w, r.X+r.W), min(cb.h, r.Y+r.H)
-	if x0 >= x1 || y0 >= y1 {
-		return
-	}
-	cap := cb.Capabilities()
-	lowColor := cap.NoColor || (!cap.TrueColor && (!cap.Known || cap.Colors <= 16))
-	tr, tg, tb := tint.RGB()
-	if lowColor || tr < 0 {
-		cb.DimRect(r, a)
-		return
-	}
-	for y := y0; y < y1; y++ {
-		row := y * cb.w
-		for x := x0; x < x1; x++ {
-			cell := &cb.back[row+x]
-			fg, bg, _ := cell.style.Decompose()
-			if fg != tcell.ColorDefault && fg != tcell.ColorReset {
-				if fr, fg0, fb := fg.RGB(); fr >= 0 {
-					cell.style = cell.style.Foreground(terminal.QuantizeRGB(
-						blendColorComponent(fr, tr, a),
-						blendColorComponent(fg0, tg, a),
-						blendColorComponent(fb, tb, a),
-						cap,
-					))
-				} else {
-					cell.style = cell.style.Dim(true)
-				}
-			} else {
-				cell.style = cell.style.Dim(true)
-			}
-			if bg != tcell.ColorDefault && bg != tcell.ColorReset {
-				if br, bg0, bb := bg.RGB(); br >= 0 {
-					cell.style = cell.style.Background(terminal.QuantizeRGB(
-						blendColorComponent(br, tr, a),
-						blendColorComponent(bg0, tg, a),
-						blendColorComponent(bb, tb, a),
-						cap,
-					))
-				}
-			}
-		}
-	}
+	blendRectInSlice(cb.back, cb.w, cb.h, r, tint, alpha, cb.Capabilities())
 }
 
 func (cb *CellBuffer) Flush(s tcell.Screen) bool {
