@@ -20,6 +20,7 @@ type CellBuffer struct {
 	cursorVisible  bool
 	cursorX        int
 	cursorY        int
+	cursorStyle    tcell.CursorStyle
 	capabilities   terminal.CapabilityProfile
 	canvas         canvasImpl
 }
@@ -44,6 +45,7 @@ func (cb *CellBuffer) Invalidate() {
 	if cb != nil {
 		cb.forceAll = true
 		cb.hasCursorState = false
+		cb.cursorStyle = tcell.CursorStyleDefault
 	}
 }
 
@@ -74,6 +76,7 @@ func (cb *CellBuffer) Begin(s tcell.Screen, w, h int) {
 		}
 		cb.forceAll = true
 		cb.hasCursorState = false
+		cb.cursorStyle = tcell.CursorStyleDefault
 		s.Clear()
 	} else {
 		cb.forceAll = false
@@ -290,10 +293,23 @@ func (cb *CellBuffer) Flush(s tcell.Screen) bool {
 }
 
 func (cb *CellBuffer) SyncCursor(s tcell.Screen, visible bool, x, y int) bool {
-	changed := !cb.hasCursorState ||
+	return cb.SyncCursorWithStyle(s, visible, x, y, tcell.CursorStyleDefault, cb.Capabilities())
+}
+
+func (cb *CellBuffer) SyncCursorWithStyle(s tcell.Screen, visible bool, x, y int, style tcell.CursorStyle, cap terminal.CapabilityProfile) bool {
+	effectiveStyle := style
+	if !visible {
+		effectiveStyle = tcell.CursorStyleDefault
+	}
+	posChanged := !cb.hasCursorState ||
 		cb.cursorVisible != visible ||
 		(visible && (cb.cursorX != x || cb.cursorY != y))
+	styleChanged := cap.CursorStyle && (cb.cursorStyle != effectiveStyle)
+	changed := posChanged || styleChanged
 	if changed {
+		if styleChanged {
+			s.SetCursorStyle(effectiveStyle)
+		}
 		if visible {
 			s.ShowCursor(x, y)
 		} else {
@@ -303,6 +319,7 @@ func (cb *CellBuffer) SyncCursor(s tcell.Screen, visible bool, x, y int) bool {
 		cb.cursorVisible = visible
 		cb.cursorX = x
 		cb.cursorY = y
+		cb.cursorStyle = effectiveStyle
 	}
 	return changed
 }

@@ -96,11 +96,11 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "box", Category: "container", Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "backdrop", "focusable", "keymap", "on_key"}},
 	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key"}},
 	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
-	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed"}},
+	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed", "cursor_style"}},
 	{Type: "custom", Category: "primitive", Props: []string{"focusable", "keymap", "on_key"}},
 	{Type: "filepicker", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_navigate"}, Props: []string{"items", "source", "current_dir", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "show_size", "show_permissions", "selected", "on_select", "on_change", "on_navigate"}},
 	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
-	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "echo", "echo_character", "char_limit", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "on_change", "on_submit"}},
+	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "echo", "echo_character", "char_limit", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "query", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change"}},
 	{Type: "overlay", Category: "container", Props: []string{"padding", "margin", "keymap", "on_key"}},
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
@@ -112,7 +112,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
 	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
-	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "char_limit", "line_numbers", "cursor_mode", "cursor_blink_speed", "cursor_char", "on_change", "on_submit"}},
+	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "char_limit", "line_numbers", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "branch_indent", "show_icons", "spatial_nav", "on_select", "on_change"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "spatial_nav", "on_change"}},
@@ -233,6 +233,22 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 		if total != nil {
 			*total += len(us)
+		}
+	case "cursor_style":
+		var cs string
+		switch x := v.(type) {
+		case CursorStyle:
+			cs = string(x)
+		case string:
+			cs = x
+		default:
+			return errors.New("cursor_style must be string")
+		}
+		if cs != "" && !ValidCursorStyle(cs) {
+			return fmt.Errorf("invalid cursor_style %q", cs)
+		}
+		if total != nil {
+			*total += len(cs)
 		}
 	case "style":
 		switch x := v.(type) {

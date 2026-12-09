@@ -24,6 +24,64 @@ func visibleEditorRange(positions [][2]int, scroll, height int) (int, int) {
 	return start, max(start, end)
 }
 
+func activeModalScope(root *widgets.Node) *widgets.Node {
+	if root == nil || widgets.Flag(root, "hidden") {
+		return nil
+	}
+	scope := root
+	var walk func(*widgets.Node)
+	walk = func(n *widgets.Node) {
+		if n == nil || widgets.Flag(n, "hidden") {
+			return
+		}
+		if widgets.Flag(n, "modal") {
+			scope = n
+		}
+		for _, c := range widgets.SortedChildren(n) {
+			walk(c)
+		}
+	}
+	walk(root)
+	return scope
+}
+
+func nodeInSubtree(root, target *widgets.Node) bool {
+	if root == nil || target == nil {
+		return false
+	}
+	if root == target {
+		return true
+	}
+	for _, c := range root.Children {
+		if nodeInSubtree(c, target) {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveNodeCursorStyle(n *widgets.Node, defaultBlink bool) tcell.CursorStyle {
+	if n == nil || n.Props == nil {
+		return tcell.CursorStyleDefault
+	}
+	var cs core.CursorStyle
+	switch v := n.Props["cursor_style"].(type) {
+	case core.CursorStyle:
+		cs = v
+	case string:
+		cs = core.CursorStyle(v)
+	}
+	if cs == "" || cs == core.CursorDefault {
+		return tcell.CursorStyleDefault
+	}
+	mode := widgets.Str(n, "cursor_mode", widgets.Str(n, "mode", "blink"))
+	blink := defaultBlink
+	if mode != "" {
+		blink = mode == "blink"
+	}
+	return terminal.ResolveCursorStyle(cs, blink)
+}
+
 func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) {
 	cap := ctx.Capabilities
 	if !cap.Known && cap.Name == "" {
@@ -32,8 +90,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	cb.SetCapabilities(cap)
 	cb.Begin(s, w, h)
 	target := tcell.Screen(cb)
+	modalScope := activeModalScope(ctx.Root)
 	cursorVisible := false
 	cursorX, cursorY := -1, -1
+	cursorStyle := tcell.CursorStyleDefault
 	var paint func(*widgets.Node, tcell.Style)
 	paint = func(n *widgets.Node, bgStyle tcell.Style) {
 		if widgets.Flag(n, "hidden") || n.Clip.W == 0 || n.Clip.H == 0 {
@@ -142,6 +202,18 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				baseSt:  st,
 			}
 			n.CustomPaint(&cb.canvas)
+			if cb.canvas.cursorSet && !cb.canvas.cursorHidden && ctx.Focus == n.ID && n.ID != "" && nodeInSubtree(modalScope, n) {
+				gx, gy := cr.X+cb.canvas.cursorX, cr.Y+cb.canvas.cursorY
+				if gx >= clip.X && gx < clip.X+clip.W && gy >= clip.Y && gy < clip.Y+clip.H {
+					cursorVisible = true
+					cursorX, cursorY = gx, gy
+					if cb.canvas.cursorStyleSet {
+						cursorStyle = terminal.ResolveCursorStyle(cb.canvas.cursorStyle, true)
+					} else {
+						cursorStyle = resolveNodeCursorStyle(n, true)
+					}
+				}
+			}
 			cb.canvas.screen = nil
 			cb.canvas.cb = nil
 			for _, c := range widgets.SortedChildren(n) {
@@ -155,6 +227,19 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			def.Paint(target, n, ctx.Text(n), st, cr, clip)
 		}
 		if handled || collections.Paint(ctx, target, n, st, cr, clip) || primitives.Paint(ctx, target, n, st, cr, clip) {
+			if n.Type == "cursor" && ctx.Focus == n.ID && n.ID != "" && nodeInSubtree(modalScope, n) {
+				mode := widgets.Str(n, "mode", "blink")
+				if mode != "hidden" && mode != "hide" {
+					if cs := resolveNodeCursorStyle(n, true); cs != tcell.CursorStyleDefault {
+						p := primitives.EnsureState(ctx, n)
+						if (mode != "blink" || !p.CursorBlinked) && cr.X >= clip.X && cr.X < clip.X+clip.W && cr.Y >= clip.Y && cr.Y < clip.Y+clip.H {
+							cursorVisible = true
+							cursorX, cursorY = cr.X, cr.Y
+							cursorStyle = cs
+						}
+					}
+				}
+			}
 			for _, c := range widgets.SortedChildren(n) {
 				paint(c, st)
 			}
@@ -288,7 +373,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 					}
 					terminal.Put(target, x, y, suffix, st.Dim(true), clip)
 				}
-				if ctx.Focus == n.ID {
+				if ctx.Focus == n.ID && nodeInSubtree(modalScope, n) {
 					x, y := cr.X+pos[0], cr.Y+pos[1]
 					if n.Type == "input" {
 						x -= ws.Scroll
@@ -302,6 +387,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 							if mode != "blink" || !p.CursorBlinked {
 								cursorVisible = true
 								cursorX, cursorY = x, y
+								cursorStyle = resolveNodeCursorStyle(n, true)
 								if cch := widgets.Str(n, "cursor_char", ""); cch != "" {
 									terminal.Put(target, x, y, cch, st.Reverse(true), clip)
 								}
@@ -323,10 +409,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if cursorY == h-1 {
 			cursorVisible = false
 			cursorX, cursorY = -1, -1
+			cursorStyle = tcell.CursorStyleDefault
 		}
 	}
 	cellsChanged := cb.Flush(s)
-	cursorChanged := cb.SyncCursor(s, cursorVisible, cursorX, cursorY)
+	cursorChanged := cb.SyncCursorWithStyle(s, cursorVisible, cursorX, cursorY, cursorStyle, cap)
 	if cellsChanged || cursorChanged {
 		s.Show()
 	}

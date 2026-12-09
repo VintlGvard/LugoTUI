@@ -144,7 +144,7 @@ func ValidatePercentFormat(s string) error {
 
 func Validate(n *widgets.Node) error {
 	allowed := map[string]string{
-		"cursor":    " mode blink_speed char ",
+		"cursor":    " mode blink_speed char cursor_style ",
 		"spinner":   " frames preset interval running ",
 		"progress":  " percent animated duration gradient show_percentage fill empty percent_format ",
 		"paginator": " page per_page total mode active_dot inactive_dot on_change ",
@@ -152,7 +152,7 @@ func Validate(n *widgets.Node) error {
 		"stopwatch": " running reset_key interval format subsecond ",
 		"help":      " keys full separator ",
 	}
-	specialized := " frames preset interval running percent animated duration gradient show_percentage fill empty percent_format page per_page total mode active_dot inactive_dot reset_key on_timeout keys full separator blink_speed char format subsecond "
+	specialized := " frames preset interval running percent animated duration gradient show_percentage fill empty percent_format page per_page total mode active_dot inactive_dot reset_key on_timeout keys full separator blink_speed char cursor_style format subsecond "
 	for key := range n.Props {
 		if strings.Contains(specialized, " "+key+" ") && !strings.Contains(allowed[n.Type], " "+key+" ") {
 			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: fmt.Errorf("property unsupported by %s", n.Type)}
@@ -262,6 +262,20 @@ func Validate(n *widgets.Node) error {
 			s, ok := v.(string)
 			if !ok || (len(text.Graphemes(s)) > 1) || strings.ContainsAny(s, "\r\n\t") {
 				return fail("char", "must be at most one grapheme")
+			}
+		}
+		if v, exists := n.Props["cursor_style"]; exists {
+			var cs string
+			switch x := v.(type) {
+			case core.CursorStyle:
+				cs = string(x)
+			case string:
+				cs = x
+			default:
+				return fail("cursor_style", "must be string")
+			}
+			if cs != "" && !core.ValidCursorStyle(cs) {
+				return fail("cursor_style", "invalid cursor_style")
 			}
 		}
 	}

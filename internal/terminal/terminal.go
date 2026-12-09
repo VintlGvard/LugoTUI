@@ -77,6 +77,40 @@ func (c *OSC52Clipboard) Write(text string) error {
 	return nil
 }
 
+func ResolveCursorStyle(style core.CursorStyle, blink bool) tcell.CursorStyle {
+	switch core.CursorStyle(strings.ToLower(string(style))) {
+	case core.CursorBlock:
+		if blink {
+			return tcell.CursorStyleBlinkingBlock
+		}
+		return tcell.CursorStyleSteadyBlock
+	case core.CursorBar:
+		if blink {
+			return tcell.CursorStyleBlinkingBar
+		}
+		return tcell.CursorStyleSteadyBar
+	case core.CursorUnderline:
+		if blink {
+			return tcell.CursorStyleBlinkingUnderline
+		}
+		return tcell.CursorStyleSteadyUnderline
+	case core.CursorBlinkingBlock:
+		return tcell.CursorStyleBlinkingBlock
+	case core.CursorSteadyBlock:
+		return tcell.CursorStyleSteadyBlock
+	case core.CursorBlinkingBar:
+		return tcell.CursorStyleBlinkingBar
+	case core.CursorSteadyBar:
+		return tcell.CursorStyleSteadyBar
+	case core.CursorBlinkingUnderline:
+		return tcell.CursorStyleBlinkingUnderline
+	case core.CursorSteadyUnderline:
+		return tcell.CursorStyleSteadyUnderline
+	default:
+		return tcell.CursorStyleDefault
+	}
+}
+
 func ResolveThemeTokens(theme core.Theme) core.Theme {
 	return core.ResolveThemeTokens(theme)
 }
@@ -347,6 +381,7 @@ func (l *SessionLedger) Restore(s tcell.Screen) {
 	if s == nil {
 		return
 	}
+	s.SetCursorStyle(tcell.CursorStyleDefault)
 	s.HideCursor()
 	s.DisableMouse()
 	s.DisablePaste()

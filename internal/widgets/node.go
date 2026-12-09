@@ -740,17 +740,18 @@ func (n *Node) Items(items ...string) *Node {
 	return n.Prop("items", arr)
 }
 
-func (n *Node) Selected(idx int) *Node       { return n.Prop("selected", idx) }
-func (n *Node) Running(v bool) *Node         { return n.Prop("running", v) }
-func (n *Node) Percent(p float64) *Node      { return n.Prop("percent", p) }
-func (n *Node) ShowPercentage(v bool) *Node  { return n.Prop("show_percentage", v) }
-func (n *Node) ShowHeader(v bool) *Node      { return n.Prop("show_header", v) }
-func (n *Node) ShowLineNumbers(v bool) *Node { return n.Prop("show_line_numbers", v) }
-func (n *Node) SoftWrap(v bool) *Node        { return n.Prop("soft_wrap", v) }
-func (n *Node) Mode(mode string) *Node       { return n.Prop("mode", mode) }
-func (n *Node) Preset(preset string) *Node   { return n.Prop("preset", preset) }
-func (n *Node) Duration(ms int) *Node        { return n.Prop("duration", ms) }
-func (n *Node) Interval(ms int) *Node        { return n.Prop("interval", ms) }
+func (n *Node) Selected(idx int) *Node               { return n.Prop("selected", idx) }
+func (n *Node) Running(v bool) *Node                 { return n.Prop("running", v) }
+func (n *Node) Percent(p float64) *Node              { return n.Prop("percent", p) }
+func (n *Node) ShowPercentage(v bool) *Node          { return n.Prop("show_percentage", v) }
+func (n *Node) ShowHeader(v bool) *Node              { return n.Prop("show_header", v) }
+func (n *Node) ShowLineNumbers(v bool) *Node         { return n.Prop("show_line_numbers", v) }
+func (n *Node) SoftWrap(v bool) *Node                { return n.Prop("soft_wrap", v) }
+func (n *Node) CursorStyle(s core.CursorStyle) *Node { return n.Prop("cursor_style", s) }
+func (n *Node) Mode(mode string) *Node               { return n.Prop("mode", mode) }
+func (n *Node) Preset(preset string) *Node           { return n.Prop("preset", preset) }
+func (n *Node) Duration(ms int) *Node                { return n.Prop("duration", ms) }
+func (n *Node) Interval(ms int) *Node                { return n.Prop("interval", ms) }
 
 func (n *Node) Scope(scope string) *Node {
 	if n == nil || scope == "" {
