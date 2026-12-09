@@ -358,6 +358,10 @@ func StyleFromMap(m map[string]any) (Style, error) {
 			s = s.Reset()
 		}
 	}
+	var hasUnderline bool
+	var underlineVal bool
+	var hasUnderlineStyle bool
+	var underlineStyleVal UnderlineStyle
 	for k, v := range m {
 		switch k {
 		case "reset":
@@ -396,7 +400,8 @@ func StyleFromMap(m map[string]any) (Style, error) {
 			if !ok {
 				return Style{}, fmt.Errorf("style.underline must be boolean")
 			}
-			s = s.Underline(b)
+			hasUnderline = true
+			underlineVal = b
 		case "underline_style":
 			var us string
 			switch x := v.(type) {
@@ -411,7 +416,8 @@ func StyleFromMap(m map[string]any) (Style, error) {
 				return Style{}, fmt.Errorf("invalid underline_style %q", us)
 			}
 			if us != "" {
-				s = s.UnderlineStyle(UnderlineStyle(us))
+				hasUnderlineStyle = true
+				underlineStyleVal = UnderlineStyle(us)
 			}
 		case "underline_color":
 			str, ok := v.(string)
@@ -445,6 +451,12 @@ func StyleFromMap(m map[string]any) (Style, error) {
 		default:
 			return Style{}, fmt.Errorf("unknown style property %q", k)
 		}
+	}
+	if hasUnderline {
+		s = s.Underline(underlineVal)
+	}
+	if hasUnderlineStyle {
+		s = s.UnderlineStyle(underlineStyleVal)
 	}
 	return s, nil
 }

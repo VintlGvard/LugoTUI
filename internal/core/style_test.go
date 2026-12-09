@@ -167,3 +167,35 @@ func TestStyleValidationAndPropsMerge(t *testing.T) {
 		t.Fatalf("unexpected cloned style: %#v", cloned)
 	}
 }
+
+func TestStyleFromMapUnderlinePrecedenceDeterministic(t *testing.T) {
+	for i := 0; i < 64; i++ {
+		stCurly, err := StyleFromMap(map[string]any{
+			"underline":       false,
+			"underline_style": "curly",
+		})
+		if err != nil {
+			t.Fatalf("iteration %d curly failed: %v", i, err)
+		}
+		if us, ok := stCurly.GetUnderlineStyle(); !ok || us != UnderlineCurly {
+			t.Fatalf("iteration %d: expected underline_style=%q ok=true, got %q ok=%v", i, UnderlineCurly, us, ok)
+		}
+		if u, ok := stCurly.IsUnderline(); !ok || !u {
+			t.Fatalf("iteration %d: expected underline=true ok=true, got %v ok=%v", i, u, ok)
+		}
+
+		stNone, err := StyleFromMap(map[string]any{
+			"underline":       true,
+			"underline_style": "none",
+		})
+		if err != nil {
+			t.Fatalf("iteration %d none failed: %v", i, err)
+		}
+		if us, ok := stNone.GetUnderlineStyle(); !ok || us != UnderlineNone {
+			t.Fatalf("iteration %d: expected underline_style=%q ok=true, got %q ok=%v", i, UnderlineNone, us, ok)
+		}
+		if u, ok := stNone.IsUnderline(); !ok || u {
+			t.Fatalf("iteration %d: expected underline=false ok=true, got %v ok=%v", i, u, ok)
+		}
+	}
+}
