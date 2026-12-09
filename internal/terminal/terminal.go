@@ -348,12 +348,18 @@ func DetectCapabilitiesWithEnv(s tcell.Screen, lookup func(string) (string, bool
 	}
 }
 
+const (
+	SyncOutputBegin = "\x1b[?2026h"
+	SyncOutputEnd   = "\x1b[?2026l"
+)
+
 type SessionLedger struct {
-	AltScreen    bool
-	MouseEnabled bool
-	PasteEnabled bool
-	Restored     bool
-	RestoreCalls int
+	AltScreen         bool
+	MouseEnabled      bool
+	PasteEnabled      bool
+	SyncOutputEnabled bool
+	Restored          bool
+	RestoreCalls      int
 }
 
 func (l *SessionLedger) Start(s tcell.Screen, mouse, paste, altScreen bool) {
@@ -361,6 +367,7 @@ func (l *SessionLedger) Start(s tcell.Screen, mouse, paste, altScreen bool) {
 		return
 	}
 	l.AltScreen = altScreen
+	l.SyncOutputEnabled = altScreen && DetectCapabilities(s).SyncOutput
 	l.Restored = false
 	if mouse {
 		s.EnableMouse(tcell.MouseDragEvents)
@@ -380,6 +387,11 @@ func (l *SessionLedger) Restore(s tcell.Screen) {
 	l.RestoreCalls++
 	if s == nil {
 		return
+	}
+	if l.SyncOutputEnabled {
+		if tty, ok := s.Tty(); ok && tty != nil {
+			_, _ = io.WriteString(tty, SyncOutputEnd)
+		}
 	}
 	s.SetCursorStyle(tcell.CursorStyleDefault)
 	s.HideCursor()

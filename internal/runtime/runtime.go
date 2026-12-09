@@ -225,6 +225,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Focus = r.Focus
 	ctx.Revision = r.Revision
 	ctx.AnimationRevision = r.AnimationRevision
+	ctx.Inline = r.Inline
 	ctx.Clipboard = r.Clipboard
 }
 

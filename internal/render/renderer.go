@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 
@@ -415,6 +416,19 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	cellsChanged := cb.Flush(s)
 	cursorChanged := cb.SyncCursorWithStyle(s, cursorVisible, cursorX, cursorY, cursorStyle, cap)
 	if cellsChanged || cursorChanged {
-		s.Show()
+		showScreen(s, cellsChanged && !ctx.Inline && cap.SyncOutput)
 	}
+}
+
+func showScreen(s tcell.Screen, sync bool) {
+	if sync && s != nil {
+		if tty, ok := s.Tty(); ok && tty != nil {
+			if _, err := io.WriteString(tty, terminal.SyncOutputBegin); err == nil {
+				defer func() {
+					_, _ = io.WriteString(tty, terminal.SyncOutputEnd)
+				}()
+			}
+		}
+	}
+	s.Show()
 }
