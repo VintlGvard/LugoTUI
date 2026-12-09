@@ -456,22 +456,33 @@ func (n *Node) OnPaste(pasteFn func(text string) bool) *Node {
 	return n
 }
 
-func (n *Node) FG(color string) *Node        { return n.Prop("fg", color) }
-func (n *Node) BG(color string) *Node        { return n.Prop("bg", color) }
-func (n *Node) Color(fg, bg string) *Node    { return n.Prop("fg", fg).Prop("bg", bg) }
-func (n *Node) Bold(v bool) *Node            { return n.Prop("bold", v) }
-func (n *Node) Align(align string) *Node     { return n.Prop("align", align) }
-func (n *Node) Justify(justify string) *Node { return n.Prop("justify", justify) }
-func (n *Node) Hidden(v bool) *Node          { return n.Prop("hidden", v) }
-func (n *Node) Disabled(v bool) *Node        { return n.Prop("disabled", v) }
-func (n *Node) Modal(v bool) *Node           { return n.Prop("modal", v) }
-func (n *Node) Backdrop(mode string) *Node   { return n.Prop("backdrop", mode) }
-func (n *Node) CloseOnEsc(v bool) *Node      { return n.Prop("close_on_esc", v) }
-func (n *Node) ZIndex(z int) *Node           { return n.Prop("z_index", z) }
-func (n *Node) Top(v int) *Node              { return n.Prop("top", v) }
-func (n *Node) Right(v int) *Node            { return n.Prop("right", v) }
-func (n *Node) Bottom(v int) *Node           { return n.Prop("bottom", v) }
-func (n *Node) Left(v int) *Node             { return n.Prop("left", v) }
+func (n *Node) FG(color string) *Node     { return n.Prop("fg", color) }
+func (n *Node) BG(color string) *Node     { return n.Prop("bg", color) }
+func (n *Node) Color(fg, bg string) *Node { return n.Prop("fg", fg).Prop("bg", bg) }
+func (n *Node) Style(s core.Style) *Node  { return n.Prop("style", s) }
+func (n *Node) Bold(v bool) *Node         { return n.Prop("bold", v) }
+func (n *Node) Dim(v bool) *Node          { return n.Prop("dim", v) }
+func (n *Node) Italic(v bool) *Node       { return n.Prop("italic", v) }
+func (n *Node) Underline(v bool) *Node    { return n.Prop("underline", v) }
+func (n *Node) UnderlineStyle(s core.UnderlineStyle) *Node {
+	return n.Prop("underline_style", s)
+}
+func (n *Node) UnderlineColor(color string) *Node { return n.Prop("underline_color", color) }
+func (n *Node) StrikeThrough(v bool) *Node        { return n.Prop("strikethrough", v) }
+func (n *Node) Reverse(v bool) *Node              { return n.Prop("reverse", v) }
+func (n *Node) URL(u string) *Node                { return n.Prop("url", u) }
+func (n *Node) Align(align string) *Node          { return n.Prop("align", align) }
+func (n *Node) Justify(justify string) *Node      { return n.Prop("justify", justify) }
+func (n *Node) Hidden(v bool) *Node               { return n.Prop("hidden", v) }
+func (n *Node) Disabled(v bool) *Node             { return n.Prop("disabled", v) }
+func (n *Node) Modal(v bool) *Node                { return n.Prop("modal", v) }
+func (n *Node) Backdrop(mode string) *Node        { return n.Prop("backdrop", mode) }
+func (n *Node) CloseOnEsc(v bool) *Node           { return n.Prop("close_on_esc", v) }
+func (n *Node) ZIndex(z int) *Node                { return n.Prop("z_index", z) }
+func (n *Node) Top(v int) *Node                   { return n.Prop("top", v) }
+func (n *Node) Right(v int) *Node                 { return n.Prop("right", v) }
+func (n *Node) Bottom(v int) *Node                { return n.Prop("bottom", v) }
+func (n *Node) Left(v int) *Node                  { return n.Prop("left", v) }
 
 func (n *Node) Wrap(enabled bool) *Node {
 	if enabled {

@@ -324,6 +324,10 @@ func estimateBytes(v any, depth, limit int) (int, error) {
 		size = len(strconv.AppendFloat(buf[:0], f, 'g', -1, 32))
 	case string:
 		size = estimateStringBytes(x)
+	case UnderlineStyle:
+		size = estimateStringBytes(string(x))
+	case Style:
+		size = 32 + len(x.fg) + len(x.bg) + len(x.underlineStyle) + len(x.underlineColor) + len(x.url)
 	case []string:
 		if x == nil {
 			size = 4
@@ -453,7 +457,7 @@ func cloneValue(v any, depth int) (any, error) {
 		return append([]float64(nil), value...), nil
 	case []string:
 		return append([]string(nil), value...), nil
-	case BorderGlyphs, Sides, BorderSides, Rect, Theme:
+	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle:
 		return v, nil
 	case nil, string, bool, int, int64, float32, float64:
 		return v, nil

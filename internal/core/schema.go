@@ -111,7 +111,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
-	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "bold", "fg", "bg"}},
+	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
 	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "char_limit", "line_numbers", "cursor_mode", "cursor_blink_speed", "cursor_char", "on_change", "on_submit"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "branch_indent", "show_icons", "spatial_nav", "on_select", "on_change"}},
@@ -208,9 +208,51 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if v != "absolute" && v != "relative" {
 			return errors.New("invalid position")
 		}
-	case "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_key", "fg", "bg", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
-		if _, ok := v.(string); !ok {
+	case "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_key", "fg", "bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
+		s, ok := v.(string)
+		if !ok {
 			return fmt.Errorf("%s must be string", k)
+		}
+		if k == "url" && s != "" {
+			if err := ValidateStyleURL(s); err != nil {
+				return err
+			}
+		}
+	case "underline_style":
+		var us string
+		switch x := v.(type) {
+		case UnderlineStyle:
+			us = string(x)
+		case string:
+			us = x
+		default:
+			return errors.New("underline_style must be string")
+		}
+		if us != "" && !ValidUnderlineStyle(us) {
+			return fmt.Errorf("invalid underline_style %q", us)
+		}
+		if total != nil {
+			*total += len(us)
+		}
+	case "style":
+		switch x := v.(type) {
+		case Style:
+			if err := x.Validate(); err != nil {
+				return err
+			}
+			if total != nil {
+				*total += len(x.fg) + len(x.bg) + len(x.underlineColor) + len(x.url)
+			}
+		case map[string]any:
+			parsed, err := StyleFromMap(x)
+			if err != nil {
+				return err
+			}
+			if total != nil {
+				*total += len(parsed.fg) + len(parsed.bg) + len(parsed.underlineColor) + len(parsed.url)
+			}
+		default:
+			return errors.New("style must be Style or object")
 		}
 	case "border":
 		switch b := v.(type) {
@@ -242,7 +284,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if _, ok := v.(BorderGlyphs); !ok {
 			return errors.New("border_glyphs must be BorderGlyphs")
 		}
-	case "hidden", "disabled", "bold", "modal", "spatial_nav", "selected_bold", "focusable", "show_cursor",
+	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "spatial_nav", "selected_bold", "focusable", "show_cursor",
 		"border_top", "border_right", "border_bottom", "border_left",
 		"close_on_esc", "multi_select", "show_icons":
 		if _, ok := v.(bool); !ok {
@@ -295,17 +337,58 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			}
 			for key, value := range m {
 				switch key {
-				case "text", "fg", "bg":
+				case "text", "fg", "bg", "underline_color", "url":
 					s, ok := value.(string)
 					if !ok {
 						return errors.New("span string required")
 					}
+					if key == "url" && s != "" {
+						if err := ValidateStyleURL(s); err != nil {
+							return err
+						}
+					}
 					if total != nil {
 						*total += len(s)
 					}
-				case "bold":
+				case "bold", "dim", "italic", "underline", "strikethrough", "reverse":
 					if _, ok := value.(bool); !ok {
-						return errors.New("span bold must be boolean")
+						return fmt.Errorf("span %s must be boolean", key)
+					}
+				case "underline_style":
+					var us string
+					switch x := value.(type) {
+					case UnderlineStyle:
+						us = string(x)
+					case string:
+						us = x
+					default:
+						return errors.New("span underline_style must be string")
+					}
+					if us != "" && !ValidUnderlineStyle(us) {
+						return fmt.Errorf("invalid underline_style %q", us)
+					}
+					if total != nil {
+						*total += len(us)
+					}
+				case "style":
+					switch x := value.(type) {
+					case Style:
+						if err := x.Validate(); err != nil {
+							return err
+						}
+						if total != nil {
+							*total += len(x.fg) + len(x.bg) + len(x.underlineColor) + len(x.url)
+						}
+					case map[string]any:
+						parsed, err := StyleFromMap(x)
+						if err != nil {
+							return err
+						}
+						if total != nil {
+							*total += len(parsed.fg) + len(parsed.bg) + len(parsed.underlineColor) + len(parsed.url)
+						}
+					default:
+						return errors.New("span style must be Style or object")
 					}
 				default:
 					return fmt.Errorf("unknown span property %s", key)

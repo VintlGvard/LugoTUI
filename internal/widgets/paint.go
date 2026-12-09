@@ -49,18 +49,10 @@ func PaintText(screen tcell.Screen, n *Node, txt string, base tcell.Style, cr, c
 	if spans, ok := n.Props["spans"].([]any); ok {
 		styles = make([]tcell.Style, 0, len(spans))
 		ends = make([]int, 0, len(spans))
+		cap := terminal.DefaultCapabilities()
 		for _, v := range spans {
 			m := v.(map[string]any)
-			st := base
-			if fg, ok := m["fg"].(string); ok {
-				st = st.Foreground(tcell.GetColor(fg))
-			}
-			if bg, ok := m["bg"].(string); ok {
-				st = st.Background(tcell.GetColor(bg))
-			}
-			if b, ok := m["bold"].(bool); ok {
-				st = st.Bold(b)
-			}
+			st := terminal.ApplyStyle(base, core.StyleFromProps(m), cap)
 			s, _ := m["text"].(string)
 			total += len(s)
 			ends = append(ends, total)

@@ -10,7 +10,15 @@ import (
 )
 
 func ThemeStyle(theme core.Theme, n *widgets.Node, focused bool) tcell.Style {
-	return terminal.ResolveThemeStyle(theme, widgets.Str(n, "fg", ""), widgets.Str(n, "bg", ""), widgets.Flag(n, "bold"), focused)
+	return ThemeStyleWithCapabilities(theme, n, focused, terminal.DefaultCapabilities())
+}
+
+func ThemeStyleWithCapabilities(theme core.Theme, n *widgets.Node, focused bool, cap terminal.CapabilityProfile) tcell.Style {
+	var style core.Style
+	if n != nil {
+		style = core.StyleFromProps(n.Props)
+	}
+	return terminal.ResolveNodeStyle(theme, style, focused, cap)
 }
 
 func BorderGlyphsFor(n *widgets.Node) (bool, core.BorderGlyphs) {

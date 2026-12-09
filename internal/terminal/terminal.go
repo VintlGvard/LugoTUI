@@ -103,6 +103,89 @@ func ResolveThemeStyle(theme core.Theme, fgOverride, bgOverride string, bold, fo
 	return tcell.StyleDefault.Foreground(tcell.GetColor(fg)).Background(tcell.GetColor(bg)).Bold(bold)
 }
 
+func mapUnderlineStyle(us core.UnderlineStyle) tcell.UnderlineStyle {
+	switch core.UnderlineStyle(strings.ToLower(string(us))) {
+	case core.UnderlineSolid:
+		return tcell.UnderlineStyleSolid
+	case core.UnderlineDouble:
+		return tcell.UnderlineStyleDouble
+	case core.UnderlineCurly:
+		return tcell.UnderlineStyleCurly
+	case core.UnderlineDotted:
+		return tcell.UnderlineStyleDotted
+	case core.UnderlineDashed:
+		return tcell.UnderlineStyleDashed
+	default:
+		return tcell.UnderlineStyleNone
+	}
+}
+
+func ApplyStyle(base tcell.Style, style core.Style, cap CapabilityProfile) tcell.Style {
+	st := base
+	if style.IsReset() {
+		st = tcell.StyleDefault
+	}
+	if style.IsZero() {
+		return st
+	}
+	if fg, ok := style.Foreground(); ok {
+		if fg == "" {
+			st = st.Foreground(tcell.ColorDefault)
+		} else {
+			st = st.Foreground(tcell.GetColor(fg))
+		}
+	}
+	if bg, ok := style.Background(); ok {
+		if bg == "" {
+			st = st.Background(tcell.ColorDefault)
+		} else {
+			st = st.Background(tcell.GetColor(bg))
+		}
+	}
+	if v, ok := style.IsBold(); ok {
+		st = st.Bold(v)
+	}
+	if v, ok := style.IsDim(); ok {
+		st = st.Dim(v)
+	}
+	if v, ok := style.IsItalic(); ok {
+		st = st.Italic(v)
+	}
+	if us, ok := style.GetUnderlineStyle(); ok {
+		st = st.Underline(mapUnderlineStyle(us))
+	} else if v, ok := style.IsUnderline(); ok {
+		st = st.Underline(v)
+	}
+	if uc, ok := style.GetUnderlineColor(); ok {
+		if uc == "" {
+			st = st.Underline(tcell.ColorDefault)
+		} else {
+			st = st.Underline(tcell.GetColor(uc))
+		}
+	}
+	if v, ok := style.IsStrikeThrough(); ok {
+		st = st.StrikeThrough(v)
+	}
+	if v, ok := style.IsReverse(); ok {
+		st = st.Reverse(v)
+	}
+	if u, ok := style.GetURL(); ok {
+		st = st.Url(u)
+	}
+	_ = cap
+	return st
+}
+
+func ResolveNodeStyle(theme core.Theme, style core.Style, focused bool, cap CapabilityProfile) tcell.Style {
+	theme = ResolveThemeTokens(theme)
+	fg := theme.Foreground
+	if focused {
+		fg = theme.FocusForeground
+	}
+	base := tcell.StyleDefault.Foreground(tcell.GetColor(fg)).Background(tcell.GetColor(theme.Background))
+	return ApplyStyle(base, style, cap)
+}
+
 type CapabilityProfile struct {
 	Name           string
 	Colors         int

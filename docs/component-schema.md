@@ -22,7 +22,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |
 | `table` | collection | true | true | columns, rows, source, show_header, selected, spatial_nav, on_select, on_change | on_select, on_change |
-| `text` | primitive | false | false | text, bind, spans, wrap, bold, fg, bg |  |
+| `text` | primitive | false | false | text, bind, spans, wrap, style, bold, dim, italic, underline, underline_style, underline_color, strikethrough, reverse, url, fg, bg |  |
 | `textarea` | editor | true | true | text, bind, placeholder, prompt, char_limit, line_numbers, cursor_mode, cursor_blink_speed, cursor_char, on_change, on_submit | on_change, on_submit, on_key |
 | `timer` | primitive | true | true | duration, running, interval, subsecond, format, reset_key, on_timeout, on_change | on_timeout, on_change |
 | `tree` | collection | true | true | items, source, selected, branch_indent, show_icons, spatial_nav, on_select, on_change | on_select, on_change |
