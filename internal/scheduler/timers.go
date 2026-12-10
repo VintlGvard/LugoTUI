@@ -31,12 +31,10 @@ func (m *Manager) StartDebounced(name string, delay time.Duration, action string
 func (m *Manager) scheduleDelayed(id uint64, delay time.Duration, ctx context.Context, run func()) {
 	tc := core.ResolveTimerClock(m.clock)
 	m.timers[id] = tc.AfterFunc(delay, func() {
-		go func() {
-			if ctx.Err() != nil {
-				return
-			}
-			m.running.Add(1)
-			run()
-		}()
+		if ctx.Err() != nil {
+			return
+		}
+		m.running.Add(1)
+		go run()
 	})
 }

@@ -279,8 +279,9 @@ func (p *Pilot) captureFrame(screen tcell.Screen, rt *tui.Runtime) {
 			}
 			if cells[idx].Width == 2 && x+1 < w {
 				nextIdx := idx + 1
-				if nextIdx < len(cells) && cells[nextIdx].Rune == 0 {
+				if nextIdx < len(cells) && (cells[nextIdx].Rune == 0 || cells[nextIdx].Rune == ' ') {
 					cells[nextIdx].Width = 0
+					x++
 				}
 			}
 		}
@@ -327,10 +328,10 @@ func (p *Pilot) captureFrame(screen tcell.Screen, rt *tui.Runtime) {
 	p.snapshotMu.Unlock()
 }
 
-func (p *Pilot) Program() *tui.Program     { return p.program }
-func (p *Pilot) Clock() *tui.VirtualClock  { return p.clock }
+func (p *Pilot) Program() *tui.Program          { return p.program }
+func (p *Pilot) Clock() *tui.VirtualClock       { return p.clock }
 func (p *Pilot) Screen() tcell.SimulationScreen { return p.sim }
-func (p *Pilot) DrawCount() int64          { return p.drawCount.Load() }
+func (p *Pilot) DrawCount() int64               { return p.drawCount.Load() }
 
 func (p *Pilot) Drain() {
 	p.t.Helper()

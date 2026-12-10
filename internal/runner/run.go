@@ -873,6 +873,33 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				default:
 				}
 			}
+			select {
+			case res := <-pasteCh:
+				if res.seq == pasteSeq {
+					if pasteCancel != nil {
+						pasteCancel()
+						pasteCancel = nil
+					}
+					if res.err != nil {
+						if !errors.Is(res.err, context.Canceled) {
+							diagnostic = res.err.Error()
+							if ctrlErr == nil {
+								ctrlErr = res.err
+							}
+						}
+					} else {
+						var applied bool
+						applied, err = r.ApplyGuardedPaste(res.gen, res.focusID, res.modalID, res.text)
+						if applied && err == nil {
+							diagnostic = ""
+						}
+						if applied || err != nil {
+							immediate = true
+						}
+					}
+				}
+			default:
+			}
 			if syncChordTimer() {
 				immediate = true
 			}

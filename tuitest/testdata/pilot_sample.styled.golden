@@ -1,0 +1,11 @@
+# size 24x4
+--- text ---
+Привет 🌍
+Status: OK
+
+
+--- style ---
+r00: [0..6:fg=#7aa2f7,bg=#1a1b26,a=BU] [7:w=2,fg=#7aa2f7,bg=#1a1b26,a=BU] [8:w=0] [9..23:fg=#7aa2f7,bg=#1a1b26,a=BU]
+r01: [0..23:fg=#9ece6a,bg=#1f2335]
+r02: [0..23:fg=#c0caf5,bg=#1a1b26]
+r03: [0..23:fg=#c0caf5,bg=#1a1b26]
