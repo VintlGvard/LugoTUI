@@ -116,10 +116,10 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			}
 			return nil
 		},
-		SetFocus: func(id string) { r.stagedFocus = &id },
+		SetFocus: func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
 		Focused: func() string {
 			if r.stagedFocus != nil {
-				return *r.stagedFocus
+				return r.stagedFocus.id
 			}
 			return r.Focus
 		},
@@ -128,14 +128,14 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			nr.ReconcileFocus()
 			curr := nr.Nodes[nr.Focus]
 			if r.stagedFocus != nil {
-				curr = nr.Nodes[*r.stagedFocus]
+				curr = nr.Nodes[r.stagedFocus.id]
 			}
 			if curr == nil {
 				return ""
 			}
 			target := input.FindDirectionNode(nr.Root, curr, dir)
 			if target != nil {
-				r.stagedFocus = &target.ID
+				r.stagedFocus = &focusIntent{id: target.ID, strict: true}
 				return target.ID
 			}
 			return ""
@@ -144,7 +144,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			nr := r.navRuntime()
 			target := nr.nextFocusable(false)
 			if target != "" {
-				r.stagedFocus = &target
+				r.stagedFocus = &focusIntent{id: target, strict: true}
 			}
 			return target
 		},
@@ -152,7 +152,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			nr := r.navRuntime()
 			target := nr.nextFocusable(true)
 			if target != "" {
-				r.stagedFocus = &target
+				r.stagedFocus = &focusIntent{id: target, strict: true}
 			}
 			return target
 		},
@@ -329,10 +329,15 @@ func (r *Runtime) inputState() *input.State {
 	r.chord.Clock = r.clock
 	r.chord.Leader = r.leaderKey
 	r.chord.Timeout = r.chordTimeout
+	var sf *string
+	if r.stagedFocus != nil {
+		id := r.stagedFocus.id
+		sf = &id
+	}
 	return &input.State{
 		ModalID:         r.modalID,
 		PreviousFocus:   r.PreviousFocus,
-		StagedFocus:     r.stagedFocus,
+		StagedFocus:     sf,
 		DragID:          r.dragID,
 		Selecting:       r.selecting,
 		HoveredID:       r.hoveredID,
@@ -468,12 +473,36 @@ func (r *Runtime) ReconcileFocus() {
 	r.syncInputState(st)
 }
 
+func isNodeVisible(root, target *widgets.Node) bool {
+	if root == nil || target == nil {
+		return false
+	}
+	for node := range widgets.VisibleNodes(root) {
+		if node == target {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Runtime) SetFocus(id string) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
 	if r.inRender {
 		return ErrMutationDuringRender
+	}
+	if r.inAction {
+		if id == "" {
+			r.Focus = ""
+			r.stagedFocus = &focusIntent{id: "", strict: false}
+			return nil
+		}
+		r.stagedFocus = &focusIntent{id: id, strict: false}
+		if n := r.Nodes[id]; n != nil && widgets.Focusable(n) && isNodeVisible(r.Root, n) && input.InScope(r.Root, n) {
+			r.Focus = id
+		}
+		return nil
 	}
 	if id == "" {
 		r.Focus = ""
@@ -483,14 +512,7 @@ func (r *Runtime) SetFocus(id string) error {
 	if n == nil || !widgets.Focusable(n) {
 		return fmt.Errorf("invalid focus: %s (expected visible, enabled focusable node)", id)
 	}
-	visible := false
-	for node := range widgets.VisibleNodes(r.Root) {
-		if node == n {
-			visible = true
-			break
-		}
-	}
-	if !visible {
+	if !isNodeVisible(r.Root, n) {
 		return fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
 	}
 	if !input.InScope(r.Root, n) {

@@ -23,6 +23,14 @@ type runtimeSnapshot struct {
 	lua scriptlua.StateSnapshot
 }
 
+func cloneFocusIntent(v *focusIntent) *focusIntent {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
 func cloneStringPtr(v *string) *string {
 	if v == nil {
 		return nil
@@ -45,7 +53,7 @@ func (r *Runtime) takeSnapshot() (runtimeSnapshot, error) {
 	snap.chord = r.chord.Clone()
 	snap.Staged = slices.Clone(r.Staged)
 	snap.Events = cloneEvents(r.Events)
-	snap.stagedFocus = cloneStringPtr(r.stagedFocus)
+	snap.stagedFocus = cloneFocusIntent(r.stagedFocus)
 	snap.stagedClipboard = cloneStringPtr(r.stagedClipboard)
 	snap.StateObservers = slices.Clone(r.StateObservers)
 	snap.mouseOverride = cloneBoolPtr(r.mouseOverride)
@@ -352,21 +360,59 @@ func (r *Runtime) Replace(id string, subtree *widgets.Node) error {
 	return r.Commit()
 }
 
-func (r *Runtime) Commit() error {
-	if r.isClosed() {
-		return errors.New("runtime closed")
+func (r *Runtime) applyFocusIntent(intent *focusIntent) (postErr error, rollbackErr error) {
+	if intent == nil {
+		return nil, nil
 	}
-	if r.inRender {
-		return ErrMutationDuringRender
+	id := intent.id
+	if id == "" {
+		r.Focus = ""
+		return nil, nil
 	}
-	if len(r.Staged) == 0 && r.stagedFocus == nil {
+	n := r.Nodes[id]
+	if n == nil || !widgets.Focusable(n) {
+		err := fmt.Errorf("invalid focus: %s (expected visible, enabled focusable node)", id)
+		if intent.strict {
+			return nil, fmt.Errorf("ui.focus: %w", err)
+		}
+		r.ReconcileFocus()
+		return fmt.Errorf("action committed; focus: %w", err), nil
+	}
+	if !isNodeVisible(r.Root, n) {
+		err := fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
+		if intent.strict {
+			return nil, fmt.Errorf("ui.focus: %w", err)
+		}
+		r.ReconcileFocus()
+		return fmt.Errorf("action committed; focus: %w", err), nil
+	}
+	if r.modalID != "" {
+		insideModal := false
+		if modal := r.Nodes[r.modalID]; modal != nil {
+			for node := range widgets.Ordered(modal) {
+				if node == n {
+					insideModal = true
+					break
+				}
+			}
+		}
+		if !insideModal {
+			r.PreviousFocus = id
+			r.ReconcileFocus()
+			return nil, nil
+		}
+	}
+	r.Focus = id
+	return nil, nil
+}
+
+func (r *Runtime) commitStagedOps() error {
+	if len(r.Staged) == 0 {
 		return nil
 	}
-	defer func() { r.Staged = nil; r.stagedFocus = nil }()
-	root := r.Root
-	if len(r.Staged) > 0 {
-		root = widgets.CloneNode(r.Root)
-	}
+	staged := r.Staged
+	r.Staged = nil
+	root := widgets.CloneNode(r.Root)
 	origins := map[*widgets.Node]int{}
 	properties := map[*widgets.Node]map[string]int{}
 	operationError := func(err error) error {
@@ -395,7 +441,7 @@ func (r *Runtime) Commit() error {
 		return err
 	}
 	hasReplacement := false
-	for i, op := range r.Staged {
+	for i, op := range staged {
 		n := widgets.FindNode(root, op.ID)
 		if n == nil {
 			return fmt.Errorf("operations[%d]: unknown id %q", i+1, op.ID)
@@ -446,13 +492,11 @@ func (r *Runtime) Commit() error {
 	}
 	candidate := *r
 	candidate.GoActions = cloneGoActions(r.GoActions)
-	if len(r.Staged) > 0 {
-		if e := candidate.bindInlineActions(root); e != nil {
-			return operationError(e)
-		}
-		if e := sanitizeGoTreeProps(root); e != nil {
-			return operationError(e)
-		}
+	if e := candidate.bindInlineActions(root); e != nil {
+		return operationError(e)
+	}
+	if e := sanitizeGoTreeProps(root); e != nil {
+		return operationError(e)
 	}
 	ids, e := validateTree(root)
 	if e != nil {
@@ -470,46 +514,42 @@ func (r *Runtime) Commit() error {
 		return e
 	}
 	candidate.ReconcileFocus()
-	if r.stagedFocus != nil {
-		id := *r.stagedFocus
-		n := candidate.Nodes[id]
-		if n == nil || !widgets.Focusable(n) {
-			return fmt.Errorf("ui.focus: invalid focus: %s (expected visible, enabled focusable node)", id)
-		}
-		visible := false
-		for node := range widgets.VisibleNodes(candidate.Root) {
-			if node == n {
-				visible = true
-				break
-			}
-		}
-		if !visible {
-			return fmt.Errorf("ui.focus: invalid focus: %s (hidden ancestor)", id)
-		}
-		candidate.Focus = id
-		if candidate.modalID != "" {
-			insideModal := false
-			if modal := candidate.Nodes[candidate.modalID]; modal != nil {
-				for node := range widgets.Ordered(modal) {
-					if node == n {
-						insideModal = true
-						break
-					}
-				}
-			}
-			if !insideModal {
-				candidate.PreviousFocus = id
-				candidate.ReconcileFocus()
-			}
-		}
-	}
-	if len(r.Staged) > 0 {
-		candidate.layoutValid = false
-		candidate.structureRev++
-	}
+	candidate.layoutValid = false
+	candidate.structureRev++
 	candidate.Revision++
 	*r = candidate
 	return nil
+}
+
+func (r *Runtime) Commit() error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
+	if len(r.Staged) == 0 && r.stagedFocus == nil {
+		return nil
+	}
+	intent := r.stagedFocus
+	defer func() { r.Staged = nil; r.stagedFocus = nil }()
+	candidate := *r
+	if len(candidate.Staged) > 0 {
+		if err := candidate.commitStagedOps(); err != nil {
+			return err
+		}
+	} else {
+		candidate.ReconcileFocus()
+		candidate.Revision++
+	}
+	postErr, rollbackErr := candidate.applyFocusIntent(intent)
+	if rollbackErr != nil {
+		return rollbackErr
+	}
+	candidate.Staged = nil
+	candidate.stagedFocus = nil
+	*r = candidate
+	return postErr
 }
 
 func (r *Runtime) SetCommandGuard(guard core.CommandGuard) {
@@ -733,8 +773,13 @@ func (r *Runtime) transact(body func() error) error {
 	if e := core.ValidateModel(r.Data); e != nil {
 		return e
 	}
-	if e := r.Commit(); e != nil {
-		return e
+	intent := r.stagedFocus
+	r.stagedFocus = nil
+	hadTreeUpdate := len(r.Staged) > 0 || r.ViewFunc != nil
+	if len(r.Staged) > 0 {
+		if e := r.commitStagedOps(); e != nil {
+			return e
+		}
 	}
 	if r.ViewFunc != nil {
 		r.syncBoundWidgets()
@@ -743,6 +788,13 @@ func (r *Runtime) transact(body func() error) error {
 		}
 	}
 	r.syncBoundWidgets()
+	if !hadTreeUpdate {
+		r.ReconcileFocus()
+	}
+	focusErr, focusRollbackErr := r.applyFocusIntent(intent)
+	if focusRollbackErr != nil {
+		return focusRollbackErr
+	}
 	r.Revision = snap.rt.Revision + 1
 	r.modelRev = snap.rt.modelRev + 1
 	r.layoutValid = false
@@ -753,10 +805,10 @@ func (r *Runtime) transact(body func() error) error {
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil
-	var effectErr error
+	effectErr := focusErr
 	if clipboardText != nil {
 		if err := r.ClipboardAdapter().Write(*clipboardText); err != nil {
-			effectErr = fmt.Errorf("action committed; clipboard write: %w", err)
+			effectErr = errors.Join(effectErr, fmt.Errorf("action committed; clipboard write: %w", err))
 		}
 	}
 	r.notifyStateDiff(snap.rt.Data)

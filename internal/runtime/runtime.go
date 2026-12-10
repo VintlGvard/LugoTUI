@@ -61,6 +61,11 @@ type Effect struct {
 	Work     func(context.Context) (map[string]any, error)
 }
 
+type focusIntent struct {
+	id     string
+	strict bool
+}
+
 type Runtime struct {
 	L                                         *lua.LState
 	Root                                      *widgets.Node
@@ -94,7 +99,7 @@ type Runtime struct {
 	lastClickTime                             time.Time
 	clickCount                                int
 	tasks                                     *scheduler.Manager
-	stagedFocus                               *string
+	stagedFocus                               *focusIntent
 	stagedClipboard                           *string
 	ChunkName                                 string
 	Clipboard                                 terminal.Clipboard
