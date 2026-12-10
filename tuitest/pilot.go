@@ -253,7 +253,7 @@ func (p *Pilot) captureFrame(screen tcell.Screen, rt *tui.Runtime) {
 			}
 		}
 		fg, bg, attrs := c.Style.Decompose()
-		width := 0
+		width := 1
 		if ch != 0 {
 			width = uniseg.StringWidth(string(c.Runes))
 			if width <= 0 {
