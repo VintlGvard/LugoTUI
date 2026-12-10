@@ -103,7 +103,19 @@ func ResolveThemeTokens(theme Theme) Theme { return core.ResolveThemeTokens(them
 
 type Clipboard = terminal.Clipboard
 
+type ContextClipboard = terminal.ContextClipboard
+
+type SystemClipboard = terminal.SystemClipboard
+
+type SystemClipboardOptions = terminal.SystemClipboardOptions
+
 type OSC52Clipboard = terminal.OSC52Clipboard
+
+var (
+	ErrClipboardSandboxDisabled = terminal.ErrClipboardSandboxDisabled
+	ErrClipboardUnavailable     = terminal.ErrClipboardUnavailable
+	ErrClipboardOversize        = terminal.ErrClipboardOversize
+)
 
 type StateObserver = state.Observer
 
@@ -148,6 +160,14 @@ func (f RendererFunc) Draw(screen tcell.Screen, rt *Runtime, diagnostic string) 
 
 func NewOSC52Clipboard(out io.Writer) *OSC52Clipboard {
 	return terminal.NewOSC52Clipboard(out)
+}
+
+func NewSystemClipboard() *SystemClipboard {
+	return terminal.NewSystemClipboard()
+}
+
+func NewSystemClipboardWithOptions(opts SystemClipboardOptions) *SystemClipboard {
+	return terminal.NewSystemClipboardWithOptions(opts)
 }
 
 func DefaultTheme() Theme    { return core.DefaultTheme() }

@@ -1,0 +1,185 @@
+package terminal
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSystemClipboardBackendSelectionAndOperations(t *testing.T) {
+	tests := []struct {
+		name        string
+		goos        string
+		env         map[string]string
+		bins        map[string]bool
+		wantBackend string
+		wantWrite   string
+		wantRead    string
+	}{
+		{
+			name:        "wayland",
+			goos:        "linux",
+			env:         map[string]string{"WAYLAND_DISPLAY": "wayland-0"},
+			bins:        map[string]bool{"wl-copy": true, "wl-paste": true},
+			wantBackend: "wl-clipboard",
+			wantWrite:   "/usr/bin/wl-copy",
+			wantRead:    "/usr/bin/wl-paste --no-newline",
+		},
+		{
+			name:        "x11_xclip",
+			goos:        "linux",
+			env:         map[string]string{"DISPLAY": ":0"},
+			bins:        map[string]bool{"xclip": true, "xsel": true},
+			wantBackend: "xclip",
+			wantWrite:   "/usr/bin/xclip -selection clipboard",
+			wantRead:    "/usr/bin/xclip -selection clipboard -o",
+		},
+		{
+			name:        "x11_xsel_fallback",
+			goos:        "linux",
+			env:         map[string]string{"DISPLAY": ":0"},
+			bins:        map[string]bool{"xsel": true},
+			wantBackend: "xsel",
+			wantWrite:   "/usr/bin/xsel --clipboard --input",
+			wantRead:    "/usr/bin/xsel --clipboard --output",
+		},
+		{
+			name:        "darwin_pbcopy",
+			goos:        "darwin",
+			bins:        map[string]bool{"pbcopy": true, "pbpaste": true},
+			wantBackend: "pbcopy",
+			wantWrite:   "/usr/bin/pbcopy",
+			wantRead:    "/usr/bin/pbpaste",
+		},
+		{
+			name:        "windows_powershell",
+			goos:        "windows",
+			bins:        map[string]bool{"powershell.exe": true},
+			wantBackend: "powershell",
+			wantWrite:   "/usr/bin/powershell.exe",
+			wantRead:    "/usr/bin/powershell.exe",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			stored := "Привет\r\n🌍"
+			var lastWrite, lastRead string
+			cb := NewSystemClipboardWithOptions(SystemClipboardOptions{
+				GOOS:      tc.goos,
+				LookupEnv: envLookup(tc.env),
+				LookPath: func(bin string) (string, error) {
+					if tc.bins[bin] {
+						return "/usr/bin/" + bin, nil
+					}
+					return "", exec.ErrNotFound
+				},
+				RunCmd: func(_ context.Context, name string, args []string, stdin string, isWrite bool, _ int) (string, error) {
+					sig := strings.TrimSpace(name + " " + strings.Join(args, " "))
+					if isWrite {
+						lastWrite = sig
+						stored = stdin
+						return "", nil
+					}
+					lastRead = sig
+					return stored, nil
+				},
+			})
+			if cb.Backend() != tc.wantBackend || !cb.Available() {
+				t.Fatalf("backend=%q available=%v, want %q", cb.Backend(), cb.Available(), tc.wantBackend)
+			}
+			payload := "hello\r\nмир 🌍"
+			if err := cb.Write(payload); err != nil {
+				t.Fatalf("Write failed: %v", err)
+			}
+			got, err := cb.Read()
+			if err != nil || got != payload {
+				t.Fatalf("Read=(%q, %v), want %q", got, err, payload)
+			}
+			if tc.goos != "windows" && (lastWrite != tc.wantWrite || lastRead != tc.wantRead) {
+				t.Fatalf("unexpected commands write=%q read=%q", lastWrite, lastRead)
+			}
+		})
+	}
+}
+
+func TestSystemClipboardSandboxUnavailableAndRealProcessLimits(t *testing.T) {
+	cbSandbox := NewSystemClipboardWithOptions(SystemClipboardOptions{
+		GOOS:      "linux",
+		LookupEnv: envLookup(map[string]string{"LUGOTUI_SANDBOXED": "1", "DISPLAY": ":0"}),
+		LookPath:  func(bin string) (string, error) { return "/usr/bin/" + bin, nil },
+		RunCmd: func(_ context.Context, _ string, _ []string, _ string, _ bool, _ int) (string, error) {
+			t.Fatal("sandboxed clipboard must never execute external process")
+			return "", nil
+		},
+	})
+	if _, err := cbSandbox.Read(); !errors.Is(err, ErrClipboardSandboxDisabled) {
+		t.Fatalf("expected ErrClipboardSandboxDisabled on Read, got %v", err)
+	}
+	if err := cbSandbox.Write("secret-token"); !errors.Is(err, ErrClipboardSandboxDisabled) {
+		t.Fatalf("expected ErrClipboardSandboxDisabled on Write, got %v", err)
+	}
+
+	cbMissing := NewSystemClipboardWithOptions(SystemClipboardOptions{
+		GOOS:      "linux",
+		LookupEnv: envLookup(nil),
+		LookPath:  func(string) (string, error) { return "", exec.ErrNotFound },
+	})
+	if cbMissing.Available() {
+		t.Fatal("expected unavailable clipboard")
+	}
+	if _, err := cbMissing.Read(); !errors.Is(err, ErrClipboardUnavailable) {
+		t.Fatalf("expected ErrClipboardUnavailable, got %v", err)
+	}
+
+	secret := "TOP_SECRET_VALUE_DO_NOT_LEAK"
+	cbErrLeak := NewSystemClipboardWithOptions(SystemClipboardOptions{
+		GOOS:      "darwin",
+		LookupEnv: envLookup(nil),
+		LookPath:  func(bin string) (string, error) { return "/usr/bin/" + bin, nil },
+		RunCmd: func(_ context.Context, _ string, _ []string, stdin string, _ bool, _ int) (string, error) {
+			return "", errors.New("stderr leaked " + stdin)
+		},
+	})
+	if err := cbErrLeak.Write(secret); err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("error leaked secret payload: %v", err)
+	}
+	cbTiny := NewSystemClipboardWithOptions(SystemClipboardOptions{
+		GOOS:      "darwin",
+		MaxBytes:  8,
+		LookupEnv: envLookup(nil),
+		LookPath:  func(bin string) (string, error) { return "/usr/bin/" + bin, nil },
+		RunCmd: func(_ context.Context, _ string, _ []string, _ string, _ bool, _ int) (string, error) {
+			return "123456789", nil
+		},
+	})
+	if _, err := cbTiny.Read(); !errors.Is(err, ErrClipboardOversize) {
+		t.Fatalf("expected ErrClipboardOversize on read, got %v", err)
+	}
+	if err := cbTiny.Write("123456789"); !errors.Is(err, ErrClipboardOversize) {
+		t.Fatalf("expected ErrClipboardOversize on write, got %v", err)
+	}
+
+	if shPath, err := exec.LookPath("sh"); err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		_, err := runClipboardCommand(ctx, shPath, []string{"-c", "sleep 5"}, "", false, 1024)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected DeadlineExceeded from real subprocess timeout, got %v", err)
+		}
+		if elapsed := time.Since(start); elapsed > time.Second {
+			t.Fatalf("timeout took too long: %v", elapsed)
+		}
+
+		out, err := runClipboardCommand(context.Background(), shPath, []string{"-c", "printf '123456789'"}, "", false, 4)
+		if !errors.Is(err, ErrClipboardOversize) || out != "" {
+			t.Fatalf("expected ErrClipboardOversize from real stdout bound, got (%q, %v)", out, err)
+		}
+		_ = filepath.Base(shPath)
+	}
+}
