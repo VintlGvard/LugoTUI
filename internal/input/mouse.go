@@ -507,14 +507,13 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 		}
 	}
 	if hit.Type == "scroll" {
-		if ev.Button == core.MouseWheelDown {
-			s.Scroll += 3
-			if hit.Cache.ScrollExtent > 0 {
-				s.Scroll = min(s.Scroll, max(0, hit.Cache.ScrollExtent-layout.ContentRect(hit).H))
+		if ev.Action == core.MouseWheel && !moveWheelScroll(s, ev.Button) {
+			for _, ancestor := range FindAncestors(hitRoot, hit) {
+				if ws := ctx.State[ancestor.ID]; ancestor.Type == "scroll" && ws != nil &&
+					!widgets.Flag(ancestor, "disabled") && moveWheelScroll(ws, ev.Button) {
+					break
+				}
 			}
-		}
-		if ev.Button == core.MouseWheelUp {
-			s.Scroll = max(0, s.Scroll-3)
 		}
 	}
 	if hit.Type == "list" {
@@ -526,4 +525,19 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 		}
 	}
 	return hoverErr
+}
+
+func moveWheelScroll(st *state.WidgetState, button core.MouseButton) bool {
+	x, y := st.ScrollX, st.Scroll
+	switch button {
+	case core.MouseWheelDown:
+		y += 3
+	case core.MouseWheelUp:
+		y -= 3
+	case core.MouseWheelRight:
+		x += 3
+	case core.MouseWheelLeft:
+		x -= 3
+	}
+	return layout.MoveScroll(st, x, y)
 }

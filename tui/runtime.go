@@ -279,11 +279,19 @@ func (r *Runtime) State(id string) WidgetState {
 		Cursor:   s.Cursor,
 		Anchor:   s.Anchor,
 		Scroll:   s.Scroll,
+		ScrollX:  s.ScrollX,
 		Selected: s.Selected,
 		Undo:     append([]string(nil), s.Undo...),
 		Redo:     append([]string(nil), s.Redo...),
 	}
 }
+
+func (r *Runtime) ScrollTo(id string, offset ...int) error {
+	return r.runtime.ScrollTo(id, offset...)
+}
+
+func (r *Runtime) ScrollToBottom(id string) error { return r.runtime.ScrollToBottom(id) }
+func (r *Runtime) IsAtBottom(id string) bool      { return r.runtime.IsAtBottom(id) }
 
 func (r *Runtime) Action(name string, event map[string]any) error {
 	return r.runtime.Action(name, event)

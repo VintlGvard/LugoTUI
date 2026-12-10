@@ -10,6 +10,8 @@ type Instance struct {
 	MeasuredHeightCache float64
 	MeasuredValid       bool
 	ScrollExtent        int
+	ScrollExtentX       int
+	Scrollbar           bool
 	LinesCacheText      string
 	LinesCacheWidth     int
 	LinesCacheLimit     int

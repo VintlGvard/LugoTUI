@@ -107,7 +107,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "panel", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "progress", Category: "primitive", RequiresID: true, Props: []string{"percent", "animated", "duration", "gradient", "show_percentage", "percent_format", "fill", "empty"}},
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
-	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key"}},
+	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
@@ -290,7 +290,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
-		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons":
+		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x":
 		if _, ok := v.(bool); !ok {
 			return fmt.Errorf("%s must be boolean", k)
 		}
@@ -298,7 +298,11 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 1 || f > 1e6 || math.Trunc(f) != f {
 			return errors.New("invalid item_height")
 		}
-	case "selected", "arm_delay":
+	case "show_scrollbar":
+		if _, ok := v.(bool); !ok && v != "auto" {
+			return errors.New("show_scrollbar must be boolean or \"auto\"")
+		}
+	case "selected", "arm_delay", "scroll_x":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1e6 || math.Trunc(f) != f {
 			return fmt.Errorf("invalid %s", k)
 		}

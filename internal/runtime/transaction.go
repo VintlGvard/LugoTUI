@@ -55,6 +55,7 @@ func (r *Runtime) takeSnapshot() (runtimeSnapshot, error) {
 	snap.Events = cloneEvents(r.Events)
 	snap.focusStack = slices.Clone(r.focusStack)
 	snap.stagedFocus = cloneFocusIntent(r.stagedFocus)
+	snap.stagedScroll = slices.Clone(r.stagedScroll)
 	snap.stagedClipboard = cloneStringPtr(r.stagedClipboard)
 	snap.StateObservers = slices.Clone(r.StateObservers)
 	snap.mouseOverride = cloneBoolPtr(r.mouseOverride)
@@ -786,6 +787,7 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	}
 	r.Staged = nil
 	r.stagedFocus = nil
+	r.stagedScroll = nil
 	r.stagedEffects = nil
 	r.stagedClipboard = nil
 	r.nestedTxnErr = nil
@@ -842,6 +844,12 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	if focusRollbackErr != nil {
 		return focusRollbackErr
 	}
+	for _, request := range r.stagedScroll {
+		if err := r.applyScrollRequest(request); err != nil {
+			return err
+		}
+	}
+	r.stagedScroll = nil
 	r.Revision = snap.rt.Revision + 1
 	r.modelRev = snap.rt.modelRev + 1
 	r.layoutValid = false

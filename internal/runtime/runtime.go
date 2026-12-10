@@ -111,6 +111,7 @@ type Runtime struct {
 	backdropPress                             input.BackdropPress
 	tasks                                     *scheduler.Manager
 	stagedFocus                               *focusIntent
+	stagedScroll                              []scrollRequest
 	stagedClipboard                           *string
 	ChunkName                                 string
 	Clipboard                                 terminal.Clipboard

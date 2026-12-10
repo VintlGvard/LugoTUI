@@ -51,6 +51,8 @@ func ScrollDigest(root *widgets.Node, states map[string]*state.WidgetState) uint
 				}
 				h ^= uint64(st.Scroll) + 0x9e3779b97f4a7c15
 				h *= 1099511628211
+				h ^= uint64(st.ScrollX)
+				h *= 1099511628211
 			}
 		}
 	}

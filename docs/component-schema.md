@@ -18,7 +18,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `panel` | container | false | false | title, title_fg, border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |
 | `progress` | primitive | false | true | percent, animated, duration, gradient, show_percentage, percent_format, fill, empty |  |
 | `row` | container | false | false | gap, align, justify, padding, margin, keymap, on_key |  |
-| `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key |  |
+| `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |
 | `table` | collection | true | true | columns, rows, source, show_header, selected, spatial_nav, on_select, on_change | on_select, on_change |

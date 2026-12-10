@@ -19,6 +19,9 @@ type Host struct {
 	FocusDirection func(dir string) string
 	FocusNext      func() string
 	FocusPrev      func() string
+	ScrollTo       func(id string, offset ...int) error
+	ScrollToBottom func(id string) error
+	IsAtBottom     func(id string) bool
 	Dispatch       func(action string, payload any, replace bool) error
 	GetData        func(key string) any
 	SetData        func(key string, val any)
@@ -138,6 +141,39 @@ func RegisterBindings(L *glua.LState, host Host) {
 	})
 	L.SetField(ui, "patch", patchFn)
 	L.SetField(ui, "patch_all", patchFn)
+	L.SetField(ui, "scroll_to", L.NewFunction(func(L *glua.LState) int {
+		id := L.CheckString(1)
+		if host.ScrollTo == nil {
+			return 0
+		}
+		var err error
+		switch L.GetTop() {
+		case 2:
+			err = host.ScrollTo(id, L.CheckInt(2))
+		case 3:
+			err = host.ScrollTo(id, L.CheckInt(2), L.CheckInt(3))
+		default:
+			L.RaiseError("scroll_to expects id, y or id, x, y")
+		}
+		if err != nil {
+			L.RaiseError("%s", err)
+		}
+		return 0
+	}))
+	L.SetField(ui, "scroll_to_bottom", L.NewFunction(func(L *glua.LState) int {
+		id := L.CheckString(1)
+		if host.ScrollToBottom != nil {
+			if err := host.ScrollToBottom(id); err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+		return 0
+	}))
+	L.SetField(ui, "is_at_bottom", L.NewFunction(func(L *glua.LState) int {
+		id := L.CheckString(1)
+		L.Push(glua.LBool(host.IsAtBottom != nil && host.IsAtBottom(id)))
+		return 1
+	}))
 	L.SetField(ui, "replace", L.NewFunction(func(L *glua.LState) int {
 		id := L.CheckString(1)
 		count := 0

@@ -195,6 +195,9 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		cr := widgets.ContentRect(n)
 		clip := cr.Intersect(n.Clip)
 		ws := ctx.State[n.ID]
+		if n.Cache.Scrollbar && ws != nil && ws.ScrollBox != nil {
+			paintScrollbar(target, cr, clip, st, ws.Scroll, ws.ScrollBox.MaxY)
+		}
 		if n.CustomPaint != nil {
 			cb.canvas = canvasImpl{
 				screen:  target,

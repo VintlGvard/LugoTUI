@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
-	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
@@ -48,17 +47,22 @@ func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
 func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	n.Rect = r
 	n.Clip = r.Intersect(clip)
+	n.Cache.Scrollbar = false
 	if widgets.Flag(n, "hidden") {
 		n.Rect.W = 0
 		n.Rect.H = 0
 		n.Clip = core.Rect{}
 		n.Cache.ScrollExtent = 0
+		n.Cache.ScrollExtentX = 0
 		return
 	}
 	insets := Insets(n)
 	inner := core.Rect{X: r.X + insets.Left, Y: r.Y + insets.Top, W: max(0, r.W-insets.Horizontal()), H: max(0, r.H-insets.Vertical())}
-	if n.Type == "scroll" {
-		n.Cache.ScrollExtent = inner.H
+	isScroll := n.Type == "scroll"
+	if isScroll {
+		n.Cache.Scrollbar = scrollScrollbar(n, inner)
+		inner = widgets.ChildViewport(n)
+		n.Cache.ScrollExtent, n.Cache.ScrollExtentX = inner.H, inner.W
 	}
 	if len(n.Children) == 0 {
 		return
@@ -69,8 +73,17 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	if row {
 		main, cross = inner.W, inner.H
 	}
-	if n.Type == "scroll" && !row {
-		extent := max(inner.H, int(math.Ceil(MeasuredHeight(n, r.W)))-insets.Vertical())
+	if isScroll && widgets.Flag(n, "overflow_x") {
+		intrinsic, _ := Intrinsic(n)
+		contentW := max(inner.W, int(math.Ceil(intrinsic))-insets.Horizontal())
+		if row {
+			main = contentW
+		} else {
+			cross = contentW
+		}
+	}
+	if isScroll && !row {
+		extent := max(inner.H, int(math.Ceil(MeasuredHeight(n, cross+insets.Horizontal())))-insets.Vertical())
 		n.Cache.ScrollExtent = extent
 		main = extent
 	}
@@ -224,53 +237,22 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		}
 		placeAbsoluteInRect(c, inner, childClip, viewport)
 	}
-	if n.Type == "scroll" && !row {
-		maxBottom := inner.Y
+	if isScroll {
+		maxBottom, maxRight := inner.Y, inner.X
 		for i, c := range children {
-			if b := c.Rect.Y + c.Rect.H + margins[i].Bottom; b > maxBottom {
-				maxBottom = b
-			}
+			maxBottom = max(maxBottom, c.Rect.Y+c.Rect.H+margins[i].Bottom)
+			maxRight = max(maxRight, c.Rect.X+c.Rect.W+margins[i].Right)
 		}
 		for _, c := range n.Children {
 			if widgets.Flag(c, "hidden") || widgets.IsPortalNode(c) || widgets.Str(c, "position", "") != "absolute" {
 				continue
 			}
-			if b := c.Rect.Y + c.Rect.H; b > maxBottom {
-				maxBottom = b
-			}
+			maxBottom = max(maxBottom, c.Rect.Y+c.Rect.H)
+			maxRight = max(maxRight, c.Rect.X+c.Rect.W)
 		}
 		n.Cache.ScrollExtent = max(inner.H, maxBottom-inner.Y)
-	}
-}
-
-func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {
-	if n == nil {
-		return
-	}
-	if n.Type == "scroll" && states[n.ID] != nil {
-		cr := ContentRect(n)
-		st := states[n.ID]
-		st.Scroll = max(0, min(st.Scroll, max(0, n.Cache.ScrollExtent-cr.H)))
-		if st.Scroll > 0 {
-			viewportClip := cr.Intersect(n.Clip)
-			var translate func(*widgets.Node, core.Rect)
-			translate = func(c *widgets.Node, parentClip core.Rect) {
-				if widgets.IsPortalNode(c) {
-					return
-				}
-				c.Rect.Y -= st.Scroll
-				c.Clip = c.Rect.Intersect(parentClip)
-				childClip := ContentRect(c).Intersect(c.Clip)
-				for _, ch := range c.Children {
-					translate(ch, childClip)
-				}
-			}
-			for _, c := range n.Children {
-				translate(c, viewportClip)
-			}
+		if widgets.Flag(n, "overflow_x") {
+			n.Cache.ScrollExtentX = max(inner.W, maxRight-inner.X)
 		}
-	}
-	for _, c := range n.Children {
-		ApplyScroll(c, states)
 	}
 }

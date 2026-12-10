@@ -357,29 +357,29 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		return nil
 	}
 	if n.Type == "scroll" {
-		maxScroll := max(0, n.Cache.ScrollExtent-layout.ContentRect(n).H)
+		x, y := s.ScrollX, s.Scroll
+		page := max(1, widgets.ChildViewport(n).H)
 		switch e.Key() {
 		case tcell.KeyUp:
-			s.Scroll = max(0, s.Scroll-1)
+			y--
 		case tcell.KeyDown:
-			s.Scroll++
-			if n.Cache.ScrollExtent > 0 {
-				s.Scroll = min(s.Scroll, maxScroll)
-			}
+			y++
 		case tcell.KeyPgUp:
-			s.Scroll = max(0, s.Scroll-max(1, layout.ContentRect(n).H))
+			y -= page
 		case tcell.KeyPgDn:
-			s.Scroll += max(1, layout.ContentRect(n).H)
-			if n.Cache.ScrollExtent > 0 {
-				s.Scroll = min(s.Scroll, maxScroll)
-			}
+			y += page
 		case tcell.KeyHome:
-			s.Scroll = 0
+			y = 0
 		case tcell.KeyEnd:
-			if n.Cache.ScrollExtent > 0 {
-				s.Scroll = maxScroll
+			if s.ScrollBox != nil {
+				y = s.ScrollBox.MaxY
 			}
+		case tcell.KeyLeft:
+			x--
+		case tcell.KeyRight:
+			x++
 		}
+		layout.MoveScroll(s, x, y)
 		return nil
 	}
 	return BubbleAncestorKey(ctx, scope, n, e)

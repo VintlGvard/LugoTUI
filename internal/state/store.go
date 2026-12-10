@@ -72,9 +72,24 @@ func ClonePrimitiveState(s *PrimitiveState) *PrimitiveState {
 	return &cp
 }
 
+type ScrollIntent struct {
+	X, Y         int
+	SetX, Bottom bool
+}
+
+type ScrollState struct {
+	MaxX, MaxY int
+	PropX      int
+	Measured   bool
+	Following  bool
+	Pending    *ScrollIntent
+}
+
 type WidgetState struct {
 	Value                            string
 	Cursor, Anchor, Scroll, Selected int
+	ScrollX                          int
+	ScrollBox                        *ScrollState
 	Undo, Redo                       []string
 	Collection                       *CollectionState
 	Primitive                        *PrimitiveState
@@ -91,6 +106,10 @@ func CloneWidgetState(s *WidgetState) *WidgetState {
 		return nil
 	}
 	cp := *s
+	if s.ScrollBox != nil {
+		scroll := *s.ScrollBox
+		cp.ScrollBox = &scroll
+	}
 	cp.Undo = append([]string(nil), s.Undo...)
 	cp.Redo = append([]string(nil), s.Redo...)
 	cp.Collection = CloneCollectionState(s.Collection)

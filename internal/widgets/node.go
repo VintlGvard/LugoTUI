@@ -105,6 +105,19 @@ func ContentRect(n *Node) core.Rect {
 	return core.ContentRect(n.Rect, n.Type, n.Props)
 }
 
+func ChildViewport(n *Node) core.Rect {
+	rect := ContentRect(n)
+	if n.Cache.Scrollbar {
+		rect.W = max(0, rect.W-1)
+	}
+	return rect
+}
+
+func (n *Node) StickyBottom(v bool) *Node  { return n.Prop("sticky_bottom", v) }
+func (n *Node) ShowScrollbar(v bool) *Node { return n.Prop("show_scrollbar", v) }
+func (n *Node) ScrollX(x int) *Node        { return n.Prop("scroll_x", x) }
+func (n *Node) OverflowX(v bool) *Node     { return n.Prop("overflow_x", v) }
+
 func FindNode(root *Node, id string) *Node {
 	if root == nil || id == "" {
 		return nil

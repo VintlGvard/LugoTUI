@@ -120,7 +120,20 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			}
 			return nil
 		},
-		SetFocus: func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
+		ScrollTo: func(id string, offset ...int) error {
+			if !r.inAction {
+				return errors.New("scroll mutation requires an action")
+			}
+			return r.ScrollTo(id, offset...)
+		},
+		ScrollToBottom: func(id string) error {
+			if !r.inAction {
+				return errors.New("scroll mutation requires an action")
+			}
+			return r.ScrollToBottom(id)
+		},
+		IsAtBottom: r.IsAtBottom,
+		SetFocus:   func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
 		Focused: func() string {
 			if r.stagedFocus != nil {
 				return r.stagedFocus.id
