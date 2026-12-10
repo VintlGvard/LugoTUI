@@ -21,6 +21,7 @@ type Node struct {
 	InlineActions map[string]any
 	CustomPaint   func(terminal.Canvas)
 	RawKey        func(e *tcell.EventKey) bool
+	RawMouse      func(e core.MouseEvent) bool
 	PasteFn       func(text string) bool
 	Cache         core.Instance
 }
@@ -566,6 +567,7 @@ func (n *Node) OnSelect(action string) *Node   { return n.Prop("on_select", acti
 func (n *Node) OnNavigate(action string) *Node { return n.Prop("on_navigate", action) }
 func (n *Node) OnTimeout(action string) *Node  { return n.Prop("on_timeout", action) }
 func (n *Node) OnKey(action string) *Node      { return n.Prop("on_key", action) }
+func (n *Node) OnMouse(action string) *Node    { return n.Prop("on_mouse", action) }
 
 func (n *Node) SetInlineAction(prop string, fn any) *Node {
 	if fn == nil {
@@ -675,7 +677,15 @@ func (n *Node) OnTimeoutDo(fn func()) *Node {
 	})
 }
 
-func (n *Node) OnKeyFunc(fn any) *Node { return n.SetInlineAction("on_key", fn) }
+func (n *Node) OnKeyFunc(fn any) *Node   { return n.SetInlineAction("on_key", fn) }
+func (n *Node) OnMouseFunc(fn any) *Node { return n.SetInlineAction("on_mouse", fn) }
+
+func (n *Node) OnRawMouse(fn func(core.MouseEvent) bool) *Node {
+	if n != nil {
+		n.RawMouse = fn
+	}
+	return n
+}
 
 func (n *Node) Key(key, action string) *Node {
 	if n.Props == nil {

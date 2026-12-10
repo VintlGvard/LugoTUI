@@ -208,7 +208,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if v != "absolute" && v != "relative" {
 			return errors.New("invalid position")
 		}
-	case "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_key", "fg", "bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
+	case "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_key", "on_mouse", "fg", "bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
 		s, ok := v.(string)
 		if !ok {
 			return fmt.Errorf("%s must be string", k)

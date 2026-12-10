@@ -4,17 +4,25 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
 type State struct {
-	ModalID       string
-	PreviousFocus string
-	StagedFocus   *string
-	DragID        string
-	MouseDown     bool
-	Chord         *ChordState
+	ModalID         string
+	PreviousFocus   string
+	StagedFocus     *string
+	DragID          string
+	MouseDown       bool
+	DownButton      core.MouseButton
+	LastClickX      int
+	LastClickY      int
+	LastClickButton core.MouseButton
+	LastClickTime   time.Time
+	ClickCount      int
+	Chord           *ChordState
 }
 
 func Scope(root *widgets.Node) *widgets.Node {

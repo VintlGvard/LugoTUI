@@ -53,6 +53,29 @@ type NodeJSON = protocol.NodeJSON
 
 type Theme = core.Theme
 
+type MouseAction = core.MouseAction
+
+type MouseButton = core.MouseButton
+
+type MouseEvent = core.MouseEvent
+
+const (
+	MousePress   = core.MousePress
+	MouseRelease = core.MouseRelease
+	MouseDrag    = core.MouseDrag
+	MouseMove    = core.MouseMove
+	MouseWheel   = core.MouseWheel
+
+	MouseNone       = core.MouseNone
+	MouseLeft       = core.MouseLeft
+	MouseMiddle     = core.MouseMiddle
+	MouseRight      = core.MouseRight
+	MouseWheelUp    = core.MouseWheelUp
+	MouseWheelDown  = core.MouseWheelDown
+	MouseWheelLeft  = core.MouseWheelLeft
+	MouseWheelRight = core.MouseWheelRight
+)
+
 type Style = core.Style
 
 type UnderlineStyle = core.UnderlineStyle

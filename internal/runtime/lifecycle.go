@@ -320,12 +320,18 @@ func (r *Runtime) inputState() *input.State {
 	r.chord.Leader = r.leaderKey
 	r.chord.Timeout = r.chordTimeout
 	return &input.State{
-		ModalID:       r.modalID,
-		PreviousFocus: r.PreviousFocus,
-		StagedFocus:   r.stagedFocus,
-		DragID:        r.dragID,
-		MouseDown:     r.mouseDown,
-		Chord:         &r.chord,
+		ModalID:         r.modalID,
+		PreviousFocus:   r.PreviousFocus,
+		StagedFocus:     r.stagedFocus,
+		DragID:          r.dragID,
+		MouseDown:       r.mouseDown,
+		DownButton:      r.downButton,
+		LastClickX:      r.lastClickX,
+		LastClickY:      r.lastClickY,
+		LastClickButton: r.lastClickButton,
+		LastClickTime:   r.lastClickTime,
+		ClickCount:      r.clickCount,
+		Chord:           &r.chord,
 	}
 }
 
@@ -337,6 +343,12 @@ func (r *Runtime) syncInputState(st *input.State) {
 	r.PreviousFocus = st.PreviousFocus
 	r.dragID = st.DragID
 	r.mouseDown = st.MouseDown
+	r.downButton = st.DownButton
+	r.lastClickX = st.LastClickX
+	r.lastClickY = st.LastClickY
+	r.lastClickButton = st.LastClickButton
+	r.lastClickTime = st.LastClickTime
+	r.clickCount = st.ClickCount
 }
 
 func (r *Runtime) navRuntime() *Runtime {

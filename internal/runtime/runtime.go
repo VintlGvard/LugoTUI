@@ -80,6 +80,11 @@ type Runtime struct {
 	Events                         []HostEvent
 	modalID, PreviousFocus, dragID string
 	mouseDown                      bool
+	downButton                     core.MouseButton
+	lastClickX, lastClickY         int
+	lastClickButton                core.MouseButton
+	lastClickTime                  time.Time
+	clickCount                     int
 	tasks                          *scheduler.Manager
 	stagedFocus                    *string
 	stagedClipboard                *string
@@ -338,6 +343,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.AnimationRevision = r.AnimationRevision
 	ctx.Inline = r.Inline
 	ctx.Clipboard = r.Clipboard
+	ctx.Clock = r.clock
 }
 
 func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {

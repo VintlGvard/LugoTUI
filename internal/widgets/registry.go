@@ -23,6 +23,7 @@ type Context struct {
 	Inline            bool
 	Capabilities      terminal.CapabilityProfile
 	Clipboard         terminal.Clipboard
+	Clock             core.Clock
 	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error

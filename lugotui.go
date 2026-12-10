@@ -33,6 +33,9 @@ type (
 	WidgetState        = tui.WidgetState
 	TaskResult         = tui.TaskResult
 	Theme              = tui.Theme
+	MouseAction        = tui.MouseAction
+	MouseButton        = tui.MouseButton
+	MouseEvent         = tui.MouseEvent
 	Style              = tui.Style
 	UnderlineStyle     = tui.UnderlineStyle
 	CursorStyle        = tui.CursorStyle
@@ -72,6 +75,20 @@ const (
 	OriginIPC     = tui.OriginIPC
 	OriginTask    = tui.OriginTask
 	OriginHost    = tui.OriginHost
+
+	MousePress      = tui.MousePress
+	MouseRelease    = tui.MouseRelease
+	MouseDrag       = tui.MouseDrag
+	MouseMove       = tui.MouseMove
+	MouseWheel      = tui.MouseWheel
+	MouseNone       = tui.MouseNone
+	MouseLeft       = tui.MouseLeft
+	MouseMiddle     = tui.MouseMiddle
+	MouseRight      = tui.MouseRight
+	MouseWheelUp    = tui.MouseWheelUp
+	MouseWheelDown  = tui.MouseWheelDown
+	MouseWheelLeft  = tui.MouseWheelLeft
+	MouseWheelRight = tui.MouseWheelRight
 
 	UnderlineNone   = tui.UnderlineNone
 	UnderlineSolid  = tui.UnderlineSolid
