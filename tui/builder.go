@@ -155,6 +155,10 @@ func Help(bindings ...HelpBinding) *Node {
 	return widgets.Help(bindings...)
 }
 
+func HelpFromBindings(bindings ...KeyBinding) *Node {
+	return widgets.HelpFromBindings(bindings...)
+}
+
 func Cursor() *Node {
 	return widgets.Cursor()
 }

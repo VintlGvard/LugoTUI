@@ -29,6 +29,14 @@ type ReservedKeys struct {
 	Reload []string
 }
 
+func DefaultReservedKeys() ReservedKeys {
+	return ReservedKeys{Quit: []string{"Ctrl-Q", "Ctrl-C"}, Reload: []string{"F5"}}
+}
+
+func AppReservedKeys() ReservedKeys {
+	return ReservedKeys{Quit: []string{"Ctrl-Q"}, Reload: []string{"F5"}}
+}
+
 type EventHandler func(*runtime.Runtime, runtime.HostEvent) error
 
 type EventMiddleware func(EventHandler) EventHandler
@@ -89,6 +97,7 @@ type Options struct {
 	LeaderKey            string
 	LeaderTimeout        time.Duration
 	Clock                core.Clock
+	KeyBindings          []core.KeyBinding
 	Control              <-chan ControlMsg
 	OnReady              func(*runtime.Runtime)
 }
@@ -153,6 +162,9 @@ func applyRuntimeOptions(r *runtime.Runtime, options Options) {
 	}
 	if options.LeaderKey != "" || options.LeaderTimeout > 0 {
 		r.SetLeader(options.LeaderKey, options.LeaderTimeout)
+	}
+	if len(options.KeyBindings) > 0 {
+		r.RegisterKeyBindings(options.KeyBindings...)
 	}
 }
 
@@ -826,7 +838,8 @@ func normalizeKey(name string) string {
 
 func reservedKeys(keys *ReservedKeys) (map[string]string, error) {
 	if keys == nil {
-		keys = &ReservedKeys{Quit: []string{"Ctrl-Q", "Ctrl-C"}, Reload: []string{"F5"}}
+		d := DefaultReservedKeys()
+		keys = &d
 	}
 	bindings := make(map[string]string)
 	for _, group := range []struct {

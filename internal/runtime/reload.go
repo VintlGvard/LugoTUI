@@ -28,6 +28,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		structureRev:      r.structureRev,
 		generation:        r.generation + 1,
 		keymap:            maps.Clone(r.keymap),
+		keyBindings:       r.keyBindings.Clone(),
 		clock:             r.clock,
 		leaderKey:         r.leaderKey,
 		chordTimeout:      r.chordTimeout,

@@ -28,6 +28,7 @@ type Options struct {
 	LeaderKey            string
 	LeaderTimeout        time.Duration
 	Clock                Clock
+	KeyBindings          []KeyBinding
 	AppFile              string
 	Source               string
 	SocketPath           string
@@ -255,12 +256,23 @@ func WithClock(clock Clock) Option {
 	return func(o *Options) { o.Clock = clock }
 }
 
+func WithKeyBindings(bindings ...KeyBinding) Option {
+	return func(o *Options) {
+		for _, b := range bindings {
+			o.KeyBindings = append(o.KeyBindings, b.Clone())
+		}
+	}
+}
+
 func applyOptionsToRuntime(rt *Runtime, o Options) {
 	if o.Clock != nil {
 		rt.SetClock(o.Clock)
 	}
 	if o.LeaderKey != "" || o.LeaderTimeout > 0 {
 		rt.SetLeader(o.LeaderKey, o.LeaderTimeout)
+	}
+	if len(o.KeyBindings) > 0 {
+		rt.RegisterKeyBindings(o.KeyBindings...)
 	}
 	if o.Theme != (Theme{}) {
 		rt.SetTheme(o.Theme)
@@ -316,6 +328,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg) runner.O
 		LeaderKey:            options.LeaderKey,
 		LeaderTimeout:        options.LeaderTimeout,
 		Clock:                options.Clock,
+		KeyBindings:          options.KeyBindings,
 		Control:              control,
 	}
 	if len(options.Actions) > 0 {

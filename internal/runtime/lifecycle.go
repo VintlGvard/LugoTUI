@@ -269,6 +269,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.clock = old.clock
 		r.leaderKey = old.leaderKey
 		r.chordTimeout = old.chordTimeout
+		r.keyBindings = old.keyBindings.Clone()
 		r.chord.Clock = old.clock
 		r.chord.Leader = old.leaderKey
 		r.chord.Timeout = old.chordTimeout
@@ -483,9 +484,13 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 	r.ClipboardAdapter()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
+	km := r.effectiveKeymap
+	if km == nil {
+		km = r.keymap
+	}
 	opts := input.Options{
 		Focus:          st,
-		Keymap:         r.keymap,
+		Keymap:         km,
 		CompiledKeymap: r.compiledKeymap,
 		Chord:          &r.chord,
 		SpatialNav:     r.spatialNav,

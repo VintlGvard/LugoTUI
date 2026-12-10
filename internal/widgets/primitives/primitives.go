@@ -331,6 +331,12 @@ func Validate(n *widgets.Node) error {
 						}
 					}
 				}
+				if v, exists := b["category"]; exists {
+					s, ok := v.(string)
+					if !ok || len(s) > 128 || strings.ContainsAny(s, "\r\n\t") {
+						return fail("keys", "invalid binding category")
+					}
+				}
 				if v, exists := b["enabled"]; exists {
 					if _, ok := v.(bool); !ok {
 						return fail("keys", "enabled must be boolean")

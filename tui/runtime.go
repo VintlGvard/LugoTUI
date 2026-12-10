@@ -116,6 +116,16 @@ func (r *Runtime) PendingChord() string { return r.runtime.PendingChord() }
 
 func (r *Runtime) ResetChord() { r.runtime.ResetChord() }
 
+func (r *Runtime) RegisterKeyBindings(bindings ...KeyBinding) {
+	r.runtime.RegisterKeyBindings(bindings...)
+}
+
+func (r *Runtime) KeyBindings() []KeyBinding { return r.runtime.KeyBindings() }
+
+func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
+	return r.runtime.SetKeyBindingEnabled(action, enabled)
+}
+
 func (r *Runtime) Theme() Theme { return r.runtime.Theme }
 
 func (r *Runtime) SetTheme(theme Theme) { r.runtime.Theme = theme }

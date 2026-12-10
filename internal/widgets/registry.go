@@ -406,6 +406,27 @@ func Help(bindings ...HelpBinding) *Node {
 	return NewNode("help").Prop("keys", keys)
 }
 
+func HelpFromBindings(bindings ...core.KeyBinding) *Node {
+	keys := make([]any, len(bindings))
+	for i, b := range bindings {
+		m := map[string]any{
+			"keys": b.Keys,
+			"help": b.Description,
+		}
+		if b.Action != "" {
+			m["action"] = b.Action
+		}
+		if b.Category != "" {
+			m["category"] = b.Category
+		}
+		if !b.Enabled {
+			m["enabled"] = false
+		}
+		keys[i] = m
+	}
+	return NewNode("help").Prop("keys", keys)
+}
+
 func Cursor() *Node {
 	return NewNode("cursor").Prop("mode", "blink")
 }

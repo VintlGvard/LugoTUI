@@ -68,7 +68,9 @@ type Runtime struct {
 	AnimationRevision              uint64
 	actions                        *lua.LTable
 	keymap                         map[string]string
+	effectiveKeymap                map[string]string
 	compiledKeymap                 *input.CompiledKeymap
+	keyBindings                    *core.KeyBindingRegistry
 	clock                          core.Clock
 	leaderKey                      string
 	chordTimeout                   time.Duration
@@ -226,7 +228,50 @@ func (r *Runtime) recompileKeymap() {
 	if r == nil {
 		return
 	}
-	r.compiledKeymap = input.CompileKeymapStringWithLeader(r.keymap, r.leaderKey)
+	if r.keyBindings == nil {
+		r.effectiveKeymap = r.keymap
+	} else {
+		regKm := r.keyBindings.Keymap()
+		merged := make(map[string]string, len(regKm)+len(r.keymap))
+		for k, v := range regKm {
+			merged[k] = v
+		}
+		for k, v := range r.keymap {
+			merged[k] = v
+		}
+		r.effectiveKeymap = merged
+	}
+	r.compiledKeymap = input.CompileKeymapStringWithLeader(r.effectiveKeymap, r.leaderKey)
+}
+
+func (r *Runtime) RegisterKeyBindings(bindings ...core.KeyBinding) {
+	if r == nil || len(bindings) == 0 {
+		return
+	}
+	if r.keyBindings == nil {
+		r.keyBindings = core.NewKeyBindingRegistry(bindings...)
+	} else {
+		r.keyBindings.Register(bindings...)
+	}
+	r.recompileKeymap()
+}
+
+func (r *Runtime) KeyBindings() []core.KeyBinding {
+	if r == nil || r.keyBindings == nil {
+		return nil
+	}
+	return r.keyBindings.All()
+}
+
+func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
+	if r == nil || r.keyBindings == nil {
+		return false
+	}
+	changed := r.keyBindings.SetEnabled(action, enabled)
+	if changed {
+		r.recompileKeymap()
+	}
+	return changed
 }
 
 func (r *Runtime) notifyState(key string, oldVal, newVal any) {

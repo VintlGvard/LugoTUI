@@ -86,6 +86,21 @@ type StateObserver = state.Observer
 
 type ReservedKeys = runner.ReservedKeys
 
+func DefaultReservedKeys() ReservedKeys { return runner.DefaultReservedKeys() }
+func AppReservedKeys() ReservedKeys     { return runner.AppReservedKeys() }
+
+type KeyBinding = core.KeyBinding
+
+type KeyBindingRegistry = core.KeyBindingRegistry
+
+func NewKeyBinding(keys []string, action, description string) KeyBinding {
+	return core.NewKeyBinding(keys, action, description)
+}
+
+func NewKeyBindingRegistry(bindings ...KeyBinding) *KeyBindingRegistry {
+	return core.NewKeyBindingRegistry(bindings...)
+}
+
 type ProtocolError = protocol.ProtocolError
 
 type InputFilter func(tcell.Event) tcell.Event
