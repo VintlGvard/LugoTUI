@@ -222,21 +222,22 @@ func FocusDirection(ctx *widgets.Context, st *State, dir string) bool {
 
 func ReconcileFocus(ctx *widgets.Context, st *State) {
 	scope := Scope(ctx.Root)
-	if st != nil && scope != nil && scope.ID != st.ModalID {
+	activeModalID := ""
+	if scope != nil && scope != ctx.Root {
+		activeModalID = scope.ID
+	}
+	if st != nil && activeModalID != st.ModalID {
 		if st.Chord != nil {
 			st.Chord.Reset()
 		}
-		if st.ModalID == "" && scope != ctx.Root {
+		if st.ModalID == "" && activeModalID != "" {
 			st.PreviousFocus = ctx.Focus
 		}
-		if scope == ctx.Root && st.PreviousFocus != "" {
+		if activeModalID == "" && st.PreviousFocus != "" {
 			ctx.Focus = st.PreviousFocus
 			st.PreviousFocus = ""
 		}
-		st.ModalID = ""
-		if scope != ctx.Root {
-			st.ModalID = scope.ID
-		}
+		st.ModalID = activeModalID
 	}
 	for n := range widgets.VisibleNodes(scope) {
 		if n.ID == ctx.Focus && widgets.Focusable(n) {

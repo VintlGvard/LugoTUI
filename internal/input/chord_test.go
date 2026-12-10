@@ -151,3 +151,43 @@ func TestChordResetsOnScopeSwitchAndEsc(t *testing.T) {
 		t.Fatalf("unexpected dispatched actions across scope change: %v", dispatched)
 	}
 }
+
+func TestChordPersistsAcrossHandleKeyWithNamedRoot(t *testing.T) {
+	clk := &fakeClock{now: time.Unix(3000, 0)}
+	chord := &ChordState{Clock: clk, Timeout: time.Second}
+	focusState := &State{Chord: chord}
+
+	root := widgets.Box(widgets.Button("OK", "ok").SetID("btn")).SetID("root")
+	km := map[string]string{"g g": "go_top"}
+	opts := Options{
+		Focus:          focusState,
+		Keymap:         km,
+		CompiledKeymap: CompileKeymapString(km),
+		Chord:          chord,
+	}
+	var actions []string
+	ctx := &widgets.Context{
+		Root:  root,
+		Nodes: map[string]*widgets.Node{"root": root, "btn": widgets.FindNode(root, "btn")},
+		State: map[string]*state.WidgetState{"btn": {}},
+		Focus: "btn",
+		Command: func(cmd core.Command) error {
+			actions = append(actions, cmd.ID)
+			return nil
+		},
+	}
+
+	if err := HandleKey(ctx, opts, tcell.NewEventKey(tcell.KeyRune, 'g', tcell.ModNone)); err != nil {
+		t.Fatal(err)
+	}
+	ReconcileFocus(ctx, focusState)
+	if chord.Pending() != "g" {
+		t.Fatalf("ReconcileFocus with named root must keep pending chord, got %q", chord.Pending())
+	}
+	if err := HandleKey(ctx, opts, tcell.NewEventKey(tcell.KeyRune, 'g', tcell.ModNone)); err != nil {
+		t.Fatal(err)
+	}
+	if len(actions) != 1 || actions[0] != "go_top" {
+		t.Fatalf("expected [go_top], got %v", actions)
+	}
+}
