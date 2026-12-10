@@ -429,3 +429,39 @@ func (l *SessionLedger) Restore(s tcell.Screen) {
 	s.DisablePaste()
 	s.Fini()
 }
+
+func (l *SessionLedger) Suspend(s tcell.Screen) error {
+	if s == nil {
+		return nil
+	}
+	if l != nil && l.SyncOutputEnabled {
+		if tty, ok := s.Tty(); ok && tty != nil {
+			_, _ = io.WriteString(tty, SyncOutputEnd)
+		}
+	}
+	s.SetCursorStyle(tcell.CursorStyleDefault)
+	s.HideCursor()
+	s.DisableMouse()
+	s.DisablePaste()
+	return s.Suspend()
+}
+
+func (l *SessionLedger) Resume(s tcell.Screen) error {
+	if s == nil {
+		return nil
+	}
+	if err := s.Resume(); err != nil {
+		return err
+	}
+	if l != nil {
+		mouse := l.MouseEnabled
+		motion := l.MouseMotionEnabled
+		l.MouseEnabled = false
+		l.MouseMotionEnabled = false
+		l.SetMouseMode(s, mouse, motion)
+		if l.PasteEnabled {
+			s.EnablePaste()
+		}
+	}
+	return nil
+}

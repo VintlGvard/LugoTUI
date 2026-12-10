@@ -15,8 +15,10 @@ import (
 )
 
 var (
-	ErrPanicRecovered = runner.ErrPanicRecovered
-	ErrQuit           = runtime.ErrQuit
+	ErrPanicRecovered   = runner.ErrPanicRecovered
+	ErrQuit             = runtime.ErrQuit
+	ErrAlreadySuspended = runner.ErrAlreadySuspended
+	ErrExecSandbox      = runner.ErrExecSandbox
 )
 
 type Node = widgets.Node

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"sync"
 	"sync/atomic"
 
@@ -163,6 +164,22 @@ func (p *Program) EnterAltScreen() error {
 
 func (p *Program) ExitAltScreen() error {
 	return p.sendControl(context.Background(), runner.ControlMsg{Kind: runner.ControlAltScreen, AltScreen: false})
+}
+
+func (p *Program) Suspend(fn func() error) error {
+	return p.SuspendContext(context.Background(), fn)
+}
+
+func (p *Program) SuspendContext(ctx context.Context, fn func() error) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSuspend, SuspendFn: fn, Ctx: ctx})
+}
+
+func (p *Program) Exec(cmd *exec.Cmd, onDone func(error)) error {
+	return p.ExecContext(context.Background(), cmd, onDone)
+}
+
+func (p *Program) ExecContext(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlExec, ExecCmd: cmd, ExecDone: onDone, Ctx: ctx})
 }
 
 func (p *Program) Quit() {

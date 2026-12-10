@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strings"
 	"sync"
@@ -23,7 +24,11 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-var ErrPanicRecovered = errors.New("lugotui: panic recovered")
+var (
+	ErrPanicRecovered   = errors.New("lugotui: panic recovered")
+	ErrAlreadySuspended = errors.New("lugotui: program already suspended")
+	ErrExecSandbox      = errors.New("lugotui: exec forbidden in sandbox")
+)
 
 type ReservedKeys struct {
 	Quit   []string
@@ -52,6 +57,8 @@ const (
 	ControlQuit
 	ControlAltScreen
 	ControlRender
+	ControlSuspend
+	ControlExec
 )
 
 type ControlMsg struct {
@@ -63,6 +70,10 @@ type ControlMsg struct {
 	ID        string
 	Props     map[string]any
 	AltScreen bool
+	SuspendFn func() error
+	ExecCmd   *exec.Cmd
+	ExecDone  func(error)
+	Ctx       context.Context
 	Reply     chan error
 }
 
@@ -456,7 +467,6 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	if options.OnReady != nil {
 		options.OnReady(r)
 	}
-	events := make(chan tcell.Event, 32)
 	done := make(chan struct{})
 	requests := make(chan transport.AgentRequest, 4)
 	var stop func()
@@ -466,7 +476,38 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			return err
 		}
 	}
+	var (
+		events   chan tcell.Event
+		pumpQuit chan struct{}
+		pumpDone chan struct{}
+	)
+	startPump := func() {
+		if events != nil {
+			return
+		}
+		evCh := make(chan tcell.Event, 32)
+		qCh := make(chan struct{})
+		dCh := make(chan struct{})
+		events = evCh
+		pumpQuit = qCh
+		pumpDone = dCh
+		go func() {
+			defer close(dCh)
+			screen.ChannelEvents(evCh, qCh)
+		}()
+	}
+	stopPump := func() {
+		if events == nil {
+			return
+		}
+		close(pumpQuit)
+		<-pumpDone
+		events = nil
+		pumpQuit = nil
+		pumpDone = nil
+	}
 	defer func() {
+		stopPump()
 		close(done)
 		if stop != nil {
 			stop()
@@ -474,7 +515,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	}()
 	paste := false
 	var pasted strings.Builder
-	go screen.ChannelEvents(events, done)
+	startPump()
 	signals := make(chan os.Signal, 1)
 	notifySignals(signals)
 	defer signal.Stop(signals)
@@ -728,6 +769,154 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}
 		return false
 	}
+	runSuspended := func(msg ControlMsg) (quit bool, deferred []ControlMsg, suspErr error) {
+		finishErr := func(e error) {
+			if msg.ExecDone != nil {
+				msg.ExecDone(e)
+			}
+			if msg.Reply != nil {
+				msg.Reply <- e
+			}
+		}
+		if msg.Kind == ControlExec {
+			if os.Getenv("LUGOTUI_SANDBOXED") == "1" {
+				finishErr(ErrExecSandbox)
+				return false, nil, ErrExecSandbox
+			}
+			if msg.ExecCmd == nil {
+				errNil := errors.New("lugotui: nil exec command")
+				finishErr(errNil)
+				return false, nil, errNil
+			}
+		} else if msg.SuspendFn == nil {
+			errNil := errors.New("lugotui: nil suspend function")
+			finishErr(errNil)
+			return false, nil, errNil
+		}
+		if msg.Ctx != nil && msg.Ctx.Err() != nil {
+			ctxErr := msg.Ctx.Err()
+			finishErr(ctxErr)
+			return false, nil, ctxErr
+		}
+		if ticker != nil {
+			ticker.Stop()
+			ticker, ticks = nil, nil
+		}
+		clearDrawTimer()
+		clearChordTimer()
+		cancelPendingPaste()
+		r.ResetChord()
+		paste = false
+		pasted.Reset()
+		stopPump()
+
+		if err := session.Suspend(screen); err != nil {
+			_ = session.Resume(screen)
+			r.InvalidateScreen()
+			screen.Sync()
+			startPump()
+			finishErr(err)
+			return false, nil, err
+		}
+
+		suspendCtx, cancelSuspend := context.WithCancel(loopCtx)
+		var stopWatch func() bool
+		if msg.Ctx != nil {
+			stopWatch = context.AfterFunc(msg.Ctx, cancelSuspend)
+		}
+
+		type suspendResult struct {
+			err error
+		}
+		resCh := make(chan suspendResult, 1)
+		go func() {
+			var workErr error
+			defer func() {
+				if rec := recover(); rec != nil {
+					workErr = fmt.Errorf("%w: %v", ErrPanicRecovered, rec)
+				}
+				resCh <- suspendResult{err: workErr}
+			}()
+			if msg.Kind == ControlSuspend {
+				workErr = msg.SuspendFn()
+				return
+			}
+			cmd := msg.ExecCmd
+			if cmd.Stdin == nil {
+				cmd.Stdin = os.Stdin
+			}
+			if cmd.Stdout == nil {
+				cmd.Stdout = os.Stdout
+			}
+			if cmd.Stderr == nil {
+				cmd.Stderr = os.Stderr
+			}
+			if err := cmd.Start(); err != nil {
+				workErr = err
+				return
+			}
+			stopKill := context.AfterFunc(suspendCtx, func() {
+				if cmd.Process != nil {
+					_ = cmd.Process.Kill()
+				}
+			})
+			workErr = cmd.Wait()
+			stopKill()
+		}()
+
+		quitAfterResume := false
+		var res suspendResult
+	waitSuspend:
+		for {
+			select {
+			case res = <-resCh:
+				break waitSuspend
+			case sig := <-signals:
+				if !isResizeSignal(sig) {
+					quitAfterResume = true
+					cancelSuspend()
+				}
+			case extra := <-options.Control:
+				switch extra.Kind {
+				case ControlQuit:
+					quitAfterResume = true
+					cancelSuspend()
+					if extra.Reply != nil {
+						extra.Reply <- nil
+					}
+				case ControlSuspend, ControlExec:
+					if extra.ExecDone != nil {
+						extra.ExecDone(ErrAlreadySuspended)
+					}
+					if extra.Reply != nil {
+						extra.Reply <- ErrAlreadySuspended
+					}
+				default:
+					deferred = append(deferred, extra)
+				}
+			}
+		}
+
+		cancelSuspend()
+		if stopWatch != nil {
+			stopWatch()
+		}
+
+		resumeErr := session.Resume(screen)
+		r.InvalidateScreen()
+		screen.Sync()
+		startPump()
+
+		finalErr := res.err
+		if finalErr == nil && resumeErr != nil {
+			finalErr = resumeErr
+		}
+		if msg.Ctx != nil && errors.Is(msg.Ctx.Err(), context.Canceled) && finalErr != nil {
+			finalErr = msg.Ctx.Err()
+		}
+		finishErr(finalErr)
+		return quitAfterResume, deferred, finalErr
+	}
 	for {
 		if r.NeedsTick() {
 			if ticker == nil {
@@ -810,6 +999,28 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			var immediate, coalesced bool
 		drainLoop:
 			for processed := 0; processed < maxControlBatch; processed++ {
+				if msg.Kind == ControlSuspend || msg.Kind == ControlExec {
+					q, deferred, ctrlErr := runSuspended(msg)
+					if ctrlErr != nil {
+						err = ctrlErr
+					}
+					if q {
+						return nil
+					}
+					for _, d := range deferred {
+						dq, dimm, dcoal, derr := applyControl(d)
+						if derr != nil {
+							err = derr
+						}
+						immediate = immediate || dimm
+						coalesced = coalesced || dcoal
+						if dq {
+							return nil
+						}
+					}
+					immediate = true
+					break drainLoop
+				}
 				q, imm, coal, ctrlErr := applyControl(msg)
 				if ctrlErr != nil {
 					err = ctrlErr

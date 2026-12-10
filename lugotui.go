@@ -130,6 +130,8 @@ var (
 var (
 	ErrPanicRecovered             = tui.ErrPanicRecovered
 	ErrQuit                       = tui.ErrQuit
+	ErrAlreadySuspended           = tui.ErrAlreadySuspended
+	ErrExecSandbox                = tui.ErrExecSandbox
 	ErrClipboardSandboxDisabled   = tui.ErrClipboardSandboxDisabled
 	ErrClipboardUnavailable       = tui.ErrClipboardUnavailable
 	ErrClipboardOversize          = tui.ErrClipboardOversize
