@@ -398,6 +398,7 @@ const (
 	OriginKeymap  = "keymap"
 	OriginHelp    = "help"
 	OriginWidget  = "widget"
+	OriginFocus   = "focus"
 	OriginIPC     = "ipc"
 	OriginTask    = "task"
 	OriginHost    = "host"

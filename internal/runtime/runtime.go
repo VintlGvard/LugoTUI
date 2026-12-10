@@ -97,6 +97,8 @@ type Runtime struct {
 	modalID, PreviousFocus, dragID, hoveredID string
 	focusStack                                []input.FocusFrame
 	focusEpoch                                uint64
+	focusLifecycle                            focusLifecycle
+	focusEventDepth                           int
 	selecting                                 bool
 	selection                                 core.SelectionState
 	copyOnSelect                              bool
@@ -700,6 +702,10 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 }
 
 func (r *Runtime) Tick(now time.Time) error {
+	return r.focusEvent(func() error { return r.tick(now) })
+}
+
+func (r *Runtime) tick(now time.Time) error {
 	if r.isClosed() {
 		return nil
 	}
@@ -998,6 +1004,10 @@ func (r *Runtime) dispatchModalClose(latch closeLatch, reason, onBackdrop, onClo
 }
 
 func (r *Runtime) HandleTask(result TaskResult) error {
+	return r.focusEvent(func() error { return r.handleTask(result) })
+}
+
+func (r *Runtime) handleTask(result TaskResult) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}

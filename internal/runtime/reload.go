@@ -44,6 +44,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		PreviousFocus:    r.PreviousFocus,
 		focusStack:       slices.Clone(r.focusStack),
 		focusEpoch:       r.focusEpoch,
+		focusLifecycle:   r.focusLifecycle,
 		ChunkName:        chunkName,
 		Clipboard:        r.Clipboard,
 		StateObservers:   append([]state.Observer(nil), r.StateObservers...),

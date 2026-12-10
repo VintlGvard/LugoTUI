@@ -86,6 +86,7 @@ const (
 	OriginKeymap  = tui.OriginKeymap
 	OriginHelp    = tui.OriginHelp
 	OriginWidget  = tui.OriginWidget
+	OriginFocus   = tui.OriginFocus
 	OriginIPC     = tui.OriginIPC
 	OriginTask    = tui.OriginTask
 	OriginHost    = tui.OriginHost

@@ -596,6 +596,26 @@ func (n *Node) OnClickFunc(fn any) *Node { return n.SetInlineAction("on_click", 
 
 func (n *Node) OnCloseFunc(fn any) *Node { return n.SetInlineAction("on_close", fn) }
 
+func (n *Node) AutoFocus(v ...bool) *Node        { return n.Prop("auto_focus", len(v) == 0 || v[0]) }
+func (n *Node) OnFocus(action string) *Node      { return n.Prop("on_focus", action) }
+func (n *Node) OnBlur(action string) *Node       { return n.Prop("on_blur", action) }
+func (n *Node) OnFocusFunc(fn any) *Node         { return n.SetInlineAction("on_focus", fn) }
+func (n *Node) OnBlurFunc(fn any) *Node          { return n.SetInlineAction("on_blur", fn) }
+func (n *Node) OnFocusErr(fn func() error) *Node { return n.OnFocusFunc(fn) }
+func (n *Node) OnBlurErr(fn func() error) *Node  { return n.OnBlurFunc(fn) }
+func (n *Node) OnFocusDo(fn func()) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.OnFocusErr(func() error { fn(); return nil })
+}
+func (n *Node) OnBlurDo(fn func()) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.OnBlurErr(func() error { fn(); return nil })
+}
+
 func (n *Node) OnBackdropClickDo(fn func()) *Node {
 	if fn == nil {
 		return n

@@ -73,6 +73,9 @@ func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func
 	if err := core.ValidateModel(r.Data); err != nil {
 		return nil, err
 	}
+	if r.focusLifecycle.hasAuto || r.focusLifecycle.hasEvents {
+		r.reconcileTreeFocus(nil)
+	}
 	return r, nil
 }
 
@@ -291,6 +294,8 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.PreviousFocus = old.PreviousFocus
 		r.focusStack = slices.Clone(old.focusStack)
 		r.focusEpoch = old.focusEpoch
+		r.focusLifecycle.observed = old.focusLifecycle.observed
+		r.focusLifecycle.mountEpoch = old.focusLifecycle.mountEpoch
 		r.spatialNav = old.spatialNav
 	}
 	if loaded.SpatialNav != nil {
@@ -307,6 +312,9 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	r.restore(old)
 	if err = core.ValidateModel(r.Data); err != nil {
 		return nil, err
+	}
+	if r.focusLifecycle.hasAuto || r.focusLifecycle.hasEvents {
+		r.reconcileTreeFocus(old)
 	}
 	success = true
 	return r, nil
@@ -498,6 +506,10 @@ func isNodeVisible(root, target *widgets.Node) bool {
 }
 
 func (r *Runtime) SetFocus(id string) error {
+	return r.focusEvent(func() error { return r.setFocus(id) })
+}
+
+func (r *Runtime) setFocus(id string) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -600,6 +612,10 @@ func (r *Runtime) FocusPrev() string {
 }
 
 func (r *Runtime) Key(e *tcell.EventKey) error {
+	return r.focusEvent(func() error { return r.key(e) })
+}
+
+func (r *Runtime) key(e *tcell.EventKey) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -635,6 +651,10 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 }
 
 func (r *Runtime) Mouse(e *tcell.EventMouse) error {
+	return r.focusEvent(func() error { return r.mouse(e) })
+}
+
+func (r *Runtime) mouse(e *tcell.EventMouse) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -658,6 +678,10 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 }
 
 func (r *Runtime) Paste(raw string) error {
+	return r.focusEvent(func() error { return r.paste(raw) })
+}
+
+func (r *Runtime) paste(raw string) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}

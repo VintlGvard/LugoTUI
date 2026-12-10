@@ -144,12 +144,16 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 }
 
 func (r *Runtime) validateActions() error {
+	r.focusLifecycle.hasAuto = false
+	r.focusLifecycle.hasEvents = false
 	for n := range widgets.Ordered(r.Root) {
-		for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
+		r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || widgets.Flag(n, "auto_focus")
+		for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
 			if action := widgets.Str(n, key, ""); action != "" {
 				if !r.hasAction(action) {
 					return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: errors.New("unknown action: " + action)}
 				}
+				r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents || key == "on_focus" || key == "on_blur"
 			}
 		}
 		if km, ok := n.Props["keymap"].(map[string]any); ok {
@@ -223,7 +227,7 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 	if err := core.ValidateModel(candidate.Data); err != nil {
 		return err
 	}
-	candidate.ReconcileFocus()
+	candidate.reconcileTreeFocus(prev)
 	baseRev := r.Revision
 	if prev != nil {
 		baseRev = prev.Revision
@@ -267,7 +271,7 @@ func (r *Runtime) ReconcileTree(next *widgets.Node) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
-	return r.reconcileRoot(next)
+	return r.focusEvent(func() error { return r.reconcileRoot(next) })
 }
 
 func (r *Runtime) snapshotBoundStates() map[string]*state.WidgetState {

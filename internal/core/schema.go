@@ -224,7 +224,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if total != nil {
 			*total += len(ls)
 		}
-	case "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
+	case "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
 		s, ok := v.(string)
 		if !ok {
 			return fmt.Errorf("%s must be string", k)
@@ -290,7 +290,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
-		"close_on_esc", "close_on_backdrop", "guard_activation", "multi_select", "show_icons":
+		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons":
 		if _, ok := v.(bool); !ok {
 			return fmt.Errorf("%s must be boolean", k)
 		}

@@ -615,6 +615,11 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}()
 	}
 	doReload := func() {
+		defer func() {
+			if err == nil {
+				err = r.FlushFocusEvents()
+			}
+		}()
 		cancelPendingPaste()
 		if r.ViewFunc != nil || r.L == nil {
 			var candidate *runtime.Runtime
@@ -709,6 +714,12 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			}
 		}
 		return altChanged || len(batch) != 0
+	}
+	if focusErr := r.FlushFocusEvents(); focusErr != nil {
+		if errors.Is(focusErr, runtime.ErrQuit) {
+			return nil
+		}
+		diagnostic = focusErr.Error()
 	}
 	dispatch()
 	clk := core.ResolveTimerClock(options.Clock)

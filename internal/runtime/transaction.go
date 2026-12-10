@@ -73,6 +73,7 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	liveClosed := r.closed
 	liveInAction := r.inAction
 	liveInRender := r.inRender
+	liveFocusEventDepth := r.focusEventDepth
 	liveObserverDepth := r.observerDepth
 	liveNestedTxnErr := r.nestedTxnErr
 	liveCloseLatch := r.closeLatch
@@ -101,6 +102,7 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	r.closed = liveClosed
 	r.inAction = liveInAction
 	r.inRender = liveInRender
+	r.focusEventDepth = liveFocusEventDepth
 	r.observerDepth = liveObserverDepth
 	r.nestedTxnErr = liveNestedTxnErr
 	r.closeLatch = liveCloseLatch
@@ -165,6 +167,10 @@ func cloneEvents(events []HostEvent) []HostEvent {
 }
 
 func (r *Runtime) Set(key string, value any) error {
+	return r.focusEvent(func() error { return r.set(key, value) })
+}
+
+func (r *Runtime) set(key string, value any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -228,6 +234,10 @@ func (r *Runtime) Set(key string, value any) error {
 }
 
 func (r *Runtime) Update(patch map[string]any) error {
+	return r.focusEvent(func() error { return r.update(patch) })
+}
+
+func (r *Runtime) update(patch map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -529,7 +539,7 @@ func (r *Runtime) commitStagedOps() error {
 	if e := core.ValidateModel(candidate.Data); e != nil {
 		return e
 	}
-	candidate.ReconcileFocus()
+	candidate.reconcileTreeFocus(r)
 	candidate.layoutValid = false
 	candidate.structureRev++
 	candidate.Revision++
@@ -538,6 +548,10 @@ func (r *Runtime) commitStagedOps() error {
 }
 
 func (r *Runtime) Commit() error {
+	return r.focusEvent(r.commit)
+}
+
+func (r *Runtime) commit() error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -689,6 +703,10 @@ func (r *Runtime) runEffects(effects []Effect) error {
 }
 
 func (r *Runtime) DispatchCommand(cmd core.Command) error {
+	return r.focusEvent(func() error { return r.dispatchCommand(cmd) })
+}
+
+func (r *Runtime) dispatchCommand(cmd core.Command) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -746,7 +764,7 @@ func (r *Runtime) Batch(fn func() error) error {
 		}
 		return err
 	}
-	return r.transact(fn, nil)
+	return r.focusEvent(func() error { return r.transact(fn, nil) })
 }
 
 func (r *Runtime) transact(body, finalizeTree func() error) error {
@@ -816,6 +834,9 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 		if err := finalizeTree(); err != nil {
 			return err
 		}
+	}
+	if r.Root != snap.rt.Root {
+		r.reconcileFocusMounts(&snap.rt)
 	}
 	focusErr, focusRollbackErr := r.applyFocusIntent(intent)
 	if focusRollbackErr != nil {

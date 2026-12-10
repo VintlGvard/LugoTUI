@@ -64,6 +64,7 @@ const (
 	OriginKeymap  = core.OriginKeymap
 	OriginHelp    = core.OriginHelp
 	OriginWidget  = core.OriginWidget
+	OriginFocus   = core.OriginFocus
 	OriginIPC     = core.OriginIPC
 	OriginTask    = core.OriginTask
 	OriginHost    = core.OriginHost
