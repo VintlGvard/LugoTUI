@@ -39,6 +39,21 @@ func TestToggleInitialModelAndLocalStateOwnership(t *testing.T) {
 	}
 }
 
+func TestSelectRejectsMutationOfGeneratedList(t *testing.T) {
+	r, err := LoadNode(widgets.Select("").SetID("select"), nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.Close)
+	id := r.Root.Children[0].ID
+	if err := r.Patch(id, map[string]any{"modal": false}); err == nil {
+		t.Fatal("patch changed the popup's internal modality")
+	}
+	if err := r.Replace(id, widgets.Text("replacement")); err == nil || !widgets.IsSelectPopup(r.Root.Children[0]) {
+		t.Fatalf("replace changed the popup: %v", err)
+	}
+}
+
 func BenchmarkControlToggle(b *testing.B) {
 	for _, tc := range []struct{ name, bind string }{{"local", ""}, {"bound", "flag"}} {
 		b.Run(tc.name, func(b *testing.B) {

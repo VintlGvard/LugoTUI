@@ -111,6 +111,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "radio_group", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "bind", "options", "value", "on_change"}},
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
+	{Type: "select", Category: "composite", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"bind", "options", "value", "placeholder", "filterable", "on_change"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "switch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change"}},

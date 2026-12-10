@@ -26,6 +26,7 @@ func Switch(bind string, label ...string) *Node   { return widgets.Switch(bind, 
 func RadioGroup(bind string, options ...ChoiceOption) *Node {
 	return widgets.RadioGroup(bind, options...)
 }
+func Select(bind string, options ...ChoiceOption) *Node { return widgets.Select(bind, options...) }
 
 type BorderGlyphs = core.BorderGlyphs
 

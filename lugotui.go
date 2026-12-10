@@ -262,6 +262,7 @@ var (
 	Checkbox         = tui.Checkbox
 	Switch           = tui.Switch
 	RadioGroup       = tui.RadioGroup
+	Select           = tui.Select
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List

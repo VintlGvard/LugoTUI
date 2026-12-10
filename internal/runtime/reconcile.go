@@ -129,6 +129,9 @@ func bindNodeInline(n *widgets.Node, register func(string, GoActionFunc)) error 
 		if raw == nil {
 			continue
 		}
+		if prop == widgets.SelectPopupKey && widgets.IsSelectPopup(n) {
+			continue
+		}
 		if prop == widgets.RenderItemKey {
 			if n.Type != "virtual_list" || !validItemRenderer(raw) {
 				return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: prop, Err: errors.New("render_item requires a virtual list renderer")}

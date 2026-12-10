@@ -8,7 +8,7 @@ import (
 )
 
 func HasAnchor(n *Node) bool {
-	return n != nil && n.Props["anchor"] != nil
+	return n != nil && (n.Props["anchor"] != nil || IsSelectPopup(n))
 }
 
 func Hidden(n *Node) bool {
@@ -66,34 +66,44 @@ func AnchorLinks(root *Node) ([]AnchorLink, error) {
 		return nil, nil
 	}
 	type location struct {
-		node, anchoredParent *Node
-		visible              bool
+		node, parent, anchoredParent *Node
+		visible                      bool
 	}
 	locations := make(map[string]location)
 	sources := make(map[*Node]location, len(anchors))
-	var index func(*Node, *Node, bool)
-	index = func(node, parent *Node, visible bool) {
+	var index func(*Node, *Node, *Node, bool)
+	index = func(node, parent, anchor *Node, visible bool) {
 		if node == nil {
 			return
 		}
 		visible = visible && !Flag(node, "hidden")
-		loc := location{node, parent, visible}
+		loc := location{node, parent, anchor, visible}
 		if node.ID != "" {
 			locations[node.ID] = loc
 		}
 		if HasAnchor(node) {
 			sources[node] = loc
-			parent = node
+			anchor = node
 		}
 		for _, child := range node.Children {
-			index(child, parent, visible)
+			index(child, node, anchor, visible)
 		}
 	}
-	index(root, nil, true)
+	index(root, nil, nil, true)
 	links := make([]AnchorLink, 0, len(anchors))
 	for _, node := range anchors {
+		source := sources[node]
+		if IsSelectPopup(node) {
+			owner := source.parent
+			if owner == nil || owner.Type != "select" {
+				return nil, &core.NodeError{NodeID: node.ID, NodeType: node.Type, Property: "anchor", NodeRef: node, Err: errors.New("select popup requires a select parent")}
+			}
+			spec := core.AnchorSpec{TargetID: owner.ID, Placement: core.AnchorBelow, Flip: true, Clamp: true}
+			links = append(links, AnchorLink{node, owner, spec, source.visible})
+			continue
+		}
 		spec, err := core.ParseAnchor(node.Props["anchor"])
-		target, source := locations[spec.TargetID], sources[node]
+		target := locations[spec.TargetID]
 		switch {
 		case err != nil:
 		case node == root:

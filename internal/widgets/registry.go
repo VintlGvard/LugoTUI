@@ -53,6 +53,11 @@ func (c *Context) Text(n *Node) string {
 }
 
 func (c *Context) Items(n *Node) []any {
+	if n.Cache.PopupOwner != "" {
+		if owner := c.Nodes[n.Cache.PopupOwner]; owner != nil {
+			return SelectItems(owner)
+		}
+	}
 	if key := Str(n, "source", ""); key != "" {
 		if items, ok := c.Data[key].([]any); ok {
 			return items
@@ -126,6 +131,11 @@ var defaultRegistry = func() *Registry {
 			def.PaintState = paintRadio
 			def.Handle = handleRadio
 			def.Pointer = pointerRadio
+		case "select":
+			def.Measure = measureSelect
+			def.PaintState = paintSelect
+			def.Handle = handleSelect
+			def.Activate = activateSelect
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"
@@ -264,7 +274,9 @@ func NewNode(kind string, children ...*Node) *Node {
 		Type:  kind,
 		Props: make(map[string]any),
 	}
-	return n.Add(children...)
+	n.Add(children...)
+	CompleteSelect(n)
+	return n
 }
 
 func Column(children ...*Node) *Node  { return NewNode("column", children...) }

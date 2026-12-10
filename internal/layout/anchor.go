@@ -31,6 +31,15 @@ func (m measurePass) resolveAnchors(root *widgets.Node, states map[string]*state
 		return err
 	}
 	for _, link := range links {
+		if widgets.IsSelectPopup(link.Node) {
+			owner := link.Target
+			link.Node.Cache.PopupOwner = owner.ID
+			link.Node.Cache.PopupFilter = widgets.Flag(owner, "filterable")
+			if widgets.Flag(owner, "disabled") || !widgets.SelectOpen(states[owner.ID]) {
+				hideAnchor(link.Node)
+				continue
+			}
+		}
 		if !link.Visible || link.Target == nil || link.Target.Clip.W <= 0 || link.Target.Clip.H <= 0 {
 			hideAnchor(link.Node)
 			continue
@@ -39,7 +48,13 @@ func (m measurePass) resolveAnchors(root *widgets.Node, states map[string]*state
 		if link.Spec.Placement == core.AnchorCursor {
 			bounds = cursorAnchor(link.Target, states[link.Target.ID])
 		}
-		placed := m.placeAnchor(link.Node, link.Spec, bounds, viewport)
+		var placed core.Rect
+		if link.Node.Cache.PopupOwner != "" {
+			w, h := widgets.SelectPopupSize(link.Target)
+			placed = anchorRect(min(max(w, bounds.W), viewport.W), min(h, viewport.H), link.Spec, bounds, viewport)
+		} else {
+			placed = m.placeAnchor(link.Node, link.Spec, bounds, viewport)
+		}
 		if clip := placed.Intersect(viewport); clip.W == 0 || clip.H == 0 {
 			hideAnchor(link.Node)
 			continue
@@ -61,6 +76,10 @@ func (m measurePass) placeAnchor(n *widgets.Node, spec core.AnchorSpec, target, 
 	if spec.Clamp {
 		h = min(h, viewport.H)
 	}
+	return anchorRect(w, h, spec, target, viewport)
+}
+
+func anchorRect(w, h int, spec core.AnchorSpec, target, viewport core.Rect) core.Rect {
 	position := func(side string) core.Rect {
 		r := core.Rect{X: target.X + spec.OffsetX, Y: target.Y + spec.OffsetY, W: w, H: h}
 		switch side {

@@ -303,6 +303,10 @@ Space, Enter and a primary click toggle the value. Disabled controls do not acce
 
 `RadioGroup("plan", ChoiceOption{Value: "basic", Label: "Basic"}, ...)` and `ui.radio_group {bind="plan", options={"basic", {value="pro", label="Professional", disabled=true}}}` use stable, unique string values. `label` defaults to `value`. Use `.Axis("vertical")` / `axis="vertical"` for Up/Down; the default horizontal layout uses Left/Right. Home/End and a primary click select an enabled option. A missing, invalid or disabled current value displays no selection and does not rewrite the model. Choose an option to update it and invoke `on_change` once with `{id, value}`; external updates do not invoke it.
 
+### Select
+
+`Select("plan", ChoiceOption{Value: "basic", Label: "Basic"}, ...).Filterable(true)` and `ui.select {id="plan", bind="plan", options={"basic", "pro"}, filterable=true}` share the same value and option model as RadioGroup. Enter, Space, Down or a click opens an anchored List outside the parent's clip. When filterable, type directly to search. Up/Down skips disabled options, and Enter or a click chooses an enabled option. Escape and outside clicks dismiss without changing the value. The trigger regains focus; the popup flips and clamps at the terminal edge. `on_change` receives `{id, value}` only when the value changes. A rejected action leaves the old value and the popup open. Missing, invalid and disabled values display the placeholder instead of rewriting model state.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

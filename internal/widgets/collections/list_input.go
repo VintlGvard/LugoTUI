@@ -88,6 +88,12 @@ func activateListItem(ctx *widgets.Context, n *widgets.Node, p *listProjection, 
 	if listUnavailable(n) || !p.selectable(index) {
 		return nil
 	}
+	if n.Cache.PopupOwner != "" {
+		if owner := ctx.Nodes[n.Cache.PopupOwner]; owner != nil && ctx.ChangeControl != nil {
+			return ctx.ChangeControl(owner, "value", p.items[index].ID)
+		}
+		return nil
+	}
 	if action := widgets.Str(n, "on_select", ""); action != "" {
 		return ctx.Dispatch(core.OriginWidget, n.ID, action, listEvent(n, p.items[index]))
 	}

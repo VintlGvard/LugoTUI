@@ -504,6 +504,9 @@ func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 		if n == nil {
 			return fmt.Errorf("operations[%d]: unknown id %q", i+1, op.ID)
 		}
+		if widgets.IsSelectPopup(n) {
+			return fmt.Errorf("operations[%d]: select popup %q is managed by its owner", i+1, op.ID)
+		}
 		if op.Err != nil {
 			return fmt.Errorf("operations[%d]: %w", i+1, op.Err)
 		}

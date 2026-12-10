@@ -90,6 +90,7 @@ type PrimitiveState struct {
 	CursorElapsed                  time.Duration
 	editorMarks                    *EditorMarks
 	Control                        *ControlValue
+	PopupOpen                      bool
 }
 
 type ControlValue struct {

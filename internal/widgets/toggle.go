@@ -11,7 +11,7 @@ func ControlProperty(n *Node) string {
 	switch n.Type {
 	case "checkbox", "switch":
 		return "checked"
-	case "radio_group":
+	case "radio_group", "select":
 		return "value"
 	default:
 		return ""

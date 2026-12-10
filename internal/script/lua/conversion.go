@@ -250,6 +250,7 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 		}
 		n.Children = append(n.Children, node)
 	}
+	widgets.CompleteSelect(n)
 	return n, nil
 }
 

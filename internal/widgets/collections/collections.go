@@ -108,6 +108,9 @@ func validateNodeProps(n *widgets.Node) error {
 		}
 	}
 	for _, k := range []string{"filterable", "query", "page_size", "show_title", "show_status", "show_help", "show_pagination", "multi_select", "item_height"} {
+		if k == "filterable" && n.Type == "select" {
+			continue
+		}
 		if k == "item_height" && n.Type == "virtual_list" {
 			continue
 		}

@@ -22,6 +22,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `radio_group` | primitive | true | true | axis, bind, options, value, on_change | on_change |
 | `row` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
+| `select` | composite | true | true | bind, options, value, placeholder, filterable, on_change | on_change |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |
 | `switch` | primitive | true | true | label, bind, checked, on_change | on_change |

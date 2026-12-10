@@ -54,6 +54,7 @@ func NodeFromCore(src *core.Node) *Node {
 	for _, c := range src.Children {
 		n.Children = append(n.Children, NodeFromCore(c))
 	}
+	CompleteSelect(n)
 	return n
 }
 
@@ -74,6 +75,9 @@ func Num(n *Node, key string, fallback float64) float64 {
 func Flag(n *Node, key string) bool {
 	if n == nil {
 		return false
+	}
+	if (key == "filterable" || key == "always_filter") && n.Cache.PopupOwner != "" {
+		return n.Cache.PopupFilter
 	}
 	return core.FlagMap(n.Props, key)
 }
@@ -172,6 +176,7 @@ func CloneNode(n *Node) *Node {
 	for i, ch := range n.Children {
 		c.Children[i] = CloneNode(ch)
 	}
+	CompleteSelect(&c)
 	return &c
 }
 
@@ -318,6 +323,9 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 	}()
 	if !core.IsKnownComponentType(n.Type) {
 		return fmt.Errorf("unknown component %q", n.Type)
+	}
+	if n.Type == "select" && (len(n.Children) != 1 || !IsSelectPopup(n.Children[0])) {
+		return errors.New("select does not accept authored children")
 	}
 	if len(n.ID) > core.MaxIDBytes {
 		return errors.New("id exceeds 128 bytes")

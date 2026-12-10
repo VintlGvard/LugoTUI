@@ -260,7 +260,7 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 	}
 	edit := newTreeEdit(r)
 	for i, op := range staged {
-		if edit.nodes[op.ID] == nil || op.Err != nil {
+		if n := edit.nodes[op.ID]; n == nil || op.Err != nil || widgets.IsSelectPopup(n) {
 			return false
 		}
 		if op.Replace {

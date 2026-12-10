@@ -987,6 +987,9 @@ func (r *Runtime) requestModalClose(id, reason string) error {
 	if modal == nil || id != r.modalID {
 		return nil
 	}
+	if owner := r.Nodes[modal.Cache.PopupOwner]; owner != nil {
+		return r.changeControl(owner, "open", false)
+	}
 	onClose := widgets.Str(modal, "on_close", "")
 	var onBackdrop string
 	closeRequested := true

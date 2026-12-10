@@ -11,6 +11,7 @@ import (
 
 type optionLayout struct {
 	options []core.ChoiceOption
+	items   []any
 	indices map[string]int
 	starts  []int
 	widths  []int

@@ -169,7 +169,7 @@ func (m measurePass) calculateHeight(n *widgets.Node, width int) float64 {
 	if def.WrapHeight && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
 		return float64(len(text.Lines(measureText(n, def), inner, true)) + insets.Vertical())
 	}
-	if len(n.Children) == 0 {
+	if len(n.Children) == 0 || def.Measure != nil {
 		return h
 	}
 	row := widgets.Str(n, "direction", n.Type) == "row"
