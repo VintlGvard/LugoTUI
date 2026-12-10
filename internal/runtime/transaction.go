@@ -75,6 +75,9 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	liveInRender := r.inRender
 	liveObserverDepth := r.observerDepth
 	liveNestedTxnErr := r.nestedTxnErr
+	liveCloseLatch := r.closeLatch
+	liveLastTxnHadEffects := r.lastTxnHadEffects
+	liveDevDiagnostic := r.devDiagnostic
 	liveAllowHostActions := r.AllowHostActions
 	liveViewFunc := r.ViewFunc
 	liveRequestPasteFn := r.RequestPasteFn
@@ -100,6 +103,9 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	r.inRender = liveInRender
 	r.observerDepth = liveObserverDepth
 	r.nestedTxnErr = liveNestedTxnErr
+	r.closeLatch = liveCloseLatch
+	r.lastTxnHadEffects = liveLastTxnHadEffects
+	r.devDiagnostic = liveDevDiagnostic
 	r.AllowHostActions = liveAllowHostActions
 	r.ViewFunc = liveViewFunc
 	r.RequestPasteFn = liveRequestPasteFn
@@ -812,6 +818,7 @@ func (r *Runtime) transact(body func() error) error {
 	r.stagedEffects = nil
 	clipboardText := r.stagedClipboard
 	r.stagedClipboard = nil
+	r.lastTxnHadEffects = !quitRequested && len(pendingEffects) > 0
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil

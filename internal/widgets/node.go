@@ -566,6 +566,7 @@ func (n *Node) Gradient(startColor, endColor string) *Node {
 }
 
 func (n *Node) OnClick(action string) *Node    { return n.Prop("on_click", action) }
+func (n *Node) OnClose(action string) *Node    { return n.Prop("on_close", action) }
 func (n *Node) OnChange(action string) *Node   { return n.Prop("on_change", action) }
 func (n *Node) OnSubmit(action string) *Node   { return n.Prop("on_submit", action) }
 func (n *Node) OnSelect(action string) *Node   { return n.Prop("on_select", action) }
@@ -588,6 +589,25 @@ func (n *Node) SetInlineAction(prop string, fn any) *Node {
 }
 
 func (n *Node) OnClickFunc(fn any) *Node { return n.SetInlineAction("on_click", fn) }
+
+func (n *Node) OnCloseFunc(fn any) *Node { return n.SetInlineAction("on_close", fn) }
+
+func (n *Node) OnCloseDo(fn func()) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.SetInlineAction("on_close", func() error {
+		fn()
+		return nil
+	})
+}
+
+func (n *Node) OnCloseErr(fn func() error) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.SetInlineAction("on_close", fn)
+}
 
 func (n *Node) OnClickDo(fn func()) *Node {
 	if fn == nil {

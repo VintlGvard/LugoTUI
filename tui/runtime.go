@@ -178,6 +178,8 @@ func (r *Runtime) SetTitle(title string) { r.runtime.SetTitle(title) }
 
 func (r *Runtime) Title() string { return r.runtime.Title() }
 
+func (r *Runtime) DevDiagnostic() string { return r.runtime.DevDiagnostic() }
+
 func (r *Runtime) Selection() SelectionState { return r.runtime.Selection() }
 
 func (r *Runtime) ClearSelection() { r.runtime.ClearSelection() }

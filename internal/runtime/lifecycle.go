@@ -480,6 +480,7 @@ func (r *Runtime) ReconcileFocus() {
 	r.Focus = ctx.Focus
 	r.hoveredID = st.HoveredID
 	r.syncInputState(st)
+	r.syncCloseLatch()
 }
 
 func isNodeVisible(root, target *widgets.Node) bool {
@@ -619,8 +620,7 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 		CloseModal: func(id string) error {
 			r.syncWidgetContext(ctx)
 			r.syncInputState(st)
-			r.Staged = []widgets.Operation{{ID: id, Props: map[string]any{"hidden": true}}}
-			err := r.Commit()
+			err := r.requestModalClose(id, "esc")
 			r.refreshWidgetContext(ctx)
 			*st = *r.inputState()
 			return err

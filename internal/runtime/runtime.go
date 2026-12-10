@@ -66,6 +66,12 @@ type focusIntent struct {
 	strict bool
 }
 
+type closeLatch struct {
+	modalID string
+	epoch   uint64
+	active  bool
+}
+
 type Runtime struct {
 	L                                         *lua.LState
 	Root                                      *widgets.Node
@@ -117,6 +123,9 @@ type Runtime struct {
 	inRender                                  bool
 	observerDepth                             int
 	nestedTxnErr                              error
+	closeLatch                                closeLatch
+	lastTxnHadEffects                         bool
+	devDiagnostic                             string
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
 	inlineActionKeys                          map[string]struct{}
 	AllowHostActions                          bool
@@ -865,6 +874,67 @@ func (r *Runtime) TaskResults() <-chan TaskResult {
 	return r.tasks.Results()
 }
 
+func (r *Runtime) DevDiagnostic() string {
+	if r == nil {
+		return ""
+	}
+	return r.devDiagnostic
+}
+
+func (r *Runtime) syncCloseLatch() {
+	if r == nil || !r.closeLatch.active {
+		return
+	}
+	for _, f := range r.focusStack {
+		if f.ScopeID == r.closeLatch.modalID && f.Epoch == r.closeLatch.epoch {
+			return
+		}
+	}
+	r.closeLatch = closeLatch{}
+}
+
+func (r *Runtime) requestModalClose(id, reason string) error {
+	if r.isClosed() || id == "" {
+		return nil
+	}
+	r.ReconcileFocus()
+	modal := r.Nodes[id]
+	if modal == nil {
+		return nil
+	}
+	var epoch uint64
+	for i := len(r.focusStack) - 1; i >= 0; i-- {
+		if r.focusStack[i].ScopeID == id {
+			epoch = r.focusStack[i].Epoch
+			break
+		}
+	}
+	if onClose := widgets.Str(modal, "on_close", ""); onClose != "" {
+		if r.closeLatch.active && r.closeLatch.modalID == id && r.closeLatch.epoch == epoch {
+			return nil
+		}
+		r.closeLatch = closeLatch{modalID: id, epoch: epoch, active: true}
+		r.lastTxnHadEffects = false
+		err := r.DispatchCommand(core.Command{
+			ID:      onClose,
+			Origin:  core.OriginWidget,
+			NodeID:  id,
+			Focus:   r.Focus,
+			Payload: map[string]any{"id": id, "reason": reason},
+		})
+		r.syncCloseLatch()
+		if err != nil || !r.lastTxnHadEffects {
+			r.closeLatch = closeLatch{}
+		}
+		return err
+	}
+	if r.ViewFunc != nil {
+		r.devDiagnostic = fmt.Sprintf("modal %q closed via legacy hidden patch in ViewFunc mode without on_close", id)
+	}
+	r.Staged = []widgets.Operation{{ID: id, Props: map[string]any{"hidden": true}}}
+	return r.Commit()
+}
+
 func (r *Runtime) HandleTask(result TaskResult) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
@@ -873,12 +943,19 @@ func (r *Runtime) HandleTask(result TaskResult) error {
 		return nil
 	}
 	if result.Err != nil {
+		r.closeLatch = closeLatch{}
 		return result.Err
 	}
-	return r.DispatchCommand(core.Command{
+	r.lastTxnHadEffects = false
+	err := r.DispatchCommand(core.Command{
 		ID:      result.Action,
 		Origin:  core.OriginTask,
 		Focus:   r.Focus,
 		Payload: result.Payload,
 	})
+	r.syncCloseLatch()
+	if r.closeLatch.active && (err != nil || !r.lastTxnHadEffects) {
+		r.closeLatch = closeLatch{}
+	}
+	return err
 }

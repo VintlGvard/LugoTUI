@@ -145,7 +145,7 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 
 func (r *Runtime) validateActions() error {
 	for n := range widgets.Ordered(r.Root) {
-		for _, key := range []string{"on_click", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
+		for _, key := range []string{"on_click", "on_close", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
 			if action := widgets.Str(n, key, ""); action != "" {
 				if !r.hasAction(action) {
 					return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: errors.New("unknown action: " + action)}
