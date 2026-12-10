@@ -6,8 +6,7 @@ import (
 )
 
 func InvalidateMeasure(n *widgets.Node) {
-	n.Cache.IntrinsicValid = false
-	n.Cache.MeasuredValid = false
+	n.Cache.ResetMeasurement()
 	for _, c := range n.Children {
 		InvalidateMeasure(c)
 	}

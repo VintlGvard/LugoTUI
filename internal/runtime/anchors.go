@@ -83,6 +83,7 @@ func (r *Runtime) previewLayout() Runtime {
 	preview.State = state.CloneStateMap(r.State)
 	preview.focusStack = slices.Clone(r.focusStack)
 	preview.chord = r.chord.Clone()
-	preview.placeLayout(r.layoutViewport())
+	w, h := r.layoutViewport()
+	preview.placeLayoutWithCache(w, h, nil)
 	return preview
 }

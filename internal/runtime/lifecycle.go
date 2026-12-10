@@ -250,6 +250,7 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 		r.structureRev = old.structureRev + 1
 		r.generation = old.generation + 1
 		r.Theme = old.Theme
+		r.themeRev = old.themeRev
 		r.Clipboard = old.Clipboard
 		r.StateObservers = old.StateObservers
 		r.Inline = old.Inline
@@ -337,6 +338,7 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 func (r *Runtime) Close() {
 	r.closed = true
 	r.memo = memoCache{}
+	r.measureCache = nil
 	r.RequestPasteFn = nil
 	r.RequestExecFn = nil
 	r.RequestSuspendFn = nil

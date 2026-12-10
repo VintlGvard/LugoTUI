@@ -31,7 +31,8 @@ type focusBlur struct {
 func (r *Runtime) reconcileTreeFocus(prev *Runtime) {
 	if r.hasAnchors && r.layoutSizeKnown {
 		if !r.inAction {
-			r.placeLayout(r.layoutViewport())
+			w, h := r.layoutViewport()
+			r.placeLayoutWithCache(w, h, nil)
 		} else {
 			return
 		}

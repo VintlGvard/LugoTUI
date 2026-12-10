@@ -139,7 +139,7 @@ func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
 
 func (r *Runtime) Theme() Theme { return r.runtime.Theme }
 
-func (r *Runtime) SetTheme(theme Theme) { r.runtime.Theme = theme }
+func (r *Runtime) SetTheme(theme Theme) { r.runtime.SetTheme(theme) }
 
 func (r *Runtime) Clipboard() Clipboard { return r.runtime.ClipboardAdapter() }
 

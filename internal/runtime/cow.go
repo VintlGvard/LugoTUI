@@ -83,8 +83,7 @@ func (e *treeEdit) ownPath(id string) *widgets.Node {
 		return node
 	}
 	copy := *node
-	copy.Cache.IntrinsicValid = false
-	copy.Cache.MeasuredValid = false
+	copy.Cache.InvalidateLayoutDigest()
 	e.nodes[id] = &copy
 	loc := e.index.locations[id]
 	e.link(loc, &copy)
@@ -111,8 +110,7 @@ func (e *treeEdit) ownAnonymous(parent *widgets.Node, slot int) *widgets.Node {
 		return node
 	}
 	copy := *node
-	copy.Cache.IntrinsicValid = false
-	copy.Cache.MeasuredValid = false
+	copy.Cache.InvalidateLayoutDigest()
 	if e.ownedAnonymous == nil {
 		e.ownedAnonymous = make(map[*widgets.Node]bool)
 	}
@@ -187,7 +185,6 @@ func (e *treeEdit) replace(op widgets.Operation, last bool) bool {
 			len(e.nodes) >= core.MaxNodes {
 			return false
 		}
-		n.Cache.IntrinsicValid, n.Cache.MeasuredValid = false, false
 		if old := e.original[n.ID]; n.Type == "custom" && old != nil && old.Type == n.Type {
 			n.Cache.CustomCursorX, n.Cache.CustomCursorY = old.Cache.CustomCursorX, old.Cache.CustomCursorY
 			n.Cache.CustomCursorSet = old.Cache.CustomCursorSet

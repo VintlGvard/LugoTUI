@@ -26,18 +26,46 @@ func measureText(n *widgets.Node, def widgets.Definition) string {
 }
 
 func Intrinsic(n *widgets.Node) (float64, float64) {
+	return (measurePass{}).intrinsic(n)
+}
+
+func (m measurePass) intrinsic(n *widgets.Node) (float64, float64) {
 	if n.Cache.IntrinsicValid {
 		return n.Cache.IntrinsicCache[0], n.Cache.IntrinsicCache[1]
 	}
+	size := m.measure(n, intrinsicWidth)
+	n.Cache.IntrinsicCache = [2]float64{size.width, size.height}
+	n.Cache.IntrinsicValid = true
+	return size.width, size.height
+}
+
+func (m measurePass) measure(n *widgets.Node, width int) measuredSize {
+	key, canCache := m.key(n, width)
+	if canCache {
+		if size, ok := m.cache.load(key); ok {
+			return size
+		}
+	}
+	var size measuredSize
+	if width == intrinsicWidth {
+		size.width, size.height = m.calculateIntrinsic(n)
+	} else {
+		size.height = m.calculateHeight(n, width)
+	}
+	if canCache {
+		m.cache.store(key, size)
+	}
+	return size
+}
+
+func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 	if widgets.Flag(n, "hidden") {
 		return 0, 0
 	}
 	insets := Insets(n)
 	if n.Type == "grid" {
-		grid := measureGrid(n, trackChildren(n), -1, -1)
-		n.Cache.IntrinsicCache = [2]float64{float64(grid.width + insets.Horizontal()), float64(grid.height + insets.Vertical())}
-		n.Cache.IntrinsicValid = true
-		return n.Cache.IntrinsicCache[0], n.Cache.IntrinsicCache[1]
+		grid := m.measureGrid(n, trackChildren(n), -1, -1)
+		return float64(grid.width + insets.Horizontal()), float64(grid.height + insets.Vertical())
 	}
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	txt := measureText(n, def)
@@ -72,7 +100,7 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 			if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
 				continue
 			}
-			cw, ch := Intrinsic(c)
+			cw, ch := m.intrinsic(c)
 			cw = SizeProp(c, "width", 0, cw)
 			ch = SizeProp(c, "height", 0, ch)
 			cm := widgets.PropSides(c, "margin")
@@ -91,33 +119,39 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 			h += max(0, count-1) * int(widgets.Num(n, "gap", 0))
 		}
 	}
-	n.Cache.IntrinsicCache = [2]float64{float64(w + insets.Horizontal()), float64(h + insets.Vertical())}
-	n.Cache.IntrinsicValid = true
-	return n.Cache.IntrinsicCache[0], n.Cache.IntrinsicCache[1]
+	return float64(w + insets.Horizontal()), float64(h + insets.Vertical())
 }
 
-func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
+func MeasuredHeight(n *widgets.Node, width int) float64 {
+	return (measurePass{}).measuredHeight(n, width)
+}
+
+func (m measurePass) measuredHeight(n *widgets.Node, width int) float64 {
+	width = max(0, width)
 	if n.Cache.MeasuredValid && n.Cache.MeasuredWidth == width {
 		return n.Cache.MeasuredHeightCache
 	}
-	defer func() {
-		n.Cache.MeasuredValid = true
-		n.Cache.MeasuredWidth = width
-		n.Cache.MeasuredHeightCache = heightResult
-	}()
+	height := m.measure(n, width).height
+	n.Cache.MeasuredValid = true
+	n.Cache.MeasuredWidth = width
+	n.Cache.MeasuredHeightCache = height
+	return height
+}
+
+func (m measurePass) calculateHeight(n *widgets.Node, width int) float64 {
 	if widgets.Flag(n, "hidden") {
 		return 0
 	}
 	insets := Insets(n)
 	inner := max(0, width-insets.Horizontal())
 	if n.Type == "grid" {
-		grid := measureGrid(n, trackChildren(n), inner, -1)
+		grid := m.measureGrid(n, trackChildren(n), inner, -1)
 		return float64(grid.height + insets.Vertical())
 	}
 	if wrapsFlex(n) {
-		return wrapFlex(n, trackChildren(n), core.Rect{W: inner, H: -1}, nil) + float64(insets.Vertical())
+		return m.wrapFlex(n, trackChildren(n), core.Rect{W: inner, H: -1}, nil) + float64(insets.Vertical())
 	}
-	_, h := Intrinsic(n)
+	_, h := m.intrinsic(n)
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	if autoHeightEditor(n) {
 		value := measureText(n, def)
@@ -166,10 +200,10 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 		}
 		cw := SizeProp(c, "width", inner, defW)
 		if !row && widthDependentLayout(c) {
-			iw, _ := Intrinsic(c)
+			iw, _ := m.intrinsic(c)
 			cw = math.Round(flexCrossSize(c, "width", inner, cm.Horizontal(), iw, childAlign(n, c)))
 		}
-		ch := SizeProp(c, "height", 0, MeasuredHeight(c, max(0, int(cw))))
+		ch := SizeProp(c, "height", 0, m.measuredHeight(c, max(0, int(cw))))
 		if row {
 			height = max(height, ch+float64(cm.Vertical()))
 		} else {

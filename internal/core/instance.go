@@ -4,6 +4,8 @@ type Instance struct {
 	LayoutText          string
 	LayoutBound         bool
 	LastPropText        string
+	LayoutDigest        uint64
+	BoundTextDigest     uint64
 	IntrinsicCache      [2]float64
 	IntrinsicValid      bool
 	MeasuredWidth       int
@@ -22,6 +24,17 @@ type Instance struct {
 	LinesCacheWrap      bool
 	LinesCacheValid     bool
 	LinesCacheData      any
+}
+
+func (in *Instance) ResetMeasurement() {
+	in.IntrinsicValid = false
+	in.MeasuredValid = false
+}
+
+func (in *Instance) InvalidateLayoutDigest() {
+	in.LayoutDigest = 0
+	in.BoundTextDigest = 0
+	in.ResetMeasurement()
 }
 
 func (in *Instance) ResetLineCache() {

@@ -81,6 +81,7 @@ type Runtime struct {
 	Data                                      map[string]any
 	Focus                                     string
 	Theme                                     core.Theme
+	themeRev                                  uint64
 	Revision                                  uint64
 	AnimationRevision                         uint64
 	actions                                   *lua.LTable
@@ -148,6 +149,7 @@ type Runtime struct {
 	CommandGuard                              core.CommandGuard
 	stagedEffects                             []Effect
 	cellBuf                                   *render.CellBuffer
+	measureCache                              *layout.MeasureCache
 	overlayIndex                              *widgets.OverlayIndex
 	layoutValid                               bool
 	lastLayoutW                               int
@@ -699,15 +701,18 @@ func (r *Runtime) Layout(w, h int) error {
 }
 
 func (r *Runtime) placeLayout(w, h int) {
+	if r.measureCache == nil {
+		r.measureCache = layout.NewMeasureCache()
+	}
+	r.placeLayoutWithCache(w, h, r.measureCache)
+}
+
+func (r *Runtime) placeLayoutWithCache(w, h int, cache *layout.MeasureCache) {
 	w, h = max(0, w), max(0, h)
 	r.syncLayoutText()
-	layout.Layout(r.Root, w, h)
-	layout.ApplyScroll(r.Root, r.State)
 	r.anchorDiagnostic = ""
-	if r.hasAnchors {
-		if err := layout.ResolveAnchors(r.Root, r.State, core.Rect{W: w, H: h}); err != nil {
-			r.anchorDiagnostic = err.Error()
-		}
+	if err := layout.PlaceFrame(r.Root, r.State, w, h, r.hasAnchors, cache); err != nil {
+		r.anchorDiagnostic = err.Error()
 	}
 	r.layoutValid = true
 	r.layoutSizeKnown = true
@@ -716,6 +721,11 @@ func (r *Runtime) placeLayout(w, h int) {
 	r.lastLayoutRev = r.Revision
 	r.lastScrollDigest = r.scrollDigest()
 	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, r.lastScrollDigest)
+}
+
+func (r *Runtime) SetTheme(theme core.Theme) {
+	r.Theme = theme
+	r.themeRev++
 }
 
 func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {

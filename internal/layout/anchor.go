@@ -17,6 +17,10 @@ func hideAnchor(n *widgets.Node) {
 }
 
 func ResolveAnchors(root *widgets.Node, states map[string]*state.WidgetState, viewport core.Rect) error {
+	return (measurePass{}).resolveAnchors(root, states, viewport)
+}
+
+func (m measurePass) resolveAnchors(root *widgets.Node, states map[string]*state.WidgetState, viewport core.Rect) error {
 	links, err := widgets.AnchorLinks(root)
 	if err != nil {
 		for node := range widgets.Ordered(root) {
@@ -35,24 +39,24 @@ func ResolveAnchors(root *widgets.Node, states map[string]*state.WidgetState, vi
 		if link.Spec.Placement == core.AnchorCursor {
 			bounds = cursorAnchor(link.Target, states[link.Target.ID])
 		}
-		placed := placeAnchor(link.Node, link.Spec, bounds, viewport)
+		placed := m.placeAnchor(link.Node, link.Spec, bounds, viewport)
 		if clip := placed.Intersect(viewport); clip.W == 0 || clip.H == 0 {
 			hideAnchor(link.Node)
 			continue
 		}
-		placeWithViewport(link.Node, placed, viewport, viewport)
+		m.placeWithViewport(link.Node, placed, viewport, viewport)
 		ApplyScroll(link.Node, states)
 	}
 	return nil
 }
 
-func placeAnchor(n *widgets.Node, spec core.AnchorSpec, target, viewport core.Rect) core.Rect {
-	iw, _ := Intrinsic(n)
+func (m measurePass) placeAnchor(n *widgets.Node, spec core.AnchorSpec, target, viewport core.Rect) core.Rect {
+	iw, _ := m.intrinsic(n)
 	w := int(math.Round(Bounded(n, "width", SizeProp(n, "width", viewport.W, iw), viewport.W)))
 	if spec.Clamp {
 		w = min(w, viewport.W)
 	}
-	ih := MeasuredHeight(n, w)
+	ih := m.measuredHeight(n, w)
 	h := int(math.Round(Bounded(n, "height", SizeProp(n, "height", viewport.H, ih), viewport.H)))
 	if spec.Clamp {
 		h = min(h, viewport.H)

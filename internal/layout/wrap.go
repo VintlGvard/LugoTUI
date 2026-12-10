@@ -11,7 +11,7 @@ type wrapBox struct {
 	start, main, cross int
 }
 
-func wrapFlex(n *widgets.Node, children []*widgets.Node, inner core.Rect, place func(*widgets.Node, core.Rect)) float64 {
+func (m measurePass) wrapFlex(n *widgets.Node, children []*widgets.Node, inner core.Rect, place func(*widgets.Node, core.Rect)) float64 {
 	row := widgets.Str(n, "direction", n.Type) == "row"
 	axis, crossAxis, main, cross := "height", "width", inner.H, inner.W
 	if row {
@@ -23,12 +23,12 @@ func wrapFlex(n *widgets.Node, children []*widgets.Node, inner core.Rect, place 
 	margins := make([]core.Sides, len(children))
 	boxes := make([]wrapBox, len(children))
 	for i, child := range children {
-		w, h := Intrinsic(child)
+		w, h := m.intrinsic(child)
 		basis := w
 		if !row {
 			margin := widgets.PropSides(child, "margin")
 			w = Bounded(child, "width", SizeProp(child, "width", cross, w), cross)
-			h = MeasuredHeight(child, min(max(0, cross-margin.Horizontal()), int(math.Round(w))))
+			h = m.measuredHeight(child, min(max(0, cross-margin.Horizontal()), int(math.Round(w))))
 			basis = h
 		}
 		bases[i] = SizeProp(child, "basis", main, SizeProp(child, axis, main, basis))
@@ -42,7 +42,7 @@ func wrapFlex(n *widgets.Node, children []*widgets.Node, inner core.Rect, place 
 		if main >= 0 {
 			offset, spacing = distributeFlex(n, children[start:end], bases[start:end], sizes[start:end], margins[start:end], main, row, gap)
 		}
-		lineCross := measureFlexLine(children[start:end], sizes[start:end], margins[start:end], boxes[start:end], row, cross, crossAxis, offset, spacing)
+		lineCross := m.measureFlexLine(children[start:end], sizes[start:end], margins[start:end], boxes[start:end], row, cross, crossAxis, offset, spacing)
 		if place != nil {
 			placeWrappedLine(n, children[start:end], margins[start:end], boxes[start:end], inner, row, lineCross, int(math.Round(crossOffset)), place)
 		}
@@ -75,16 +75,16 @@ func endOfFlexLine(sizes []float64, margins []core.Sides, start, main int, row b
 	return len(sizes), used
 }
 
-func measureFlexLine(children []*widgets.Node, sizes []float64, margins []core.Sides, boxes []wrapBox, row bool, cross int, crossAxis string, offset, gap float64) int {
+func (m measurePass) measureFlexLine(children []*widgets.Node, sizes []float64, margins []core.Sides, boxes []wrapBox, row bool, cross int, crossAxis string, offset, gap float64) int {
 	lineCross := 0
 	for i, child := range children {
 		lead, trail := axisSides(margins[i], row)
 		offset += float64(lead)
 		start, end := int(math.Round(offset)), int(math.Round(offset+sizes[i]))
 		offset += sizes[i] + float64(trail) + gap
-		w, _ := Intrinsic(child)
+		w, _ := m.intrinsic(child)
 		if row {
-			w = MeasuredHeight(child, end-start)
+			w = m.measuredHeight(child, end-start)
 		}
 		preference := Bounded(child, crossAxis, SizeProp(child, crossAxis, cross, w), cross)
 		crossSize := int(math.Round(preference))

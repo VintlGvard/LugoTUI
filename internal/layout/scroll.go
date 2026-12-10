@@ -6,7 +6,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
-func scrollScrollbar(n *widgets.Node, inner core.Rect) bool {
+func (m measurePass) scrollScrollbar(n *widgets.Node, inner core.Rect) bool {
 	if widgets.Flag(n, "show_scrollbar") {
 		return inner.W > 0
 	}
@@ -14,7 +14,7 @@ func scrollScrollbar(n *widgets.Node, inner core.Rect) bool {
 		return false
 	}
 	insets := Insets(n)
-	return MeasuredHeight(n, n.Rect.W-1)-float64(insets.Vertical()) > float64(inner.H)
+	return m.measuredHeight(n, n.Rect.W-1)-float64(insets.Vertical()) > float64(inner.H)
 }
 
 func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {

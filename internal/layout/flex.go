@@ -8,7 +8,19 @@ import (
 )
 
 func Layout(root *widgets.Node, w, h int) error {
-	InvalidateMeasure(root)
+	(measurePass{}).layout(root, w, h)
+	return nil
+}
+
+func (m measurePass) layout(root *widgets.Node, w, h int) {
+	if root == nil {
+		return
+	}
+	if m.cache == nil {
+		InvalidateMeasure(root)
+	} else {
+		prepareMeasurement(root)
+	}
 	viewport := core.Rect{X: 0, Y: 0, W: max(0, w), H: max(0, h)}
 	rect := viewport
 	if _, maxWidth := root.Props["max_width"]; maxWidth && widgets.Str(root, "align_self", "") == "center" {
@@ -16,18 +28,17 @@ func Layout(root *widgets.Node, w, h int) error {
 		rect.X = (viewport.W - rect.W) / 2
 	}
 	if autoHeightEditor(root) {
-		rect.H = min(viewport.H, int(math.Round(Bounded(root, "height", MeasuredHeight(root, rect.W), viewport.H))))
+		rect.H = min(viewport.H, int(math.Round(Bounded(root, "height", m.measuredHeight(root, rect.W), viewport.H))))
 	}
-	placeWithViewport(root, rect, viewport, viewport)
-	return nil
+	m.placeWithViewport(root, rect, viewport, viewport)
 }
 
 func Place(n *widgets.Node, r, clip core.Rect) {
-	placeWithViewport(n, r, clip, clip)
+	(measurePass{}).placeWithViewport(n, r, clip, clip)
 }
 
-func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
-	iw, ih := Intrinsic(c)
+func (m measurePass) placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
+	iw, ih := m.intrinsic(c)
 	cw, ch := SizeProp(c, "width", container.W, iw), SizeProp(c, "height", container.H, ih)
 	left, right := SizeProp(c, "left", container.W, 0), SizeProp(c, "right", container.W, 0)
 	top, bottom := SizeProp(c, "top", container.H, 0), SizeProp(c, "bottom", container.H, 0)
@@ -42,7 +53,7 @@ func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
 	if _, ok := c.Props["height"]; !ok && t && b {
 		ch = max(0, float64(container.H)-top-bottom)
 	} else if autoSize(c, "height") && widthDependentLayout(c) {
-		ch = MeasuredHeight(c, int(math.Round(cw)))
+		ch = m.measuredHeight(c, int(math.Round(cw)))
 	}
 	ch = Bounded(c, "height", ch, container.H)
 	if !l && rr {
@@ -51,10 +62,10 @@ func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
 	if !t && b {
 		top = float64(container.H) - bottom - ch
 	}
-	placeWithViewport(c, core.Rect{X: container.X + int(math.Round(left)), Y: container.Y + int(math.Round(top)), W: int(math.Round(cw)), H: int(math.Round(ch))}, clip, viewport)
+	m.placeWithViewport(c, core.Rect{X: container.X + int(math.Round(left)), Y: container.Y + int(math.Round(top)), W: int(math.Round(cw)), H: int(math.Round(ch))}, clip, viewport)
 }
 
-func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
+func (m measurePass) placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	n.Rect = r
 	n.Clip = r.Intersect(clip)
 	n.Cache.AnchorUnresolved = false
@@ -71,7 +82,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	inner := core.Rect{X: r.X + insets.Left, Y: r.Y + insets.Top, W: max(0, r.W-insets.Horizontal()), H: max(0, r.H-insets.Vertical())}
 	isScroll := n.Type == "scroll"
 	if isScroll {
-		n.Cache.Scrollbar = scrollScrollbar(n, inner)
+		n.Cache.Scrollbar = m.scrollScrollbar(n, inner)
 		inner = widgets.ChildViewport(n)
 		n.Cache.ScrollExtent, n.Cache.ScrollExtentX = inner.H, inner.W
 	}
@@ -85,7 +96,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		main, cross = inner.W, inner.H
 	}
 	if isScroll && widgets.Flag(n, "overflow_x") {
-		intrinsic, _ := Intrinsic(n)
+		intrinsic, _ := m.intrinsic(n)
 		contentW := max(inner.W, int(math.Ceil(intrinsic))-insets.Horizontal())
 		if row {
 			main = contentW
@@ -94,7 +105,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		}
 	}
 	if isScroll && !row {
-		extent := max(inner.H, int(math.Ceil(MeasuredHeight(n, cross+insets.Horizontal())))-insets.Vertical())
+		extent := max(inner.H, int(math.Ceil(m.measuredHeight(n, cross+insets.Horizontal())))-insets.Vertical())
 		n.Cache.ScrollExtent = extent
 		main = extent
 	}
@@ -109,20 +120,20 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 			continue
 		}
 		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
-			placeWithViewport(c, core.Rect{}, core.Rect{}, viewport)
+			m.placeWithViewport(c, core.Rect{}, core.Rect{}, viewport)
 			continue
 		}
 		children = append(children, c)
 	}
 	if usesTrackLayout(n) {
 		if n.Type == "grid" {
-			placeGrid(n, children, inner, childClip, viewport)
+			m.placeGrid(n, children, inner, childClip, viewport)
 		} else {
-			wrapFlex(n, children, inner, func(c *widgets.Node, rect core.Rect) {
-				placeWithViewport(c, rect, childClip, viewport)
+			m.wrapFlex(n, children, inner, func(c *widgets.Node, rect core.Rect) {
+				m.placeWithViewport(c, rect, childClip, viewport)
 			})
 		}
-		placeOutOfFlow(n, inner, childClip, viewport)
+		m.placeOutOfFlow(n, inner, childClip, viewport)
 		return
 	}
 	gap := widgets.Num(n, "gap", 0)
@@ -130,7 +141,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	vals := make([]float64, len(children))
 	margins := make([]core.Sides, len(children))
 	for i, c := range children {
-		iw, ih := Intrinsic(c)
+		iw, ih := m.intrinsic(c)
 		cm := widgets.PropSides(c, "margin")
 		margins[i] = cm
 		_, explicitHeight := c.Props["height"]
@@ -140,7 +151,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 			if widthDependentLayout(c) {
 				available = int(math.Round(flexCrossSize(c, "width", cross, cm.Horizontal(), iw, childAlign(n, c))))
 			}
-			ih = MeasuredHeight(c, max(0, available))
+			ih = m.measuredHeight(c, max(0, available))
 		}
 		b := ih
 		if row {
@@ -164,12 +175,12 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		cursor += float64(leadM)
 		start := int(math.Round(cursor))
 		end := int(math.Round(cursor + vals[i]))
-		iw, ih := Intrinsic(c)
+		iw, ih := m.intrinsic(c)
 		cv := iw
 		if row {
 			cv = ih
 			if widthDependentLayout(c) {
-				cv = MeasuredHeight(c, max(0, end-start))
+				cv = m.measuredHeight(c, max(0, end-start))
 			}
 		}
 		align := childAlign(n, c)
@@ -185,10 +196,10 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		if row {
 			cr = core.Rect{X: inner.X + start, Y: inner.Y + off, W: max(0, end-start), H: cs}
 		}
-		placeWithViewport(c, cr, childClip, viewport)
+		m.placeWithViewport(c, cr, childClip, viewport)
 		cursor += vals[i] + float64(trailM) + gap
 	}
-	placeOutOfFlow(n, inner, childClip, viewport)
+	m.placeOutOfFlow(n, inner, childClip, viewport)
 	if isScroll {
 		maxBottom, maxRight := inner.Y, inner.X
 		for i, c := range children {
@@ -274,18 +285,18 @@ func distributeFlex(n *widgets.Node, children []*widgets.Node, bases, vals []flo
 	return offset, gap
 }
 
-func placeOutOfFlow(n *widgets.Node, inner, childClip, viewport core.Rect) {
+func (m measurePass) placeOutOfFlow(n *widgets.Node, inner, childClip, viewport core.Rect) {
 	for _, c := range n.Children {
 		if widgets.Flag(c, "hidden") || widgets.HasAnchor(c) {
 			continue
 		}
 		if widgets.IsPortalNode(c) {
-			placeAbsoluteInRect(c, viewport, viewport, viewport)
+			m.placeAbsoluteInRect(c, viewport, viewport, viewport)
 			continue
 		}
 		if widgets.Str(c, "position", "") != "absolute" {
 			continue
 		}
-		placeAbsoluteInRect(c, inner, childClip, viewport)
+		m.placeAbsoluteInRect(c, inner, childClip, viewport)
 	}
 }

@@ -161,6 +161,7 @@ func CloneNode(n *Node) *Node {
 	}
 	c := *n
 	c.Cache.ResetLineCache()
+	c.Cache.InvalidateLayoutDigest()
 	c.Props = core.CloneProps(n.Props)
 	c.InlineActions = maps.Clone(n.InlineActions)
 	c.Children = make([]*Node, len(n.Children))

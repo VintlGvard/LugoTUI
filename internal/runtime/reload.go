@@ -23,6 +23,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		State:             map[string]*state.WidgetState{},
 		Data:              state.CloneData(r.Data),
 		Theme:             r.Theme,
+		themeRev:          r.themeRev,
 		Revision:          r.Revision,
 		AnimationRevision: r.AnimationRevision,
 		modelRev:          r.modelRev,

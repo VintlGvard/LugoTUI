@@ -162,7 +162,7 @@ func RunCLI(args []string, buildVersion string) error {
 }
 
 func applyRuntimeOptions(r *runtime.Runtime, options Options) {
-	r.Theme = options.Theme
+	r.SetTheme(options.Theme)
 	if options.Clipboard != nil {
 		r.Clipboard = options.Clipboard
 	} else if os.Getenv("LUGOTUI_SANDBOXED") == "1" {

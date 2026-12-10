@@ -67,7 +67,7 @@ type gridGeometry struct {
 	width, height int
 }
 
-func measureGrid(n *widgets.Node, children []*widgets.Node, width, height int) gridGeometry {
+func (m measurePass) measureGrid(n *widgets.Node, children []*widgets.Node, width, height int) gridGeometry {
 	columns := gridTracks(n, "grid_columns", 1)
 	if props, _ := n.Props["grid_columns"].([]any); len(props) == 0 {
 		columns[0].GridTrack = core.GridTrack{Kind: core.GridFraction, Value: 1}
@@ -77,7 +77,7 @@ func measureGrid(n *widgets.Node, children []*widgets.Node, width, height int) g
 	for i, child := range children {
 		column := &columns[i%columnCount]
 		if column.needsContent(width) {
-			iw, _ := Intrinsic(child)
+			iw, _ := m.intrinsic(child)
 			iw = Bounded(child, "width", SizeProp(child, "width", -1, iw), -1)
 			column.natural = max(column.natural, iw+float64(widgets.PropSides(child, "margin").Horizontal()))
 		}
@@ -91,19 +91,19 @@ func measureGrid(n *widgets.Node, children []*widgets.Node, width, height int) g
 		}
 		align := childAlign(n, child)
 		margin := widgets.PropSides(child, "margin")
-		cw := gridChildWidth(child, columns[i%columnCount].size, margin, align)
-		h := MeasuredHeight(child, cw)
+		cw := m.gridChildWidth(child, columns[i%columnCount].size, margin, align)
+		h := m.measuredHeight(child, cw)
 		h = Bounded(child, "height", SizeProp(child, "height", -1, h), -1)
 		row.natural = max(row.natural, h+float64(margin.Vertical()))
 	}
 	return gridGeometry{columns: columns, rows: rows, width: contentW, height: resolveGridTracks(rows, height, gap)}
 }
 
-func gridChildWidth(child *widgets.Node, span int, margin core.Sides, align string) int {
+func (m measurePass) gridChildWidth(child *widgets.Node, span int, margin core.Sides, align string) int {
 	available := max(0, span-margin.Horizontal())
 	w := float64(available)
 	if align != "stretch" {
-		w, _ = Intrinsic(child)
+		w, _ = m.intrinsic(child)
 	}
 	w = Bounded(child, "width", SizeProp(child, "width", span, w), span)
 	return min(available, int(math.Round(w)))
@@ -119,22 +119,22 @@ func alignOffset(align string, free int) int {
 	return 0
 }
 
-func placeGrid(n *widgets.Node, children []*widgets.Node, inner, clip, viewport core.Rect) {
-	grid := measureGrid(n, children, inner.W, inner.H)
+func (m measurePass) placeGrid(n *widgets.Node, children []*widgets.Node, inner, clip, viewport core.Rect) {
+	grid := m.measureGrid(n, children, inner.W, inner.H)
 	for i, child := range children {
 		column, row := grid.columns[i%len(grid.columns)], grid.rows[i/len(grid.columns)]
 		align := childAlign(n, child)
 		margin := widgets.PropSides(child, "margin")
-		w := gridChildWidth(child, column.size, margin, align)
+		w := m.gridChildWidth(child, column.size, margin, align)
 		availableH := max(0, row.size-margin.Vertical())
 		h := float64(availableH)
 		if align != "stretch" {
-			h = MeasuredHeight(child, w)
+			h = m.measuredHeight(child, w)
 		}
 		h = Bounded(child, "height", SizeProp(child, "height", row.size, h), row.size)
 		ch := min(availableH, int(math.Round(h)))
 		x := column.start + min(column.size, margin.Left) + alignOffset(align, max(0, column.size-margin.Horizontal()-w))
 		y := row.start + min(row.size, margin.Top) + alignOffset(align, availableH-ch)
-		placeWithViewport(child, core.Rect{X: inner.X + x, Y: inner.Y + y, W: w, H: ch}, clip, viewport)
+		m.placeWithViewport(child, core.Rect{X: inner.X + x, Y: inner.Y + y, W: w, H: ch}, clip, viewport)
 	}
 }
