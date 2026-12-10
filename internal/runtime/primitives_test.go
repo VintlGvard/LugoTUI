@@ -21,12 +21,12 @@ func primitiveTestRuntime(kind string, props map[string]any) (*Runtime, *widgets
 }
 
 func testPrimitive(r *Runtime, n *widgets.Node) *state.PrimitiveState {
-	return primitives.EnsureState(r.widgetContext(), n)
+	return primitives.EnsureState(r.widgetContext(), r.Nodes[n.ID])
 }
 
 func testKeyPrimitive(r *Runtime, n *widgets.Node, e *tcell.EventKey) (bool, error) {
 	ctx := r.widgetContext()
-	handled, err := primitives.HandleKey(ctx, n, e)
+	handled, err := primitives.HandleKey(ctx, r.Nodes[n.ID], e)
 	r.syncWidgetContext(ctx)
 	return handled, err
 }
@@ -169,11 +169,15 @@ func TestPrimitiveClocks(t *testing.T) {
 	if r.NeedsTick() || !testPrimitive(r, n).TimedOut {
 		t.Fatal("timer did not finish")
 	}
-	n.Props["reset_key"] = float64(1)
+	if err := r.Patch(n.ID, map[string]any{"reset_key": 1}); err != nil {
+		t.Fatal(err)
+	}
 	if !r.NeedsTick() || testPrimitive(r, n).Elapsed != 0 {
 		t.Fatal("reset failed")
 	}
-	n.Props["duration"] = float64(2000)
+	if err := r.Patch(n.ID, map[string]any{"duration": 2000}); err != nil {
+		t.Fatal(err)
+	}
 	r.Tick(epoch)
 	r.Tick(epoch.Add(time.Second))
 	if testPrimitive(r, n).Elapsed != time.Second {

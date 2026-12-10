@@ -365,67 +365,54 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		return true, nil
 	case "timer", "stopwatch":
 		p := EnsureState(ctx, n)
-		old := *p
-		oldProp, hadProp := n.Props["running"]
-		restoreRunning := func() {
-			*p = old
-			if n.Props != nil {
-				if hadProp {
-					n.Props["running"] = oldProp
-				} else {
-					delete(n.Props, "running")
-				}
-			}
-		}
+		next := *p
 		switch {
 		case e.Key() == tcell.KeyEnter || (e.Key() == tcell.KeyRune && e.Rune() == ' '):
-			if p.TimedOut {
-				p.Elapsed = 0
-				p.TimedOut = false
-				p.Running = true
+			if next.TimedOut {
+				next.Elapsed = 0
+				next.TimedOut = false
+				next.Running = true
 			} else {
-				p.Running = !p.Running
+				next.Running = !next.Running
 			}
-			p.Last = time.Time{}
-			p.Initialized = false
-			p.RunningProp = p.Running
-			if n.Props != nil {
-				n.Props["running"] = p.Running
-			}
-			if action := widgets.Str(n, "on_change", ""); action != "" {
-				if err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "running": p.Running, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
-					restoreRunning()
-					return true, err
-				}
-			}
-			return true, nil
 		case e.Key() == tcell.KeyRune && (e.Rune() == 'r' || e.Rune() == 'R'):
-			p.Elapsed = 0
-			p.TimedOut = false
-			p.Last = time.Time{}
-			p.Initialized = false
-			p.Running = Bool(n, "running", true)
-			p.RunningProp = p.Running
-			if n.Props != nil {
-				n.Props["running"] = p.Running
-			}
-			if action := widgets.Str(n, "on_change", ""); action != "" {
-				if err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "running": p.Running, "elapsed": float64(p.Elapsed / time.Millisecond)}); err != nil {
-					restoreRunning()
-					return true, err
-				}
-			}
-			return true, nil
+			next.Elapsed = 0
+			next.TimedOut = false
+			next.Running = Bool(n, "running", true)
 		default:
 			return false, nil
 		}
+		next.Last = time.Time{}
+		next.Initialized = false
+		var undo func()
+		if ctx.PrimitiveFlags == nil {
+			old := *p
+			*p = next
+			undo = func() { *p = old }
+		} else {
+			next.RunningProp = next.Running
+			undo = ctx.PrimitiveFlags.SetPrimitiveFlag(ctx, n.ID, "running", next.Running, next)
+		}
+		revision := ctx.Revision
+		if action := widgets.Str(n, "on_change", ""); action != "" {
+			if err := ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "running": next.Running, "elapsed": float64(next.Elapsed / time.Millisecond)}); err != nil {
+				if ctx.Revision == revision {
+					undo()
+				}
+				return true, err
+			}
+		}
+		return true, nil
 	case "help":
 		if e.Key() == tcell.KeyRune && e.Rune() == '?' {
 			p := EnsureState(ctx, n)
-			p.Full = !p.Full
-			p.FullProp = p.Full
-			if n.Props != nil {
-				n.Props["full"] = p.Full
+			if ctx.PrimitiveFlags == nil {
+				p.Full = !p.Full
+			} else {
+				next := *p
+				next.Full = !next.Full
+				next.FullProp = next.Full
+				ctx.PrimitiveFlags.SetPrimitiveFlag(ctx, n.ID, "full", next.Full, next)
 			}
 			ctx.LayoutDirty = true
 			return true, nil

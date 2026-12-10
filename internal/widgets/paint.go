@@ -24,14 +24,14 @@ func PlainText(n *Node) string {
 	return Str(n, "text", Str(n, "title", ""))
 }
 
-func cachedLineSpans(n *Node, txt string, width int, wrap bool, limit int) []utext.WrappedLine {
+func cachedLineSpans(n *Node, txt string, width int, wrap bool, limit int, writable bool) []utext.WrappedLine {
 	if n != nil && n.Cache.LinesCacheValid && n.Cache.LinesCacheText == txt && n.Cache.LinesCacheWidth == width && n.Cache.LinesCacheWrap == wrap && n.Cache.LinesCacheLimit == limit {
 		if lines, ok := n.Cache.LinesCacheData.([]utext.WrappedLine); ok {
 			return lines
 		}
 	}
 	lines := utext.WrapLines(txt, width, wrap, limit)
-	if n != nil {
+	if n != nil && writable {
 		n.Cache.LinesCacheText = txt
 		n.Cache.LinesCacheWidth = width
 		n.Cache.LinesCacheWrap = wrap
@@ -90,7 +90,7 @@ func PaintText(screen tcell.Screen, n *Node, txt string, base tcell.Style, cr, c
 	txt, styles, ends := resolveNodeSpans(screen, n, txt, base)
 	spanIndex := 0
 	cb, isBuf := screen.(terminal.CellWriter)
-	for y, wl := range cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y)) {
+	for y, wl := range cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y), true) {
 		if y >= cr.H {
 			break
 		}
@@ -128,7 +128,7 @@ func PaintTextWithSelection(screen tcell.Screen, n *Node, txt string, base, selS
 	txt, styles, ends := resolveNodeSpans(screen, n, txt, base)
 	spanIndex := 0
 	cb, isBuf := screen.(terminal.CellWriter)
-	for y, wl := range cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y)) {
+	for y, wl := range cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y), true) {
 		if y >= cr.H {
 			break
 		}
@@ -168,7 +168,7 @@ func TextPositionAt(n *Node, txt string, cr core.Rect, x, y int) core.TextPos {
 	if _, ok := n.Props["spans"].([]any); ok {
 		txt = PlainText(n)
 	}
-	lines := cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", cr.H)
+	lines := cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", cr.H, false)
 	if len(lines) == 0 {
 		return core.TextPos{}
 	}
@@ -204,7 +204,7 @@ func ExtractSelectedText(n *Node, txt string, cr core.Rect, sel core.TextRange) 
 	if _, ok := n.Props["spans"].([]any); ok {
 		txt = PlainText(n)
 	}
-	lines := cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", cr.H)
+	lines := cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", cr.H, false)
 	if len(lines) == 0 {
 		return ""
 	}

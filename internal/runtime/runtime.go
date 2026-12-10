@@ -76,6 +76,7 @@ type Runtime struct {
 	L                                         *lua.LState
 	Root                                      *widgets.Node
 	Nodes                                     map[string]*widgets.Node
+	treeIndex                                 *treeIndex
 	State                                     map[string]*state.WidgetState
 	Data                                      map[string]any
 	Focus                                     string
@@ -135,6 +136,7 @@ type Runtime struct {
 	layoutSizeKnown                           bool
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
 	inlineActionKeys                          map[string]struct{}
+	inlineActionsDirty                        bool
 	AllowHostActions                          bool
 	ViewFunc                                  func(*Runtime) *widgets.Node
 	RequestPasteFn                            func(targetID string) error
@@ -205,7 +207,10 @@ func (r *Runtime) RegisterAction(name string, fn func(*Runtime, map[string]any) 
 	if r.GoActions == nil {
 		r.GoActions = map[string]func(*Runtime, map[string]any) error{}
 	}
-	delete(r.inlineActionKeys, name)
+	if _, inline := r.inlineActionKeys[name]; inline {
+		r.inlineActionsDirty = true
+		delete(r.inlineActionKeys, name)
+	}
 	r.GoActions[name] = fn
 }
 
@@ -375,6 +380,7 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 		syncIn()
 		return err
 	}
+	ctx.PrimitiveFlags = r
 	return ctx
 }
 

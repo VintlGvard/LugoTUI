@@ -32,6 +32,7 @@ type Operation struct {
 	Props   map[string]any
 	Tree    *Node
 	Replace bool
+	Err     error
 }
 
 func NodeFromCore(src *core.Node) *Node {

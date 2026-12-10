@@ -358,10 +358,21 @@ func (r *Runtime) Patch(id string, props map[string]any) error {
 	if r.ViewFunc != nil {
 		return errors.New("Patch is not supported in reactive ViewFunc mode")
 	}
-	r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props})
+	op := widgets.Operation{ID: id, Props: props}
 	if r.inAction {
+		op.Props = make(map[string]any, len(props))
+		for key, value := range props {
+			owned, err := core.CloneValue(value)
+			if err != nil {
+				op.Err = fmt.Errorf("%s: %w", key, err)
+				break
+			}
+			op.Props[key] = owned
+		}
+		r.Staged = append(r.Staged, op)
 		return nil
 	}
+	r.Staged = append(r.Staged, op)
 	return r.Commit()
 }
 
@@ -375,10 +386,20 @@ func (r *Runtime) Replace(id string, subtree *widgets.Node) error {
 	if r.ViewFunc != nil {
 		return errors.New("Replace is not supported in reactive ViewFunc mode")
 	}
-	r.Staged = append(r.Staged, widgets.Operation{ID: id, Tree: subtree, Replace: true})
+	op := widgets.Operation{ID: id, Tree: subtree, Replace: true}
 	if r.inAction {
+		op.Err = widgets.CheckTreeShape(subtree)
+		if op.Err == nil {
+			op.Tree = widgets.CloneNode(subtree)
+			op.Err = sanitizeGoTreeProps(op.Tree)
+		}
+		if op.Err != nil {
+			op.Tree = nil
+		}
+		r.Staged = append(r.Staged, op)
 		return nil
 	}
+	r.Staged = append(r.Staged, op)
 	return r.Commit()
 }
 
@@ -440,6 +461,13 @@ func (r *Runtime) commitStagedOps() error {
 	}
 	staged := r.Staged
 	r.Staged = nil
+	if r.tryCommitCow(staged) {
+		return nil
+	}
+	return r.commitFullClone(staged)
+}
+
+func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 	root := widgets.CloneNode(r.Root)
 	origins := map[*widgets.Node]int{}
 	properties := map[*widgets.Node]map[string]int{}
@@ -473,6 +501,9 @@ func (r *Runtime) commitStagedOps() error {
 		n := widgets.FindNode(root, op.ID)
 		if n == nil {
 			return fmt.Errorf("operations[%d]: unknown id %q", i+1, op.ID)
+		}
+		if op.Err != nil {
+			return fmt.Errorf("operations[%d]: %w", i+1, op.Err)
 		}
 		if op.Replace {
 			hasReplacement = true
@@ -532,6 +563,7 @@ func (r *Runtime) commitStagedOps() error {
 		return operationError(e)
 	}
 	candidate.Root = root
+	candidate.treeIndex = nil
 	if e := candidate.validateActions(); e != nil {
 		return operationError(e)
 	}

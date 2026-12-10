@@ -421,6 +421,9 @@ func (r *Runtime) navRuntime() *Runtime {
 	}
 	root := widgets.CloneNode(r.Root)
 	for _, op := range r.Staged {
+		if op.Err != nil {
+			continue
+		}
 		target := widgets.FindNode(root, op.ID)
 		if target == nil {
 			continue

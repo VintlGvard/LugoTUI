@@ -40,14 +40,30 @@ func encodeTree(t testing.TB, n *widgets.Node, geometry bool) []byte {
 	return data
 }
 
-func differentialRuntime(t testing.TB) *Runtime {
+func differentialRuntime(t testing.TB, mode byte) *Runtime {
 	t.Helper()
-	r, err := LoadNode(widgets.Column(
+	dialog := widgets.Modal("dialog", "", widgets.Button("ok").SetID("ok")).Size(8, 3).Hidden(true)
+	if mode == 1 {
+		dialog.AnchorTo("target", "right")
+	}
+	tree := widgets.Column(
 		widgets.Input("name").SetID("entry"),
 		widgets.Scroll(widgets.Text("target").SetID("target").Height(2), widgets.Text("tail").Height(12)).SetID("sc").Height(3),
 		widgets.Box(widgets.Button("save").SetID("save").KeyDo("enter", func() {})).SetID("slot"),
-		widgets.Modal("dialog", "", widgets.Button("ok").SetID("ok")).AnchorTo("target", "right").Size(8, 3).Hidden(true),
-	).SetID("root"), nil, nil, false)
+		dialog,
+	).SetID("root")
+	var r *Runtime
+	var err error
+	if mode == 2 {
+		r, err = Load(`return {view = ui.column {
+			ui.input {id="entry", bind="name"},
+			ui.scroll {id="sc", height=3, ui.box {ui.text {id="target", text="target", height=2}}, ui.text {text="tail", height=12}},
+			ui.box {id="slot", ui.button {id="save", text="save"}},
+			ui.overlay {id="dialog", modal=true, hidden=true, ui.button {id="ok"}}
+		}}`)
+	} else {
+		r, err = LoadNode(tree, nil, nil, false)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +96,7 @@ func differentialOp(value byte) widgets.Operation {
 	case 8:
 		return widgets.Operation{ID: "target", Props: map[string]any{"anchor": map[string]any{"target": "dialog"}}}
 	case 9:
-		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Box(widgets.Input("generated"))}
+		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Box(widgets.Text("generated"), widgets.Input("name"))}
 	case 10:
 		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Text("renamed").SetID("replacement")}
 	default:
@@ -89,12 +105,16 @@ func differentialOp(value byte) widgets.Operation {
 }
 
 func FuzzCommitMatchesFullClone(f *testing.F) {
-	for _, seed := range [][]byte{{0}, {0, 3, 5, 4}, {1, 0, 2, 1, 6}, {9, 10, 4, 8}, {6, 2, 5, 7, 11}} {
+	for _, seed := range [][]byte{{0, 0}, {0, 0, 3, 5, 4}, {1, 1, 0, 2, 1, 6}, {1, 9, 10, 4, 8}, {0, 6, 2, 5, 7, 11}, {2, 0, 9, 0, 4}} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		actual, reference := differentialRuntime(t), differentialRuntime(t)
-		for i := 0; i < min(len(data), 48); {
+		if len(data) == 0 {
+			return
+		}
+		mode := data[0] % 3
+		actual, reference := differentialRuntime(t, mode), differentialRuntime(t, mode)
+		for i := 1; i < min(len(data), 49); {
 			end := min(len(data), i+1+int(data[i]%4))
 			ops := make([]widgets.Operation, 0, end-i)
 			for _, value := range data[i:end] {

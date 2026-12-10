@@ -10,6 +10,10 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+type PrimitiveFlagWriter interface {
+	SetPrimitiveFlag(ctx *Context, id, key string, value bool, next state.PrimitiveState) func()
+}
+
 type Context struct {
 	BackdropClick     func(id string) error
 	Root              *Node
@@ -34,6 +38,7 @@ type Context struct {
 	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error
+	PrimitiveFlags    PrimitiveFlagWriter
 }
 
 func (c *Context) Text(n *Node) string {

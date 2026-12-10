@@ -86,73 +86,74 @@ func wrapInlineAction(raw any) (GoActionFunc, bool) {
 }
 
 func (r *Runtime) bindInlineActions(root *widgets.Node) error {
-	if root == nil {
-		return nil
-	}
 	if r.GoActions == nil {
 		r.GoActions = map[string]GoActionFunc{}
 	}
 	for k := range r.inlineActionKeys {
 		delete(r.GoActions, k)
 	}
-	nextInline := map[string]struct{}{}
-	seen := map[*widgets.Node]bool{}
-	var walk func(*widgets.Node, int) error
-	walk = func(n *widgets.Node, depth int) error {
-		if n == nil || depth > core.MaxDepth || seen[n] {
-			return nil
+	r.inlineActionKeys = make(map[string]struct{})
+	r.inlineActionsDirty = false
+	for node := range widgets.Ordered(root) {
+		if err := r.bindNodeInline(node, true); err != nil {
+			return err
 		}
-		seen[n] = true
-		if len(n.InlineActions) > 0 {
-			if n.Props == nil {
-				n.Props = map[string]any{}
-			}
-			var keymap map[string]any
-			for prop, raw := range n.InlineActions {
-				if raw == nil {
-					continue
-				}
-				fn, supported := wrapInlineAction(raw)
-				if !supported {
-					return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: prop, Err: fmt.Errorf("unsupported inline action type %T", raw)}
-				}
-				if fn == nil {
-					continue
-				}
-				if strings.HasPrefix(prop, "keymap:") {
-					key := strings.TrimPrefix(prop, "keymap:")
-					actName := "__inline:" + n.ID + ":key:" + key
-					if keymap == nil {
-						old, _ := n.Props["keymap"].(map[string]any)
-						keymap = maps.Clone(old)
-						if keymap == nil {
-							keymap = make(map[string]any)
-						}
-						n.Props["keymap"] = keymap
-					}
-					keymap[key] = actName
-					r.GoActions[actName] = fn
-					nextInline[actName] = struct{}{}
-				} else {
-					actName := "__inline:" + n.ID + ":" + prop
-					n.Props[prop] = actName
-					r.GoActions[actName] = fn
-					nextInline[actName] = struct{}{}
-				}
-			}
-		}
-		for _, c := range n.Children {
-			if err := walk(c, depth+1); err != nil {
-				return err
-			}
-		}
+	}
+	return nil
+}
+
+func (r *Runtime) bindNodeInline(n *widgets.Node, register bool) error {
+	if len(n.InlineActions) == 0 {
 		return nil
 	}
-	if err := walk(root, 0); err != nil {
-		return err
+	if n.Props == nil {
+		n.Props = make(map[string]any)
 	}
-	r.inlineActionKeys = nextInline
+	var keymap map[string]any
+	for prop, raw := range n.InlineActions {
+		if raw == nil {
+			continue
+		}
+		fn, supported := wrapInlineAction(raw)
+		if !supported {
+			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: prop, Err: fmt.Errorf("unsupported inline action type %T", raw)}
+		}
+		if fn == nil {
+			continue
+		}
+		prefix := "__inline:" + n.ID + ":"
+		action := prefix + prop
+		if key, isKey := strings.CutPrefix(prop, "keymap:"); isKey {
+			action = prefix + "key:" + key
+			if keymap == nil {
+				old, _ := n.Props["keymap"].(map[string]any)
+				keymap = maps.Clone(old)
+				if keymap == nil {
+					keymap = make(map[string]any)
+				}
+				n.Props["keymap"] = keymap
+			}
+			keymap[key] = action
+		} else {
+			n.Props[prop] = action
+		}
+		if register {
+			r.GoActions[action] = fn
+			r.inlineActionKeys[action] = struct{}{}
+		}
+	}
 	return nil
+}
+
+func (r *Runtime) inspectNodeFeatures(n *widgets.Node) {
+	if widgets.HasAnchor(n) {
+		r.hasAnchors = true
+		spec, _ := n.Props["anchor"].(map[string]any)
+		r.hasCursorAnchors = r.hasCursorAnchors || spec["placement"] == core.AnchorCursor
+	}
+	r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || widgets.Flag(n, "auto_focus")
+	r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents ||
+		widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != ""
 }
 
 func (r *Runtime) validateActions() error {
@@ -160,45 +161,43 @@ func (r *Runtime) validateActions() error {
 	r.focusLifecycle.hasEvents = false
 	r.hasAnchors, r.hasCursorAnchors = false, false
 	for n := range widgets.Ordered(r.Root) {
-		if widgets.HasAnchor(n) {
-			r.hasAnchors = true
-			spec, _ := n.Props["anchor"].(map[string]any)
-			r.hasCursorAnchors = r.hasCursorAnchors || spec["placement"] == core.AnchorCursor
-		} else {
+		if !widgets.HasAnchor(n) {
 			n.Cache.AnchorUnresolved = false
 		}
-		r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || widgets.Flag(n, "auto_focus")
-		for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
-			if action := widgets.Str(n, key, ""); action != "" {
-				if !r.hasAction(action) {
-					return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: errors.New("unknown action: " + action)}
-				}
-				r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents || key == "on_focus" || key == "on_blur"
-			}
-		}
-		if km, ok := n.Props["keymap"].(map[string]any); ok {
-			for key, action := range km {
-				if s, ok := action.(string); ok && s != "" {
-					if !r.hasAction(s) {
-						return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "keymap", Err: fmt.Errorf("unknown action: %s (key %q)", s, key)}
-					}
-				}
-			}
-		}
-		if n.Type == "help" {
-			keys, _ := n.Props["keys"].([]any)
-			for _, value := range keys {
-				binding, _ := value.(map[string]any)
-				action, _ := binding["action"].(string)
-				if action != "" && !r.hasAction(action) {
-					return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "keys", Err: errors.New("unknown action: " + action)}
-				}
-			}
+		r.inspectNodeFeatures(n)
+		if err := r.validateNodeActions(n); err != nil {
+			return err
 		}
 	}
 	for key, action := range r.keymap {
 		if !r.hasAction(action) {
 			return fmt.Errorf("unknown keymap action: %s (key %q)", action, key)
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) validateNodeActions(n *widgets.Node) error {
+	for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
+		if action := widgets.Str(n, key, ""); action != "" && !r.hasAction(action) {
+			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: errors.New("unknown action: " + action)}
+		}
+	}
+	if km, ok := n.Props["keymap"].(map[string]any); ok {
+		for key, action := range km {
+			if s, ok := action.(string); ok && s != "" && !r.hasAction(s) {
+				return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "keymap", Err: fmt.Errorf("unknown action: %s (key %q)", s, key)}
+			}
+		}
+	}
+	if n.Type == "help" {
+		keys, _ := n.Props["keys"].([]any)
+		for _, value := range keys {
+			binding, _ := value.(map[string]any)
+			action, _ := binding["action"].(string)
+			if action != "" && !r.hasAction(action) {
+				return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "keys", Err: errors.New("unknown action: " + action)}
+			}
 		}
 	}
 	return nil
@@ -237,6 +236,7 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 		return err
 	}
 	candidate.Root = cloned
+	candidate.treeIndex = nil
 	if err := candidate.validateActions(); err != nil {
 		return err
 	}
@@ -270,18 +270,34 @@ func (r *Runtime) syncBoundWidgets() {
 				raw, exists := r.Data[key]
 				if !exists || raw == nil {
 					if s.Value != "" {
+						s = state.CloneWidgetState(s)
 						s.Value = ""
 						s.Cursor = 0
 						s.Anchor = -1
+						r.State[id] = s
 					}
 				} else if v, ok := raw.(string); ok && v != s.Value {
-					s.Value = v
-					s.Cursor = max(0, min(s.Cursor, len(text.Graphemes(v))))
-					s.Anchor = -1
+					s = state.CloneWidgetState(s)
+					setBoundValue(s, v)
+					r.State[id] = s
 				}
 			}
 		}
 	}
+}
+
+func setBoundValue(s *state.WidgetState, value string) {
+	s.Value = value
+	s.Cursor = max(0, min(s.Cursor, len(text.Graphemes(value))))
+	s.Anchor = -1
+}
+
+func initialWidgetState(n *widgets.Node) *state.WidgetState {
+	s := &state.WidgetState{Anchor: -1, Selected: max(0, int(widgets.Num(n, "selected", 0)))}
+	if def, ok := widgets.DefaultRegistry().Lookup(n.Type); ok && def.InitialValue != nil {
+		s.Value = def.InitialValue(n)
+	}
+	return s
 }
 
 func (r *Runtime) ReconcileTree(next *widgets.Node) error {
@@ -318,13 +334,7 @@ func (r *Runtime) restoreBoundStates(snap map[string]*state.WidgetState) {
 
 func (r *Runtime) restore(old *Runtime) {
 	for id, n := range r.Nodes {
-		s := &state.WidgetState{
-			Anchor:   -1,
-			Selected: max(0, int(widgets.Num(n, "selected", 0))),
-		}
-		if def, ok := widgets.DefaultRegistry().Lookup(n.Type); ok && def.InitialValue != nil {
-			s.Value = def.InitialValue(n)
-		}
+		s := initialWidgetState(n)
 		if old != nil && old.Nodes[id] != nil && old.Nodes[id].Type == n.Type && old.State[id] != nil {
 			s = state.CloneWidgetState(old.State[id])
 			if n.Type == "custom" {
@@ -337,9 +347,7 @@ func (r *Runtime) restore(old *Runtime) {
 		if b := widgets.Str(n, "bind", ""); b != "" {
 			if v, ok := r.Data[b].(string); ok {
 				if v != s.Value {
-					s.Value = v
-					s.Cursor = max(0, min(s.Cursor, len(text.Graphemes(v))))
-					s.Anchor = -1
+					setBoundValue(s, v)
 				}
 			} else if _, exists := r.Data[b]; !exists {
 				if old != nil && old.Nodes[id] != nil && widgets.Str(old.Nodes[id], "bind", "") == b {

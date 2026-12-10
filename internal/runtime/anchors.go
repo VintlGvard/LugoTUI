@@ -8,7 +8,7 @@ import (
 )
 
 func (r *Runtime) LayoutAnchors(w, h int) bool {
-	if !r.hasAnchors {
+	if !r.hasAnchors || r.inAction || r.inRender {
 		return false
 	}
 	if r.Inline && r.InlineHeight > 0 {
