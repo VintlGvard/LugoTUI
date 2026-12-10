@@ -49,7 +49,7 @@ func differentialRuntime(t testing.TB, mode byte) *Runtime {
 	tree := widgets.Column(
 		widgets.Input("name").SetID("entry"),
 		widgets.Scroll(widgets.Text("target").SetID("target").Height(2), widgets.Text("tail").Height(12)).SetID("sc").Height(3),
-		widgets.Box(widgets.Button("save").SetID("save").KeyDo("enter", func() {})).SetID("slot"),
+		widgets.Grid(widgets.Row(widgets.Button("save").SetID("save").KeyDo("enter", func() {})).FlexWrap(true)).SetID("slot"),
 		dialog,
 	).SetID("root")
 	var r *Runtime
@@ -58,7 +58,7 @@ func differentialRuntime(t testing.TB, mode byte) *Runtime {
 		r, err = Load(`return {view = ui.column {
 			ui.input {id="entry", bind="name"},
 			ui.scroll {id="sc", height=3, ui.box {ui.text {id="target", text="target", height=2}}, ui.text {text="tail", height=12}},
-			ui.box {id="slot", ui.button {id="save", text="save"}},
+			ui.grid {id="slot", ui.row {flex_wrap=true, ui.button {id="save", text="save"}}},
 			ui.overlay {id="dialog", modal=true, hidden=true, ui.button {id="ok"}}
 		}}`)
 	} else {
@@ -76,7 +76,7 @@ func differentialRuntime(t testing.TB, mode byte) *Runtime {
 }
 
 func differentialOp(value byte) widgets.Operation {
-	switch value % 12 {
+	switch value % 14 {
 	case 0:
 		return widgets.Operation{ID: "target", Props: map[string]any{"text": fmt.Sprintf("line %d\nnext", value), "height": int(value%5 + 1)}}
 	case 1:
@@ -99,13 +99,40 @@ func differentialOp(value byte) widgets.Operation {
 		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Box(widgets.Text("generated"), widgets.Input("name"))}
 	case 10:
 		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Text("renamed").SetID("replacement")}
+	case 12:
+		return widgets.Operation{ID: "target", Props: map[string]any{"height": nil, "text": "wide 界界界界 text wraps into several lines", "wrap": "word"}}
+	case 13:
+		return widgets.Operation{ID: "target", Props: map[string]any{"padding": int(value % 3), "width": "70%"}}
 	default:
 		return widgets.Operation{ID: "entry", Props: map[string]any{"on_change": "unknown"}}
 	}
 }
 
+func compareDifferentialLayout(t testing.TB, actual, reference *Runtime, w, h int) {
+	t.Helper()
+	for _, r := range []*Runtime{actual, reference} {
+		assertTreeOwnership(t, r.Root, r.Nodes)
+	}
+	if err := actual.Layout(w, h); err != nil {
+		t.Fatal(err)
+	}
+	reference.screenSize = viewportSize{w, h, true}
+	reference.placeLayoutWithCache(w, h, nil)
+	if reference.hasAnchors {
+		reference.ReconcileFocus()
+	}
+	gotSnapshot, gotErr := actual.Snapshot()
+	wantSnapshot, wantErr := reference.Snapshot()
+	if gotErr != nil || wantErr != nil || !bytes.Equal(gotSnapshot, wantSnapshot) ||
+		!bytes.Equal(encodeTree(t, actual.Root, true), encodeTree(t, reference.Root, true)) ||
+		!reflect.DeepEqual(state.CloneStateMap(actual.State), state.CloneStateMap(reference.State)) ||
+		!reflect.DeepEqual(actual.Data, reference.Data) || !reflect.DeepEqual(actual.focusStack, reference.focusStack) {
+		t.Fatalf("committed runtimes differ at %dx%d: snapshot errors %v, %v; focus %q, %q", w, h, gotErr, wantErr, actual.Focus, reference.Focus)
+	}
+}
+
 func FuzzCommitMatchesFullClone(f *testing.F) {
-	for _, seed := range [][]byte{{0, 0}, {0, 0, 3, 5, 4}, {1, 1, 0, 2, 1, 6}, {1, 9, 10, 4, 8}, {0, 6, 2, 5, 7, 11}, {2, 0, 9, 0, 4}} {
+	for _, seed := range [][]byte{{0, 0}, {0, 0, 3, 5, 4}, {1, 1, 0, 2, 1, 6}, {1, 9, 10, 4, 8}, {0, 6, 2, 5, 7, 11}, {2, 0, 9, 0, 4}, {2, 12, 13, 0, 12, 6}} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -114,6 +141,8 @@ func FuzzCommitMatchesFullClone(f *testing.F) {
 		}
 		mode := data[0] % 3
 		actual, reference := differentialRuntime(t, mode), differentialRuntime(t, mode)
+		compareDifferentialLayout(t, actual, reference, 24, 8)
+		sizes := [...][2]int{{24, 8}, {13, 6}, {35, 12}}
 		for i := 1; i < min(len(data), 49); {
 			end := min(len(data), i+1+int(data[i]%4))
 			ops := make([]widgets.Operation, 0, end-i)
@@ -126,6 +155,8 @@ func FuzzCommitMatchesFullClone(f *testing.F) {
 			oldLayout := encodeTree(t, old, true)
 			oldState := state.CloneStateMap(actual.State)
 			oldOverlay, oldRevision := actual.overlayIndex, actual.Revision
+			oldMeasureCache := actual.measureCache
+			oldMeasureStats := oldMeasureCache.Stats()
 			actual.Staged = ops
 			got, want := actual.Commit(), commitReference(reference, ops)
 			if (got == nil) != (want == nil) {
@@ -135,23 +166,12 @@ func FuzzCommitMatchesFullClone(f *testing.F) {
 				t.Fatal("commit changed the previous tree description")
 			}
 			if got != nil && (actual.Root != old || actual.Revision != oldRevision || actual.overlayIndex != oldOverlay ||
+				actual.measureCache != oldMeasureCache || actual.measureCache.Stats() != oldMeasureStats ||
 				!bytes.Equal(oldLayout, encodeTree(t, old, true)) || !reflect.DeepEqual(oldState, state.CloneStateMap(actual.State))) {
 				t.Fatalf("rejected commit changed runtime: %v", got)
 			}
-			for _, r := range []*Runtime{actual, reference} {
-				assertTreeOwnership(t, r.Root, r.Nodes)
-				if err := r.Layout(24, 8); err != nil {
-					t.Fatal(err)
-				}
-			}
-			gotSnapshot, gotErr := actual.Snapshot()
-			wantSnapshot, wantErr := reference.Snapshot()
-			if gotErr != nil || wantErr != nil || !bytes.Equal(gotSnapshot, wantSnapshot) ||
-				!bytes.Equal(encodeTree(t, actual.Root, true), encodeTree(t, reference.Root, true)) ||
-				!reflect.DeepEqual(state.CloneStateMap(actual.State), state.CloneStateMap(reference.State)) ||
-				!reflect.DeepEqual(actual.Data, reference.Data) || !reflect.DeepEqual(actual.focusStack, reference.focusStack) {
-				t.Fatalf("committed runtimes differ: snapshot errors %v, %v; focus %q, %q", gotErr, wantErr, actual.Focus, reference.Focus)
-			}
+			size := sizes[data[end-1]%byte(len(sizes))]
+			compareDifferentialLayout(t, actual, reference, size[0], size[1])
 		}
 	})
 }
