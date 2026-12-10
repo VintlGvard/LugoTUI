@@ -55,9 +55,9 @@ func TestW2CompatibilityConcurrencyAndLeakGate(t *testing.T) {
 	primary := &gateSpyClipboard{}
 	var osc bytes.Buffer
 	comp := NewCompositeClipboard(CompositeClipboardOptions{
-		Primary:         primary,
-		Fallback:        NewOSC52Clipboard(&osc),
-		WritePolicy:     WriteBoth,
+		Primary:          primary,
+		Fallback:         NewOSC52Clipboard(&osc),
+		WritePolicy:      WriteBoth,
 		AllowScreenOSC52: true,
 	})
 

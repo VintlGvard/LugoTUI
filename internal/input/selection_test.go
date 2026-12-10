@@ -165,7 +165,7 @@ func TestSelectionModalScopeSwitchAndPasswordCopyRefusal(t *testing.T) {
 		},
 		Clipboard: cb,
 		Capabilities: terminal.CapabilityProfile{
-			Known: true,
+			Known:  true,
 			Colors: 256,
 		},
 		Revision: 1,
