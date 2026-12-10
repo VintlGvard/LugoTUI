@@ -68,6 +68,7 @@ type Runtime struct {
 	AnimationRevision              uint64
 	actions                        *lua.LTable
 	keymap                         map[string]string
+	compiledKeymap                 *input.CompiledKeymap
 	spatialNav                     bool
 	Staged                         []widgets.Operation
 	Events                         []HostEvent

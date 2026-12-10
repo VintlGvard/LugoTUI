@@ -210,7 +210,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			}
 		}
 	}
-	if action := ScopeKeymapAction(ctx.Root, scope, opts.Keymap, e); action != "" {
+	if action := scopeKeymapAction(ctx.Root, scope, opts.Keymap, opts.CompiledKeymap, e); action != "" {
 		return ctx.Dispatch(core.OriginKeymap, scope.ID, action, map[string]any{"key": e.Name(), "focus": ctx.Focus})
 	}
 	if handled, err := primitives.HandleBindingKey(ctx, scope, e); handled || err != nil {

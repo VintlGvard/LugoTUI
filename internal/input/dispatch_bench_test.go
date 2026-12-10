@@ -27,6 +27,8 @@ func BenchmarkMatchKeymap(b *testing.B) {
 	}
 	ev := tcell.NewEventKey(tcell.KeyCtrlP, 0, tcell.ModCtrl)
 
+	compiled := CompileKeymapString(kmStr)
+
 	b.Run("string", func(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()
@@ -42,6 +44,16 @@ func BenchmarkMatchKeymap(b *testing.B) {
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
 			if got := MatchKeymapAny(kmAny, ev); got != "palette" {
+				b.Fatalf("unexpected match: %q", got)
+			}
+		}
+	})
+
+	b.Run("compiled", func(b *testing.B) {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			if got := compiled.Match(ev); got != "palette" {
 				b.Fatalf("unexpected match: %q", got)
 			}
 		}

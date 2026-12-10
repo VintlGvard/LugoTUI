@@ -7,6 +7,7 @@ import (
 	"maps"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/input"
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -27,6 +28,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		structureRev:      r.structureRev,
 		generation:        r.generation + 1,
 		keymap:            maps.Clone(r.keymap),
+		compiledKeymap:    input.CompileKeymapString(r.keymap),
 		spatialNav:        r.spatialNav,
 		Events:            cloneEvents(r.Events),
 		modalID:           r.modalID,

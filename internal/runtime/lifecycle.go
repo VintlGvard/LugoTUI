@@ -265,6 +265,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	}
 	r.actions = loaded.Actions
 	r.keymap = loaded.Keymap
+	r.compiledKeymap = input.CompileKeymapString(r.keymap)
 	if err = r.validateActions(); err != nil {
 		return nil, err
 	}
@@ -470,9 +471,10 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
 	opts := input.Options{
-		Focus:      st,
-		Keymap:     r.keymap,
-		SpatialNav: r.spatialNav,
+		Focus:          st,
+		Keymap:         r.keymap,
+		CompiledKeymap: r.compiledKeymap,
+		SpatialNav:     r.spatialNav,
 		CloseModal: func(id string) error {
 			r.syncWidgetContext(ctx)
 			r.syncInputState(st)

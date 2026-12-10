@@ -1,8 +1,6 @@
 package input
 
 import (
-	"sort"
-
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -11,10 +9,11 @@ import (
 )
 
 type Options struct {
-	Focus      *State
-	Keymap     map[string]string
-	SpatialNav bool
-	CloseModal func(id string) error
+	Focus          *State
+	Keymap         map[string]string
+	CompiledKeymap *CompiledKeymap
+	SpatialNav     bool
+	CloseModal     func(id string) error
 }
 
 func keyEventPayload(id, focus string, e *tcell.EventKey) map[string]any {
@@ -68,15 +67,8 @@ func BubbleAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tce
 			continue
 		}
 		if km, ok := ancestor.Props["keymap"].(map[string]any); ok {
-			keys := make([]string, 0, len(km))
-			for k := range km {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, pattern := range keys {
-				if s, ok := km[pattern].(string); ok && s != "" && terminal.KeyMatches(pattern, e) {
-					return ctx.Dispatch(core.OriginKeymap, ancestor.ID, s, keyEventPayload(ancestor.ID, ctx.Focus, e))
-				}
+			if act := MatchKeymapAny(km, e); act != "" {
+				return ctx.Dispatch(core.OriginKeymap, ancestor.ID, act, keyEventPayload(ancestor.ID, ctx.Focus, e))
 			}
 		}
 	}
@@ -84,21 +76,42 @@ func BubbleAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tce
 }
 
 func ScopeKeymapAction(root, scope *widgets.Node, keymap map[string]string, e *tcell.EventKey) string {
+	return scopeKeymapAction(root, scope, keymap, nil, e)
+}
+
+func scopeKeymapAction(root, scope *widgets.Node, keymap map[string]string, compiled *CompiledKeymap, e *tcell.EventKey) string {
 	if scope == root {
-		combined := make(map[string]string, len(keymap))
-		for k, v := range keymap {
-			combined[k] = v
-		}
-		if rootKm, ok := root.Props["keymap"].(map[string]any); ok {
-			for k, v := range rootKm {
-				if s, ok := v.(string); ok && s != "" {
-					if _, exists := combined[k]; !exists {
-						combined[k] = s
-					}
+		var bestKey, bestAct string
+		matched := false
+		if compiled != nil {
+			if k, act, ok := compiled.MatchWithPattern(e); ok {
+				bestKey, bestAct, matched = k, act, true
+			}
+		} else {
+			for k, act := range keymap {
+				if act == "" || (matched && k >= bestKey) {
+					continue
+				}
+				if terminal.KeyMatches(k, e) {
+					bestKey, bestAct, matched = k, act, true
 				}
 			}
 		}
-		return MatchKeymapString(combined, e)
+		if rootKm, ok := root.Props["keymap"].(map[string]any); ok {
+			for k, v := range rootKm {
+				act, ok := v.(string)
+				if !ok || act == "" || (matched && k >= bestKey) {
+					continue
+				}
+				if _, exists := keymap[k]; exists {
+					continue
+				}
+				if terminal.KeyMatches(k, e) {
+					bestKey, bestAct, matched = k, act, true
+				}
+			}
+		}
+		return bestAct
 	}
 	if scopeKm, ok := scope.Props["keymap"].(map[string]any); ok {
 		return MatchKeymapAny(scopeKm, e)
@@ -107,37 +120,42 @@ func ScopeKeymapAction(root, scope *widgets.Node, keymap map[string]string, e *t
 }
 
 func MatchKeymapString(km map[string]string, e *tcell.EventKey) string {
-	if len(km) == 0 {
+	if len(km) == 0 || e == nil {
 		return ""
 	}
-	keys := make([]string, 0, len(km))
-	for k := range km {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, pattern := range keys {
-		if act := km[pattern]; act != "" && terminal.KeyMatches(pattern, e) {
-			return act
+	var bestKey, bestAct string
+	matched := false
+	for pattern, act := range km {
+		if act == "" || (matched && pattern >= bestKey) {
+			continue
+		}
+		if terminal.KeyMatches(pattern, e) {
+			bestKey = pattern
+			bestAct = act
+			matched = true
 		}
 	}
-	return ""
+	return bestAct
 }
 
 func MatchKeymapAny(km map[string]any, e *tcell.EventKey) string {
-	if len(km) == 0 {
+	if len(km) == 0 || e == nil {
 		return ""
 	}
-	keys := make([]string, 0, len(km))
-	for k := range km {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, pattern := range keys {
-		if s, ok := km[pattern].(string); ok && s != "" && terminal.KeyMatches(pattern, e) {
-			return s
+	var bestKey, bestAct string
+	matched := false
+	for pattern, raw := range km {
+		act, ok := raw.(string)
+		if !ok || act == "" || (matched && pattern >= bestKey) {
+			continue
+		}
+		if terminal.KeyMatches(pattern, e) {
+			bestKey = pattern
+			bestAct = act
+			matched = true
 		}
 	}
-	return ""
+	return bestAct
 }
 
 func EventArrowDir(e *tcell.EventKey) string {
