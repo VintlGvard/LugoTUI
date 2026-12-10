@@ -80,6 +80,24 @@ In Lua use `ui.grid{grid_columns={"auto","1fr"}, grid_rows={1,"auto"}, gap=1, ..
 
 `FlexWrap(true)` enables greedy wrapping on `Row`, `Column` and `Box`. Rows wrap left to right and then down; columns wrap top to bottom and then across when given a finite height. Without a height constraint, a column measures as one line. Each line applies its own flex grow/shrink, gap and justification; its cross size comes from its children. Hidden, absolute, portal and anchored children take no grid cell or flex line slot. Tab order stays in declaration order, and resize/scroll use the same clipping and anchor rules as other containers.
 
+### Responsive layout and editor height
+
+`rt.ViewportSize()` returns `(width, height)` in terminal cells. `rt.Breakpoint()` uses width: `xs` below 40, `sm` from 40, `md` from 60, `lg` from 80, and `xl` from 120. Both are available before the first program view; inline mode caps the height at `InlineHeight`. If a Go view reads either value, each distinct effective viewport resize runs the view at most once. If a resize produces an invalid view, the previous tree is laid out at the new size and the error is reported without an automatic retry. Detached runtimes start at `(0, 0)`; `Resize(w, h)` can re-run a responsive view, whereas `Layout(w, h)` always places the current tree without running the view.
+
+```go
+func view(rt *tui.Runtime) *tui.Node {
+    editor := tui.Textarea("draft").SetID("draft").AutoHeight(true).MinHeight(2).MaxHeight(8)
+    if rt.Breakpoint() == "xs" {
+        return tui.Column(editor)
+    }
+    return tui.Column(editor).MaxWidth(80).AlignSelf("center")
+}
+```
+
+A root with `MaxWidth(...).AlignSelf("center")` takes the available width up to that limit and centers inside the viewport. For a centered child of a column, set `.Prop("width", "100%")` as well if it should fill up to the limit instead of using its intrinsic width. `Textarea(...).AutoHeight(true)` sizes from the actual wrapped editor value (including user edits and bound text), after insets, prompt and line-number gutter. It respects min/max and parent constraints; an explicit height overrides it. Textareas without auto-height keep their existing sizing.
+
+Lua uses `local w,h = ui.viewport_size()`, `ui.breakpoint()`, `max_width`, `align_self="center"`, and `auto_height=true` on `ui.textarea`. Retained Lua sees the initial viewport in its view factory and the latest viewport in actions; resize does not call the Lua factory again.
+
 ### Memoizing a subtree in a Go `ViewFunc`
 
 Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.

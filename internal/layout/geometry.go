@@ -51,6 +51,22 @@ func usesTrackLayout(n *widgets.Node) bool {
 	return n.Type == "grid" || wrapsFlex(n)
 }
 
+func autoHeightEditor(n *widgets.Node) bool {
+	return n.Type == "textarea" && widgets.Flag(n, "auto_height") && autoSize(n, "height")
+}
+
+func widthDependentLayout(n *widgets.Node) bool {
+	if usesTrackLayout(n) || autoHeightEditor(n) {
+		return true
+	}
+	for _, child := range n.Children {
+		if widthDependentLayout(child) {
+			return true
+		}
+	}
+	return false
+}
+
 func childAlign(parent, child *widgets.Node) string {
 	return widgets.Str(child, "align_self", widgets.Str(parent, "align", "stretch"))
 }

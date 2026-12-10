@@ -222,6 +222,28 @@ func countViewSources(options Options) int {
 	return count
 }
 
+func openRunScreen(options Options) (tcell.Screen, bool, error) {
+	if options.Check || options.Snapshot {
+		screen := tcell.NewSimulationScreen("UTF-8")
+		if err := screen.Init(); err != nil {
+			return nil, false, err
+		}
+		screen.SetSize(100, 30)
+		return screen, true, nil
+	}
+	if options.Screen != nil {
+		return options.Screen, false, nil
+	}
+	screen, err := newPlatformScreen()
+	if err != nil {
+		return nil, false, err
+	}
+	if err := screen.Init(); err != nil {
+		return nil, false, err
+	}
+	return screen, true, nil
+}
+
 func RunOptions(options Options) (runErr error) {
 	if !options.DisablePanicRecovery {
 		defer func() {
@@ -239,20 +261,30 @@ func RunOptions(options Options) (runErr error) {
 	if options.Sandbox {
 		return Sandbox(options)
 	}
+	screen, ownsScreen, err := openRunScreen(options)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if ownsScreen {
+			screen.Fini()
+		}
+	}()
+	w, h := screen.Size()
+	viewport := runtime.Viewport{Width: w, Height: h, Inline: options.Inline, InlineHeight: options.InlineHeight}
 	allowHost := options.AllowHostActions || options.OnEvent != nil || len(options.Middlewares) > 0
 	var (
 		r            *runtime.Runtime
-		err          error
 		loadSource   func() (string, error)
 		initialStamp fileStamp
 	)
 	switch {
 	case options.ViewFunc != nil:
 		loadSource = func() (string, error) { return "", nil }
-		r, err = runtime.LoadViewFunc(options.ViewFunc, options.InitialData, options.GoActions, allowHost)
+		r, err = runtime.LoadViewFunc(options.ViewFunc, options.InitialData, options.GoActions, allowHost, viewport)
 	case options.View != nil:
 		loadSource = func() (string, error) { return "", nil }
-		r, err = runtime.LoadNode(options.View, options.InitialData, options.GoActions, allowHost)
+		r, err = runtime.LoadNode(options.View, options.InitialData, options.GoActions, allowHost, viewport)
 	default:
 		loadSource = func() (string, error) {
 			if options.Source != "" {
@@ -272,26 +304,15 @@ func RunOptions(options Options) (runErr error) {
 		if err != nil {
 			return err
 		}
-		r, err = runtime.LoadWithConfig(source, options.AppFile, options.InitialData, options.GoActions, allowHost)
+		r, err = runtime.LoadWithConfig(source, options.AppFile, options.InitialData, options.GoActions, allowHost, viewport)
 	}
 	if err != nil {
 		return err
 	}
-	screenOwnsRuntime := false
-	defer func() {
-		if !screenOwnsRuntime {
-			r.Close()
-		}
-	}()
 	if options.Check || options.Snapshot {
+		defer r.Close()
 		applyRuntimeOptions(r, options)
-		s := tcell.NewSimulationScreen("UTF-8")
-		if err = s.Init(); err != nil {
-			return err
-		}
-		defer s.Fini()
-		s.SetSize(100, 30)
-		drawRuntime(options, s, r, "")
+		drawRuntime(options, screen, r, "")
 		if options.Snapshot {
 			b, e := r.Snapshot()
 			if e != nil {
@@ -303,17 +324,7 @@ func RunOptions(options Options) (runErr error) {
 		}
 		return nil
 	}
-	screen := options.Screen
-	if screen == nil {
-		screen, err = newPlatformScreen()
-		if err != nil {
-			return err
-		}
-		if err = screen.Init(); err != nil {
-			return err
-		}
-	}
-	screenOwnsRuntime = true
+	ownsScreen = false
 	return runScreenWithStamp(options, screen, r, loadSource, initialStamp)
 }
 
@@ -1088,6 +1099,15 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		resumeErr := session.Resume(screen)
 		r.InvalidateScreen()
 		screen.Sync()
+		if resumeErr == nil && !quitAfterResume {
+			if resizeErr := r.Resize(screen.Size()); resizeErr != nil {
+				if errors.Is(resizeErr, runtime.ErrQuit) {
+					quitAfterResume = true
+				} else {
+					diagnostic = resizeErr.Error()
+				}
+			}
+		}
 		startPump()
 
 		finalErr := res.err
@@ -1163,6 +1183,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			if isResizeSignal(sig) {
 				r.InvalidateScreen()
 				screen.Sync()
+				err = r.Resize(screen.Size())
 				redraw = true
 			} else {
 				return nil
@@ -1368,9 +1389,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				case *tcell.EventResize:
 					r.InvalidateScreen()
 					screen.Sync()
-					if r.LayoutAnchors(screen.Size()) {
-						err = r.FlushFocusEvents()
-					}
+					err = r.Resize(screen.Size())
 				case *tcell.EventFocus:
 					focused := e.Focused
 					r.SetWindowFocused(focused)

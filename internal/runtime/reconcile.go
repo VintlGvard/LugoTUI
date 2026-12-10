@@ -244,14 +244,25 @@ func (r *Runtime) renderViewFunc() (*widgets.Node, *memoRender) {
 }
 
 func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
+	readsViewport := r.readsViewport
+	success := false
+	defer func() {
+		if !success {
+			r.readsViewport = readsViewport
+		}
+	}()
 	next, memo := r.renderViewFunc()
 	if memo != nil {
-		return r.reconcileMemo(next, memo, prev)
+		cache, err := r.reconcileMemo(next, memo, prev)
+		success = err == nil
+		return cache, err
 	}
 	if next == nil {
 		return memoCache{}, errors.New("view function returned nil root")
 	}
-	return memoCache{}, r.reconcileWithPrevious(next, prev)
+	err := r.reconcileWithPrevious(next, prev)
+	success = err == nil
+	return memoCache{}, err
 }
 
 func (r *Runtime) commitView(prev *Runtime) error {

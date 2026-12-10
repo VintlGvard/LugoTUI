@@ -10,7 +10,15 @@ import (
 func Layout(root *widgets.Node, w, h int) error {
 	InvalidateMeasure(root)
 	viewport := core.Rect{X: 0, Y: 0, W: max(0, w), H: max(0, h)}
-	placeWithViewport(root, viewport, viewport, viewport)
+	rect := viewport
+	if _, maxWidth := root.Props["max_width"]; maxWidth && widgets.Str(root, "align_self", "") == "center" {
+		rect.W = min(viewport.W, int(math.Round(Bounded(root, "width", SizeProp(root, "width", viewport.W, float64(viewport.W)), viewport.W))))
+		rect.X = (viewport.W - rect.W) / 2
+	}
+	if autoHeightEditor(root) {
+		rect.H = min(viewport.H, int(math.Round(Bounded(root, "height", MeasuredHeight(root, rect.W), viewport.H))))
+	}
+	placeWithViewport(root, rect, viewport, viewport)
 	return nil
 }
 
@@ -33,7 +41,7 @@ func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
 	cw = Bounded(c, "width", cw, container.W)
 	if _, ok := c.Props["height"]; !ok && t && b {
 		ch = max(0, float64(container.H)-top-bottom)
-	} else if usesTrackLayout(c) && autoSize(c, "height") {
+	} else if autoSize(c, "height") && widthDependentLayout(c) {
 		ch = MeasuredHeight(c, int(math.Round(cw)))
 	}
 	ch = Bounded(c, "height", ch, container.H)
@@ -126,10 +134,10 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		cm := widgets.PropSides(c, "margin")
 		margins[i] = cm
 		_, explicitHeight := c.Props["height"]
-		if !row && (!explicitHeight || usesTrackLayout(c) && autoSize(c, "height")) && widgets.Num(c, "grow", 0) == 0 {
+		if !row && (!explicitHeight || widthDependentLayout(c) && autoSize(c, "height")) && widgets.Num(c, "grow", 0) == 0 {
 			available := cross - cm.Horizontal()
 			available = int(SizeProp(c, "width", cross, float64(available)))
-			if usesTrackLayout(c) {
+			if widthDependentLayout(c) {
 				available = int(math.Round(flexCrossSize(c, "width", cross, cm.Horizontal(), iw, childAlign(n, c))))
 			}
 			ih = MeasuredHeight(c, max(0, available))
@@ -160,7 +168,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		cv := iw
 		if row {
 			cv = ih
-			if usesTrackLayout(c) {
+			if widthDependentLayout(c) {
 				cv = MeasuredHeight(c, max(0, end-start))
 			}
 		}

@@ -9,22 +9,36 @@ import (
 
 func EditorPositions(g []string, width int, multiline bool) [][2]int {
 	p := make([][2]int, len(g)+1)
+	countEditorRows(g, width, multiline, p)
+	return p
+}
+
+func EditorLineCount(value string, width int) int {
+	return countEditorRows(text.Graphemes(value), width, true, nil)
+}
+
+func countEditorRows(g []string, width int, multiline bool, positions [][2]int) int {
 	x, y := 0, 0
 	for i, s := range g {
-		if multiline && s != "\n" && x+text.TextWidth(s) > width && x > 0 {
+		cells := text.TextWidth(s)
+		if multiline && s != "\n" && x+cells > width && x > 0 {
 			x = 0
 			y++
 		}
-		p[i] = [2]int{x, y}
+		if positions != nil {
+			positions[i] = [2]int{x, y}
+		}
 		if s == "\n" && multiline {
 			x = 0
 			y++
 		} else {
-			x += text.TextWidth(s)
+			x += cells
 		}
 	}
-	p[len(g)] = [2]int{x, y}
-	return p
+	if positions != nil {
+		positions[len(g)] = [2]int{x, y}
+	}
+	return y + 1
 }
 
 func (s *WidgetState) EditorIndex(width int, multiline bool) ([]string, [][2]int) {

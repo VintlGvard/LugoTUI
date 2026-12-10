@@ -11,9 +11,7 @@ func (r *Runtime) LayoutAnchors(w, h int) bool {
 	if !r.hasAnchors || r.inAction || r.inRender {
 		return false
 	}
-	if r.Inline && r.InlineHeight > 0 {
-		h = min(h, r.InlineHeight)
-	}
+	w, h = r.effectiveViewport(w, h)
 	firstLayout := !r.layoutSizeKnown
 	r.placeLayout(w, h)
 	r.ReconcileFocus()
@@ -28,7 +26,7 @@ func (r *Runtime) refreshAnchors() {
 		return
 	}
 	if !r.layoutValid || r.lastLayoutRev != r.Revision || r.lastScrollDigest != r.scrollDigest() {
-		r.LayoutAnchors(r.lastLayoutW, r.lastLayoutH)
+		r.LayoutAnchors(r.layoutViewport())
 	}
 }
 
@@ -85,6 +83,6 @@ func (r *Runtime) previewLayout() Runtime {
 	preview.State = state.CloneStateMap(r.State)
 	preview.focusStack = slices.Clone(r.focusStack)
 	preview.chord = r.chord.Clone()
-	preview.placeLayout(r.lastLayoutW, r.lastLayoutH)
+	preview.placeLayout(r.layoutViewport())
 	return preview
 }

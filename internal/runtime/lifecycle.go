@@ -23,7 +23,7 @@ func LoadNamed(source, chunkName string) (*Runtime, error) {
 	return loadRuntime(source, chunkName, nil)
 }
 
-func LoadWithConfig(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool) (*Runtime, error) {
+func LoadWithConfig(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, viewport ...Viewport) (*Runtime, error) {
 	var seed *Runtime
 	if len(initialData) > 0 || len(goActions) > 0 || allowHostActions {
 		seed = &Runtime{
@@ -34,10 +34,10 @@ func LoadWithConfig(source, chunkName string, initialData map[string]any, goActi
 			AllowHostActions: allowHostActions,
 		}
 	}
-	return loadRuntime(source, chunkName, seed)
+	return loadRuntime(source, chunkName, seed, viewport...)
 }
 
-func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool) (*Runtime, error) {
+func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, viewport ...Viewport) (*Runtime, error) {
 	if root == nil {
 		return nil, errors.New("view root is nil")
 	}
@@ -55,6 +55,7 @@ func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func
 		GoActions:        cloneGoActions(goActions),
 		AllowHostActions: allowHostActions,
 	}
+	r.configureViewport(viewport)
 	if err := r.bindInlineActions(clonedRoot); err != nil {
 		return nil, err
 	}
@@ -79,7 +80,7 @@ func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func
 	return r, nil
 }
 
-func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool) (*Runtime, error) {
+func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, viewport ...Viewport) (*Runtime, error) {
 	if viewFn == nil {
 		return nil, errors.New("view function is nil")
 	}
@@ -93,6 +94,7 @@ func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goAc
 		AllowHostActions: allowHostActions,
 		ViewFunc:         viewFn,
 	}
+	r.configureViewport(viewport)
 	if err := r.commitView(r); err != nil {
 		return nil, err
 	}
@@ -101,7 +103,8 @@ func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goAc
 
 func (r *Runtime) luaHost() scriptlua.Host {
 	return scriptlua.Host{
-		StagedCount: func() int { return len(r.Staged) },
+		ViewportSize: r.ViewportSize,
+		StagedCount:  func() int { return len(r.Staged) },
 		StagePatch: func(id string, props map[string]any) error {
 			r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props})
 			if len(r.Staged) > core.MaxNodes {
@@ -225,7 +228,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 	}
 }
 
-func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
+func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (*Runtime, error) {
 	if chunkName == "" {
 		if old != nil && old.ChunkName != "" {
 			chunkName = old.ChunkName
@@ -251,6 +254,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.StateObservers = old.StateObservers
 		r.Inline = old.Inline
 		r.InlineHeight = old.InlineHeight
+		r.screenSize = old.screenSize
 		r.AltScreen = old.AltScreen
 		r.windowUnfocused = old.windowUnfocused
 		r.mouseOverride = cloneBoolPtr(old.mouseOverride)
@@ -267,6 +271,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.RequestSuspendFn = old.RequestSuspendFn
 		r.CommandGuard = old.CommandGuard
 	}
+	r.configureViewport(viewport)
 	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost())
 	if err != nil {
 		return nil, err

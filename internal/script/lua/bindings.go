@@ -11,6 +11,7 @@ import (
 )
 
 type Host struct {
+	ViewportSize   func() (int, int)
 	StagedCount    func() int
 	StagePatch     func(id string, props map[string]any) error
 	StageReplace   func(id string, tree *widgets.Node) error
@@ -84,6 +85,23 @@ func RegisterBindings(L *glua.LState, host Host) {
 	}
 	L.SetField(ui, "textinput", L.GetField(ui, "input"))
 	L.SetField(ui, "memo", L.NewFunction(luaMemo))
+	viewportSize := func() (int, int) {
+		if host.ViewportSize == nil {
+			return 0, 0
+		}
+		return host.ViewportSize()
+	}
+	L.SetField(ui, "viewport_size", L.NewFunction(func(L *glua.LState) int {
+		w, h := viewportSize()
+		L.Push(glua.LNumber(w))
+		L.Push(glua.LNumber(h))
+		return 2
+	}))
+	L.SetField(ui, "breakpoint", L.NewFunction(func(L *glua.LState) int {
+		w, _ := viewportSize()
+		L.Push(glua.LString(core.ViewportBreakpoint(w)))
+		return 1
+	}))
 	L.SetField(ui, "key", L.NewFunction(func(L *glua.LState) int {
 		L.Push(L.CheckTable(1))
 		return 1

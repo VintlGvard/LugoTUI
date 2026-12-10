@@ -101,6 +101,12 @@ func (r *Runtime) Revision() uint64 { return r.runtime.Revision }
 
 func (r *Runtime) Memo(key string, build func() *Node) *Node { return r.runtime.Memo(key, build) }
 
+func (r *Runtime) ViewportSize() (int, int) { return r.runtime.ViewportSize() }
+
+func (r *Runtime) Breakpoint() string { return r.runtime.Breakpoint() }
+
+func (r *Runtime) Resize(w, h int) error { return r.runtime.Resize(w, h) }
+
 func (r *Runtime) Focus() string { return r.runtime.Focus }
 
 func (r *Runtime) HoveredID() string { return r.runtime.HoveredID() }

@@ -287,6 +287,8 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"StateObservers":     true,
 		"Inline":             true,
 		"InlineHeight":       true,
+		"screenSize":         true,
+		"readsViewport":      true,
 		"AltScreen":          true,
 		"windowUnfocused":    true,
 		"mouseOverride":      true,

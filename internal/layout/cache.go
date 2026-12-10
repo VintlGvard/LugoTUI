@@ -13,7 +13,7 @@ func InvalidateMeasure(n *widgets.Node) {
 	}
 }
 
-func SyncLayoutText(root *widgets.Node, data map[string]any) bool {
+func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*state.WidgetState) bool {
 	textChanged := false
 	var bindText func(*widgets.Node)
 	bindText = func(n *widgets.Node) {
@@ -25,6 +25,10 @@ func SyncLayoutText(root *widgets.Node, data map[string]any) bool {
 		if n.Type == "text" || n.Type == "button" {
 			if key := widgets.Str(n, "bind", ""); key != "" {
 				bound, isBound = data[key].(string)
+			}
+		} else if autoHeightEditor(n) {
+			if editor := states[n.ID]; editor != nil {
+				bound, isBound = editor.Value, true
 			}
 		}
 		curText := widgets.Str(n, "text", "")

@@ -47,14 +47,14 @@ func TestGeometrySizePropBoundedAndCache(t *testing.T) {
 	}
 
 	data := map[string]any{"greeting": "hello"}
-	if !SyncLayoutText(scroll, data) {
+	if !SyncLayoutText(scroll, data, nil) {
 		t.Fatal("expected initial SyncLayoutText to report change")
 	}
-	if SyncLayoutText(scroll, data) {
+	if SyncLayoutText(scroll, data, nil) {
 		t.Fatal("expected second SyncLayoutText with unchanged data to report false")
 	}
 	data["greeting"] = "world"
-	if !SyncLayoutText(scroll, data) {
+	if !SyncLayoutText(scroll, data, nil) {
 		t.Fatal("expected SyncLayoutText to detect bound string update")
 	}
 

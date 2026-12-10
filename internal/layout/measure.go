@@ -5,8 +5,10 @@ import (
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
 )
 
@@ -51,7 +53,14 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 		h = 1
 	} else {
 		switch n.Type {
-		case "textarea", "list", "scroll", "table", "viewport", "tree", "filepicker":
+		case "textarea":
+			if autoHeightEditor(n) {
+				w += editors.PrefixWidth(n, txt)
+				h = int(Bounded(n, "height", float64(h+insets.Vertical()), -1)) - insets.Vertical()
+			} else {
+				h = 3
+			}
+		case "list", "scroll", "table", "viewport", "tree", "filepicker":
 			h = 3
 		}
 	}
@@ -110,6 +119,11 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 	}
 	_, h := Intrinsic(n)
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
+	if autoHeightEditor(n) {
+		value := measureText(n, def)
+		width := max(1, inner-editors.PrefixWidth(n, value))
+		return Bounded(n, "height", float64(state.EditorLineCount(value, width)+insets.Vertical()), -1)
+	}
 	if def.WrapHeight && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
 		return float64(len(text.Lines(measureText(n, def), inner, true)) + insets.Vertical())
 	}
@@ -151,7 +165,7 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 			defW = float64(availAutoW - cm.Horizontal())
 		}
 		cw := SizeProp(c, "width", inner, defW)
-		if !row && usesTrackLayout(c) {
+		if !row && widthDependentLayout(c) {
 			iw, _ := Intrinsic(c)
 			cw = math.Round(flexCrossSize(c, "width", inner, cm.Horizontal(), iw, childAlign(n, c)))
 		}

@@ -152,6 +152,8 @@ type Runtime struct {
 	layoutValid                               bool
 	lastLayoutW                               int
 	lastLayoutH                               int
+	screenSize                                viewportSize
+	readsViewport                             bool
 	lastLayoutRev                             uint64
 	lastScrollDigest                          uint64
 	modelRev                                  uint64
@@ -446,7 +448,7 @@ func (r *Runtime) scrollDigest() uint64 {
 }
 
 func (r *Runtime) syncLayoutText() bool {
-	return layout.SyncLayoutText(r.Root, r.Data)
+	return layout.SyncLayoutText(r.Root, r.Data, r.State)
 }
 
 func (r *Runtime) HoveredID() string {
@@ -688,7 +690,8 @@ func (r *Runtime) Layout(w, h int) error {
 	if r.inRender || r.inAction {
 		return errors.New("layout is unavailable during a transaction or view render")
 	}
-	r.placeLayout(w, h)
+	r.screenSize = viewportSize{max(0, w), max(0, h), true}
+	r.placeLayout(r.layoutViewport())
 	if r.hasAnchors {
 		r.ReconcileFocus()
 	}
@@ -723,10 +726,7 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if r.hasAnchors {
 		before = r.currentFocus()
 	}
-	w, h := s.Size()
-	if r.Inline && r.InlineHeight > 0 && r.InlineHeight < h {
-		h = r.InlineHeight
-	}
+	w, h := r.effectiveViewport(s.Size())
 	sd := r.scrollDigest()
 	textChanged := r.syncLayoutText()
 	if textChanged || !r.layoutValid || r.lastLayoutW != w || r.lastLayoutH != h || r.lastLayoutRev != r.Revision || r.lastScrollDigest != sd {

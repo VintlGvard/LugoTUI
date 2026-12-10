@@ -50,6 +50,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		StateObservers:   append([]state.Observer(nil), r.StateObservers...),
 		Inline:           r.Inline,
 		InlineHeight:     r.InlineHeight,
+		screenSize:       r.screenSize,
 		AltScreen:        r.AltScreen,
 		windowUnfocused:  r.windowUnfocused,
 		mouseOverride:    cloneBoolPtr(r.mouseOverride),
