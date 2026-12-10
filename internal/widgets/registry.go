@@ -247,6 +247,7 @@ func NewNode(kind string, children ...*Node) *Node {
 
 func Column(children ...*Node) *Node  { return NewNode("column", children...) }
 func Row(children ...*Node) *Node     { return NewNode("row", children...) }
+func Grid(children ...*Node) *Node    { return NewNode("grid", children...) }
 func Box(children ...*Node) *Node     { return NewNode("box", children...) }
 func Overlay(children ...*Node) *Node { return NewNode("overlay", children...) }
 

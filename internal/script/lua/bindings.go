@@ -39,7 +39,7 @@ func WidgetConstructors() []string {
 
 var arrayPropKeys = []string{
 	"items", "spans", "columns", "rows", "frames", "keys",
-	"highlights", "suggestions", "allowed_extensions",
+	"highlights", "suggestions", "allowed_extensions", "grid_columns", "grid_rows",
 }
 
 func RegisterBindings(L *glua.LState, host Host) {

@@ -241,6 +241,7 @@ var (
 
 	NewNode          = tui.NewNode
 	Column           = tui.Column
+	Grid             = tui.Grid
 	Row              = tui.Row
 	Box              = tui.Box
 	Overlay          = tui.Overlay

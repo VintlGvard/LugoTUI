@@ -1,8 +1,10 @@
 package layout
 
 import (
+	"math"
 	"strings"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
@@ -29,6 +31,12 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 		return 0, 0
 	}
 	insets := Insets(n)
+	if n.Type == "grid" {
+		grid := measureGrid(n, trackChildren(n), -1, -1)
+		n.Cache.IntrinsicCache = [2]float64{float64(grid.width + insets.Horizontal()), float64(grid.height + insets.Vertical())}
+		n.Cache.IntrinsicValid = true
+		return n.Cache.IntrinsicCache[0], n.Cache.IntrinsicCache[1]
+	}
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	txt := measureText(n, def)
 	if primitive := primitives.Text(n); primitive != "" {
@@ -88,12 +96,19 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 		n.Cache.MeasuredWidth = width
 		n.Cache.MeasuredHeightCache = heightResult
 	}()
-	_, h := Intrinsic(n)
 	if widgets.Flag(n, "hidden") {
 		return 0
 	}
 	insets := Insets(n)
 	inner := max(0, width-insets.Horizontal())
+	if n.Type == "grid" {
+		grid := measureGrid(n, trackChildren(n), inner, -1)
+		return float64(grid.height + insets.Vertical())
+	}
+	if wrapsFlex(n) {
+		return wrapFlex(n, trackChildren(n), core.Rect{W: inner, H: -1}, nil) + float64(insets.Vertical())
+	}
+	_, h := Intrinsic(n)
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	if def.WrapHeight && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
 		return float64(len(text.Lines(measureText(n, def), inner, true)) + insets.Vertical())
@@ -136,6 +151,10 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 			defW = float64(availAutoW - cm.Horizontal())
 		}
 		cw := SizeProp(c, "width", inner, defW)
+		if !row && usesTrackLayout(c) {
+			iw, _ := Intrinsic(c)
+			cw = math.Round(flexCrossSize(c, "width", inner, cm.Horizontal(), iw, childAlign(n, c)))
+		}
 		ch := SizeProp(c, "height", 0, MeasuredHeight(c, max(0, int(cw))))
 		if row {
 			height = max(height, ch+float64(cm.Vertical()))

@@ -93,12 +93,13 @@ type ComponentSchema struct {
 }
 
 var componentSchemaList = []ComponentSchema{
-	{Type: "box", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "focusable", "keymap", "on_key"}},
+	{Type: "box", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "focusable", "keymap", "on_key", "flex_wrap"}},
 	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key"}},
-	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
+	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed", "cursor_style"}},
 	{Type: "custom", Category: "primitive", Props: []string{"focusable", "keymap", "on_key"}},
 	{Type: "filepicker", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_navigate"}, Props: []string{"items", "source", "current_dir", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "show_size", "show_permissions", "selected", "on_select", "on_change", "on_navigate"}},
+	{Type: "grid", Category: "container", Props: []string{"grid_columns", "grid_rows", "gap", "align", "padding", "margin", "keymap", "on_key"}},
 	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
 	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "echo", "echo_character", "char_limit", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "query", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change"}},
@@ -106,7 +107,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
 	{Type: "panel", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "progress", Category: "primitive", RequiresID: true, Props: []string{"percent", "animated", "duration", "gradient", "show_percentage", "percent_format", "fill", "empty"}},
-	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key"}},
+	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
@@ -168,6 +169,8 @@ func IsKnownComponentType(nodeType string) bool {
 
 func ValidateProp(nodeID, k string, v any, total *int) error {
 	switch k {
+	case "grid_columns", "grid_rows":
+		return validateGridTracks(k, v, total)
 	case "anchor":
 		if _, err := ParseAnchor(v); err != nil {
 			return err
@@ -294,7 +297,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
-		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x":
+		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x", "flex_wrap":
 		if _, ok := v.(bool); !ok {
 			return fmt.Errorf("%s must be boolean", k)
 		}

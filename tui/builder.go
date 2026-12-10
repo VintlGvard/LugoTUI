@@ -81,6 +81,7 @@ func NewNode(kind string, children ...*Node) *Node {
 
 func Column(children ...*Node) *Node  { return widgets.Column(children...) }
 func Row(children ...*Node) *Node     { return widgets.Row(children...) }
+func Grid(children ...*Node) *Node    { return widgets.Grid(children...) }
 func Box(children ...*Node) *Node     { return widgets.Box(children...) }
 func Overlay(children ...*Node) *Node { return widgets.Overlay(children...) }
 func Portal(layer Layer, children ...*Node) *Node {

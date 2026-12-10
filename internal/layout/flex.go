@@ -30,10 +30,12 @@ func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
 	if _, ok := c.Props["width"]; !ok && l && rr {
 		cw = max(0, float64(container.W)-left-right)
 	}
+	cw = Bounded(c, "width", cw, container.W)
 	if _, ok := c.Props["height"]; !ok && t && b {
 		ch = max(0, float64(container.H)-top-bottom)
+	} else if usesTrackLayout(c) && autoSize(c, "height") {
+		ch = MeasuredHeight(c, int(math.Round(cw)))
 	}
-	cw = Bounded(c, "width", cw, container.W)
 	ch = Bounded(c, "height", ch, container.H)
 	if !l && rr {
 		left = float64(container.W) - right - cw
@@ -104,8 +106,18 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		}
 		children = append(children, c)
 	}
+	if usesTrackLayout(n) {
+		if n.Type == "grid" {
+			placeGrid(n, children, inner, childClip, viewport)
+		} else {
+			wrapFlex(n, children, inner, func(c *widgets.Node, rect core.Rect) {
+				placeWithViewport(c, rect, childClip, viewport)
+			})
+		}
+		placeOutOfFlow(n, inner, childClip, viewport)
+		return
+	}
 	gap := widgets.Num(n, "gap", 0)
-	used := gap * float64(max(0, len(children)-1))
 	bases := make([]float64, len(children))
 	vals := make([]float64, len(children))
 	margins := make([]core.Sides, len(children))
@@ -114,9 +126,12 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		cm := widgets.PropSides(c, "margin")
 		margins[i] = cm
 		_, explicitHeight := c.Props["height"]
-		if !row && !explicitHeight && widgets.Num(c, "grow", 0) == 0 {
+		if !row && (!explicitHeight || usesTrackLayout(c) && autoSize(c, "height")) && widgets.Num(c, "grow", 0) == 0 {
 			available := cross - cm.Horizontal()
 			available = int(SizeProp(c, "width", cross, float64(available)))
+			if usesTrackLayout(c) {
+				available = int(math.Round(flexCrossSize(c, "width", cross, cm.Horizontal(), iw, childAlign(n, c))))
+			}
 			ih = MeasuredHeight(c, max(0, available))
 		}
 		b := ih
@@ -130,13 +145,77 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		b = SizeProp(c, "basis", main, b)
 		bases[i] = b
 		vals[i] = Bounded(c, axis, b, main)
-		mainM := cm.Vertical()
-		if row {
-			mainM = cm.Horizontal()
-		}
-		used += vals[i] + float64(mainM)
 	}
-	remaining := float64(main) - used
+	offset, gap := distributeFlex(n, children, bases, vals, margins, main, row, gap)
+	cursor := offset
+	for i, c := range children {
+		cm := margins[i]
+		leadM, trailM := axisSides(cm, row)
+		crossLead, crossTrail := axisSides(cm, !row)
+		crossTotal := crossLead + crossTrail
+		cursor += float64(leadM)
+		start := int(math.Round(cursor))
+		end := int(math.Round(cursor + vals[i]))
+		iw, ih := Intrinsic(c)
+		cv := iw
+		if row {
+			cv = ih
+			if usesTrackLayout(c) {
+				cv = MeasuredHeight(c, max(0, end-start))
+			}
+		}
+		align := childAlign(n, c)
+		cs := int(math.Round(flexCrossSize(c, caxis, cross, crossTotal, cv, align)))
+		off := crossLead
+		switch align {
+		case "center":
+			off = crossLead + (cross-crossTotal-cs)/2
+		case "end":
+			off = cross - cs - crossTrail
+		}
+		cr := core.Rect{X: inner.X + off, Y: inner.Y + start, W: cs, H: max(0, end-start)}
+		if row {
+			cr = core.Rect{X: inner.X + start, Y: inner.Y + off, W: max(0, end-start), H: cs}
+		}
+		placeWithViewport(c, cr, childClip, viewport)
+		cursor += vals[i] + float64(trailM) + gap
+	}
+	placeOutOfFlow(n, inner, childClip, viewport)
+	if isScroll {
+		maxBottom, maxRight := inner.Y, inner.X
+		for i, c := range children {
+			maxBottom = max(maxBottom, c.Rect.Y+c.Rect.H+margins[i].Bottom)
+			maxRight = max(maxRight, c.Rect.X+c.Rect.W+margins[i].Right)
+		}
+		for _, c := range n.Children {
+			if widgets.Flag(c, "hidden") || widgets.IsPortalNode(c) || widgets.Str(c, "position", "") != "absolute" {
+				continue
+			}
+			maxBottom = max(maxBottom, c.Rect.Y+c.Rect.H)
+			maxRight = max(maxRight, c.Rect.X+c.Rect.W)
+		}
+		n.Cache.ScrollExtent = max(inner.H, maxBottom-inner.Y)
+		if widgets.Flag(n, "overflow_x") {
+			n.Cache.ScrollExtentX = max(inner.W, maxRight-inner.X)
+		}
+	}
+}
+
+func flexUsed(sizes []float64, margins []core.Sides, row bool, gap float64) float64 {
+	used := gap * float64(max(0, len(sizes)-1))
+	for i, size := range sizes {
+		lead, trail := axisSides(margins[i], row)
+		used += size + float64(lead+trail)
+	}
+	return used
+}
+
+func distributeFlex(n *widgets.Node, children []*widgets.Node, bases, vals []float64, margins []core.Sides, main int, row bool, gap float64) (float64, float64) {
+	axis := "height"
+	if row {
+		axis = "width"
+	}
+	remaining := float64(main) - flexUsed(vals, margins, row, gap)
 	weights := make([]float64, len(children))
 	for pass := 0; pass <= len(children) && math.Abs(remaining) > 0.001; pass++ {
 		weight := 0.0
@@ -167,15 +246,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 			break
 		}
 	}
-	used = gap * float64(max(0, len(children)-1))
-	for i, v := range vals {
-		mainM := margins[i].Vertical()
-		if row {
-			mainM = margins[i].Horizontal()
-		}
-		used += v + float64(mainM)
-	}
-	free := max(0, float64(main)-used)
+	free := max(0, float64(main)-flexUsed(vals, margins, row, gap))
 	offset := 0.0
 	switch widgets.Str(n, "justify", "start") {
 	case "center":
@@ -192,43 +263,10 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 			offset = free / float64(len(children)) / 2
 		}
 	}
-	cursor := offset
-	for i, c := range children {
-		cm := margins[i]
-		leadM, trailM := cm.Top, cm.Bottom
-		crossLead, crossTrail, crossTotal := cm.Left, cm.Right, cm.Horizontal()
-		if row {
-			leadM, trailM = cm.Left, cm.Right
-			crossLead, crossTrail, crossTotal = cm.Top, cm.Bottom, cm.Vertical()
-		}
-		cursor += float64(leadM)
-		start := int(math.Round(cursor))
-		end := int(math.Round(cursor + vals[i]))
-		iw, ih := Intrinsic(c)
-		cv := iw
-		if row {
-			cv = ih
-		}
-		align := widgets.Str(c, "align_self", widgets.Str(n, "align", "stretch"))
-		if _, ok := c.Props[caxis]; !ok && align == "stretch" {
-			cv = float64(max(0, cross-crossTotal))
-		}
-		cv = Bounded(c, caxis, SizeProp(c, caxis, cross, cv), cross)
-		cs := int(math.Round(cv))
-		off := crossLead
-		switch align {
-		case "center":
-			off = crossLead + (cross-crossTotal-cs)/2
-		case "end":
-			off = cross - cs - crossTrail
-		}
-		cr := core.Rect{X: inner.X + off, Y: inner.Y + start, W: cs, H: max(0, end-start)}
-		if row {
-			cr = core.Rect{X: inner.X + start, Y: inner.Y + off, W: max(0, end-start), H: cs}
-		}
-		placeWithViewport(c, cr, childClip, viewport)
-		cursor += vals[i] + float64(trailM) + gap
-	}
+	return offset, gap
+}
+
+func placeOutOfFlow(n *widgets.Node, inner, childClip, viewport core.Rect) {
 	for _, c := range n.Children {
 		if widgets.Flag(c, "hidden") || widgets.HasAnchor(c) {
 			continue
@@ -241,23 +279,5 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 			continue
 		}
 		placeAbsoluteInRect(c, inner, childClip, viewport)
-	}
-	if isScroll {
-		maxBottom, maxRight := inner.Y, inner.X
-		for i, c := range children {
-			maxBottom = max(maxBottom, c.Rect.Y+c.Rect.H+margins[i].Bottom)
-			maxRight = max(maxRight, c.Rect.X+c.Rect.W+margins[i].Right)
-		}
-		for _, c := range n.Children {
-			if widgets.Flag(c, "hidden") || widgets.IsPortalNode(c) || widgets.Str(c, "position", "") != "absolute" {
-				continue
-			}
-			maxBottom = max(maxBottom, c.Rect.Y+c.Rect.H)
-			maxRight = max(maxRight, c.Rect.X+c.Rect.W)
-		}
-		n.Cache.ScrollExtent = max(inner.H, maxBottom-inner.Y)
-		if widgets.Flag(n, "overflow_x") {
-			n.Cache.ScrollExtentX = max(inner.W, maxRight-inner.X)
-		}
 	}
 }

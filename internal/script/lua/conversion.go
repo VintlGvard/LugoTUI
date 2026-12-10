@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -166,7 +167,7 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 		switch string(key) {
 		case "type", "id", "children":
 		default:
-			if key == "items" || key == "spans" || key == "columns" || key == "rows" || key == "frames" || key == "keys" || key == "highlights" || key == "suggestions" || key == "allowed_extensions" {
+			if slices.Contains(arrayPropKeys, string(key)) {
 				if table, ok := v.(*glua.LTable); ok && table.Len() == 0 {
 					empty := true
 					table.ForEach(func(glua.LValue, glua.LValue) { empty = false })

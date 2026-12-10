@@ -402,6 +402,9 @@ func (n *Node) Flex(g float64) *Node                { return n.Prop("grow", g) }
 func (n *Node) Padding(p int) *Node                 { return n.Prop("padding", p) }
 func (n *Node) Margin(m int) *Node                  { return n.Prop("margin", m) }
 func (n *Node) Gap(g int) *Node                     { return n.Prop("gap", g) }
+func (n *Node) GridColumns(tracks ...any) *Node     { return n.Prop("grid_columns", tracks) }
+func (n *Node) GridRows(tracks ...any) *Node        { return n.Prop("grid_rows", tracks) }
+func (n *Node) FlexWrap(enable bool) *Node          { return n.Prop("flex_wrap", enable) }
 
 func (n *Node) Border(v ...any) *Node {
 	if len(v) == 0 {

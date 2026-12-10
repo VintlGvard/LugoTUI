@@ -15,6 +15,7 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
   - `Column(children ...*Node) *Node` — Flex container with vertical column direction.
   - `Row(children ...*Node) *Node` — Flex container with horizontal row direction.
   - `Box(children ...*Node) *Node` — Generic flex container.
+  - `Grid(children ...*Node) *Node` — Track-based grid with row-major placement.
   - `Panel(title string, children ...*Node) *Node` — Styled container with title, border, and padding.
   - `Scroll(children ...*Node) *Node` — Scrollable container.
   - `Overlay(children ...*Node) *Node` — Floating container placed above standard layout flow.
@@ -66,6 +67,18 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
   - `.KeyDo(chord, func())` / `.KeyErr(chord, func() error)` — shortcut closure (bubbles up container hierarchy)
   - `.OnRawKey(func(e *tcell.EventKey) bool)` — low-level keyboard event interception (returns true to consume)
   - `.OnPaint(func(c Canvas))` — custom canvas drawing pass
+
+### Grid and wrapping flex containers
+
+```go
+tui.Grid(tui.Text("Name"), tui.Text("Ada"), tui.Text("Status"), tui.Text("Ready")).
+    GridColumns("auto", "1fr").GridRows(1, "auto").Gap(1)
+tui.Row(tui.Button("Save"), tui.Button("Cancel")).FlexWrap(true).Gap(1)
+```
+
+In Lua use `ui.grid{grid_columns={"auto","1fr"}, grid_rows={1,"auto"}, gap=1, ...}` and `ui.row{flex_wrap=true, ...}`. Grid accepts up to 128 explicitly declared tracks per axis. A number sets a track in cells; `"25%"` uses the grid's inner dimension; `"auto"` fits the largest child contribution; `"2fr"` shares the space left after fixed, percentage and auto tracks and gaps. On an unconstrained axis, percentage and fractional tracks take their content size. With no declared columns there is one `"1fr"` column; rows not explicitly declared are `"auto"`. Declared empty tracks still occupy space. The grid rounds cumulative track edges, and children respect size, min/max, margin and alignment within their cells. When a cell is smaller than its child, the cell takes precedence.
+
+`FlexWrap(true)` enables greedy wrapping on `Row`, `Column` and `Box`. Rows wrap left to right and then down; columns wrap top to bottom and then across when given a finite height. Without a height constraint, a column measures as one line. Each line applies its own flex grow/shrink, gap and justification; its cross size comes from its children. Hidden, absolute, portal and anchored children take no grid cell or flex line slot. Tab order stays in declaration order, and resize/scroll use the same clipping and anchor rules as other containers.
 
 ### Memoizing a subtree in a Go `ViewFunc`
 
