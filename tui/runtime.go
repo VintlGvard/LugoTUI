@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
@@ -343,6 +344,22 @@ func (r *Runtime) StartTaskDebounced(name string, delay time.Duration, action st
 func (r *Runtime) TaskResults() <-chan TaskResult { return r.runtime.TaskResults() }
 
 func (r *Runtime) HandleTask(result TaskResult) error { return r.runtime.HandleTask(result) }
+
+func (r *Runtime) Exec(cmd *exec.Cmd, onDone func(error)) error {
+	return r.runtime.Exec(cmd, onDone)
+}
+
+func (r *Runtime) ExecContext(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error {
+	return r.runtime.ExecContext(ctx, cmd, onDone)
+}
+
+func (r *Runtime) Suspend(fn func() error, onDone func(error)) error {
+	return r.runtime.Suspend(fn, onDone)
+}
+
+func (r *Runtime) SuspendContext(ctx context.Context, fn func() error, onDone func(error)) error {
+	return r.runtime.SuspendContext(ctx, fn, onDone)
+}
 
 func (r *Runtime) DrainEvents() []HostEvent { return r.runtime.DrainEvents() }
 

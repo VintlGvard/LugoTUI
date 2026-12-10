@@ -250,6 +250,8 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.AllowHostActions = old.AllowHostActions
 		r.ViewFunc = old.ViewFunc
 		r.RequestPasteFn = old.RequestPasteFn
+		r.RequestExecFn = old.RequestExecFn
+		r.RequestSuspendFn = old.RequestSuspendFn
 		r.CommandGuard = old.CommandGuard
 	}
 	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost())
@@ -309,6 +311,9 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 
 func (r *Runtime) Close() {
 	r.closed = true
+	r.RequestPasteFn = nil
+	r.RequestExecFn = nil
+	r.RequestSuspendFn = nil
 	r.chord.Reset()
 	if r.tasks != nil {
 		r.tasks.Close()

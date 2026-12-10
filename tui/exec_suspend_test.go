@@ -284,3 +284,217 @@ func TestProgramExecSandboxQuitAndNoGoroutineLeak(t *testing.T) {
 		t.Fatalf("goroutine leak after Program.Exec + Quit: before=%d after=%d", before, after)
 	}
 }
+
+func TestExecSuspendFromOwnerCallbacksAndDeadlockGuard(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("sh not available")
+	}
+
+	headless, err := LoadView(Column(Text("H").SetID("h")).SetID("root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer headless.Close()
+	if err := headless.Exec(exec.Command(sh, "-c", "true"), nil); !errors.Is(err, ErrNoProgram) {
+		t.Fatalf("expected ErrNoProgram on headless Exec, got %v", err)
+	}
+	if err := headless.Suspend(func() error { return nil }, nil); !errors.Is(err, ErrNoProgram) {
+		t.Fatalf("expected ErrNoProgram on headless Suspend, got %v", err)
+	}
+
+	spy := &suspendSpyScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
+	if err := spy.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer spy.Fini()
+	spy.SetSize(40, 8)
+
+	before := runtime.NumGoroutine()
+	drawnCh := make(chan struct{}, 32)
+	var mu sync.Mutex
+	var order []string
+	var readyExecErr, readySuspErr error
+	var actionExecErr, actionSuspErr error
+	var sandboxExecErr error
+	var out1, out2 bytes.Buffer
+
+	var p *Program
+	p = NewProgram(
+		WithViewFunc(func(rt *Runtime) *Node {
+			return Text(rt.String("status", "init")).SetID("lbl")
+		}),
+		WithScreen(spy),
+		WithOnReady(func(rt *Runtime) {
+			readyExecErr = p.Exec(exec.Command(sh, "-c", "true"), nil)
+			readySuspErr = p.Suspend(func() error { return nil })
+		}),
+		WithAction("owner_flow", func(rt *Runtime, _ any) error {
+			actionExecErr = p.Exec(exec.Command(sh, "-c", "true"), nil)
+			actionSuspErr = p.Suspend(func() error { return nil })
+
+			cmd1 := exec.Command(sh, "-c", "printf 'owner-exec'")
+			cmd1.Stdout = &out1
+			if err := rt.Exec(cmd1, func(cbErr error) {
+				mu.Lock()
+				order = append(order, "rt_exec_done")
+				mu.Unlock()
+				if cbErr == nil {
+					_ = rt.Set("status", "after_rt_exec")
+				}
+			}); err != nil {
+				return err
+			}
+
+			if err := rt.Suspend(func() error {
+				mu.Lock()
+				order = append(order, "rt_susp_work")
+				mu.Unlock()
+				return nil
+			}, func(cbErr error) {
+				mu.Lock()
+				order = append(order, "rt_susp_done")
+				mu.Unlock()
+				if cbErr == nil {
+					_ = rt.Set("status", "after_rt_susp")
+				}
+				cmd2 := exec.Command(sh, "-c", "printf 'post-exec'")
+				cmd2.Stdout = &out2
+				_ = p.PostExec(cmd2, func(execErr error) {
+					mu.Lock()
+					if execErr == nil {
+						order = append(order, "post_exec_done")
+					}
+					mu.Unlock()
+					if execErr == nil {
+						_ = rt.Set("status", "after_post_exec")
+					}
+					_ = p.PostSuspend(func() error {
+						mu.Lock()
+						order = append(order, "post_susp_work")
+						mu.Unlock()
+						return nil
+					}, func(suspErr error) {
+						mu.Lock()
+						if suspErr == nil {
+							order = append(order, "post_susp_done")
+						}
+						mu.Unlock()
+						if suspErr == nil {
+							_ = rt.Set("status", "all_done")
+						}
+					})
+				})
+			}); err != nil {
+				return err
+			}
+			return nil
+		}),
+		WithAction("owner_sandbox", func(rt *Runtime, _ any) error {
+			sandboxExecErr = rt.Exec(exec.Command(sh, "-c", "true"), nil)
+			return nil
+		}),
+		WithRendererFunc(func(screen tcell.Screen, rt *Runtime, diagnostic string) {
+			rt.Draw(screen, diagnostic)
+			select {
+			case drawnCh <- struct{}{}:
+			default:
+			}
+		}),
+	)
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- p.Run()
+	}()
+
+	select {
+	case <-drawnCh:
+	case e := <-errCh:
+		t.Fatalf("Program.Run exited early: %v", e)
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for initial draw")
+	}
+
+	if err := p.Send("owner_flow", nil); err != nil {
+		p.Quit()
+		t.Fatalf("owner_flow failed: %v", err)
+	}
+
+	deadline := time.After(3 * time.Second)
+	for {
+		mu.Lock()
+		n := len(order)
+		mu.Unlock()
+		if n >= 6 {
+			break
+		}
+		select {
+		case <-drawnCh:
+		case <-deadline:
+			mu.Lock()
+			gotOrder := append([]string(nil), order...)
+			mu.Unlock()
+			p.Quit()
+			t.Fatalf("timed out waiting for owner callbacks, got order=%v", gotOrder)
+		}
+	}
+
+	t.Setenv("LUGOTUI_SANDBOXED", "1")
+	if err := p.Send("owner_sandbox", nil); err != nil {
+		p.Quit()
+		t.Fatalf("owner_sandbox Send failed: %v", err)
+	}
+	t.Setenv("LUGOTUI_SANDBOXED", "")
+
+	p.Quit()
+	select {
+	case e := <-errCh:
+		if e != nil {
+			t.Fatalf("Program.Run failed: %v", e)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Program.Run did not exit cleanly")
+	}
+
+	if !errors.Is(readyExecErr, ErrCallFromOwner) || !errors.Is(readySuspErr, ErrCallFromOwner) {
+		t.Fatalf("expected ErrCallFromOwner from OnReady, got exec=%v suspend=%v", readyExecErr, readySuspErr)
+	}
+	if !errors.Is(actionExecErr, ErrCallFromOwner) || !errors.Is(actionSuspErr, ErrCallFromOwner) {
+		t.Fatalf("expected ErrCallFromOwner from WithAction, got exec=%v suspend=%v", actionExecErr, actionSuspErr)
+	}
+	if !errors.Is(sandboxExecErr, ErrExecSandbox) {
+		t.Fatalf("expected ErrExecSandbox from Runtime.Exec in sandbox, got %v", sandboxExecErr)
+	}
+	if out1.String() != "owner-exec" || out2.String() != "post-exec" {
+		t.Fatalf("unexpected child outputs: %q / %q", out1.String(), out2.String())
+	}
+
+	mu.Lock()
+	gotOrder := append([]string(nil), order...)
+	mu.Unlock()
+	wantOrder := []string{
+		"rt_exec_done",
+		"rt_susp_work",
+		"rt_susp_done",
+		"post_exec_done",
+		"post_susp_work",
+		"post_susp_done",
+	}
+	if len(gotOrder) != len(wantOrder) {
+		t.Fatalf("order=%v, want %v", gotOrder, wantOrder)
+	}
+	for i := range wantOrder {
+		if gotOrder[i] != wantOrder[i] {
+			t.Fatalf("order=%v, want %v", gotOrder, wantOrder)
+		}
+	}
+
+	waitDeadline := time.Now().Add(500 * time.Millisecond)
+	for runtime.NumGoroutine() > before && time.Now().Before(waitDeadline) {
+		runtime.Gosched()
+	}
+	if after := runtime.NumGoroutine(); after > before {
+		t.Fatalf("goroutine leak after owner Exec/Suspend: before=%d after=%d", before, after)
+	}
+}

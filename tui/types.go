@@ -19,6 +19,8 @@ var (
 	ErrQuit             = runtime.ErrQuit
 	ErrAlreadySuspended = runner.ErrAlreadySuspended
 	ErrExecSandbox      = runner.ErrExecSandbox
+	ErrCallFromOwner    = runner.ErrCallFromOwner
+	ErrNoProgram        = runner.ErrNoProgram
 )
 
 type Node = widgets.Node

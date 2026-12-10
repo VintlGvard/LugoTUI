@@ -135,6 +135,8 @@ var (
 	ErrQuit                       = tui.ErrQuit
 	ErrAlreadySuspended           = tui.ErrAlreadySuspended
 	ErrExecSandbox                = tui.ErrExecSandbox
+	ErrCallFromOwner              = tui.ErrCallFromOwner
+	ErrNoProgram                  = tui.ErrNoProgram
 	ErrClipboardSandboxDisabled   = tui.ErrClipboardSandboxDisabled
 	ErrClipboardUnavailable       = tui.ErrClipboardUnavailable
 	ErrClipboardOversize          = tui.ErrClipboardOversize

@@ -56,6 +56,8 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		AllowHostActions: r.AllowHostActions,
 		ViewFunc:         r.ViewFunc,
 		RequestPasteFn:   r.RequestPasteFn,
+		RequestExecFn:    r.RequestExecFn,
+		RequestSuspendFn: r.RequestSuspendFn,
 		CommandGuard:     r.CommandGuard,
 	}
 	nextRoot := r.Root

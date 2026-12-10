@@ -23,6 +23,7 @@ type Program struct {
 	done       chan struct{}
 	once       sync.Once
 	state      atomic.Int32
+	ownerGID   atomic.Int64
 }
 
 func NewProgram(opts ...Option) *Program {
@@ -48,7 +49,7 @@ func (p *Program) Run() error {
 		p.state.Store(programStopped)
 		p.once.Do(func() { close(p.done) })
 	}()
-	return runner.RunOptions(toRunnerOptions(p.options, p.control, p.renderWake))
+	return runner.RunOptions(toRunnerOptions(p.options, p.control, p.renderWake, &p.ownerGID))
 }
 
 func (p *Program) sendControl(ctx context.Context, msg runner.ControlMsg) error {
@@ -182,12 +183,28 @@ func (p *Program) SetTitleContext(ctx context.Context, title string) error {
 	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSetTitle, Title: title})
 }
 
+func (p *Program) isOwnerGoroutine() bool {
+	gid := p.ownerGID.Load()
+	return gid != 0 && gid == runner.CurrentGoroutineID()
+}
+
 func (p *Program) Suspend(fn func() error) error {
 	return p.SuspendContext(context.Background(), fn)
 }
 
 func (p *Program) SuspendContext(ctx context.Context, fn func() error) error {
+	if p.isOwnerGoroutine() {
+		return ErrCallFromOwner
+	}
 	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSuspend, SuspendFn: fn, Ctx: ctx})
+}
+
+func (p *Program) PostSuspend(fn func() error, onDone func(error)) error {
+	return p.PostSuspendContext(context.Background(), fn, onDone)
+}
+
+func (p *Program) PostSuspendContext(ctx context.Context, fn func() error, onDone func(error)) error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlSuspend, SuspendFn: fn, ExecDone: onDone, Ctx: ctx})
 }
 
 func (p *Program) Exec(cmd *exec.Cmd, onDone func(error)) error {
@@ -195,7 +212,18 @@ func (p *Program) Exec(cmd *exec.Cmd, onDone func(error)) error {
 }
 
 func (p *Program) ExecContext(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error {
+	if p.isOwnerGoroutine() {
+		return ErrCallFromOwner
+	}
 	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlExec, ExecCmd: cmd, ExecDone: onDone, Ctx: ctx})
+}
+
+func (p *Program) PostExec(cmd *exec.Cmd, onDone func(error)) error {
+	return p.PostExecContext(context.Background(), cmd, onDone)
+}
+
+func (p *Program) PostExecContext(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error {
+	return p.postControl(runner.ControlMsg{Kind: runner.ControlExec, ExecCmd: cmd, ExecDone: onDone, Ctx: ctx})
 }
 
 func (p *Program) Quit() {

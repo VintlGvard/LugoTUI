@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
@@ -28,6 +29,8 @@ var (
 	ErrPanicRecovered   = errors.New("lugotui: panic recovered")
 	ErrAlreadySuspended = errors.New("lugotui: program already suspended")
 	ErrExecSandbox      = errors.New("lugotui: exec forbidden in sandbox")
+	ErrCallFromOwner    = errors.New("lugotui: blocking Program.Exec/Suspend cannot be called synchronously from an owner callback; use Runtime.Exec/Suspend or Program.PostExec/PostSuspend")
+	ErrNoProgram        = runtime.ErrNoProgram
 )
 
 type ReservedKeys struct {
@@ -119,6 +122,7 @@ type Options struct {
 	KeyBindings          []core.KeyBinding
 	Control              <-chan ControlMsg
 	RenderWake           <-chan struct{}
+	OwnerGID             *atomic.Int64
 	OnReady              func(*runtime.Runtime)
 	OnFocus              func(*runtime.Runtime, bool) error
 }
@@ -375,6 +379,10 @@ func runScreen(options Options, screen tcell.Screen, r *runtime.Runtime, readSou
 }
 
 func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error), initialStamp fileStamp) (runErr error) {
+	if options.OwnerGID != nil {
+		options.OwnerGID.Store(CurrentGoroutineID())
+		defer options.OwnerGID.Store(0)
+	}
 	var session terminal.SessionLedger
 	defer func() {
 		session.Restore(screen)
@@ -412,7 +420,8 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		default:
 		}
 	}
-	attachPasteHandler := func(target *runtime.Runtime) {
+	var ownerSuspends []ControlMsg
+	attachRuntimeHandlers := func(target *runtime.Runtime) {
 		if target == nil {
 			return
 		}
@@ -470,8 +479,29 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			}()
 			return nil
 		}
+		target.RequestExecFn = func(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error {
+			if os.Getenv("LUGOTUI_SANDBOXED") == "1" {
+				return ErrExecSandbox
+			}
+			ownerSuspends = append(ownerSuspends, ControlMsg{
+				Kind:     ControlExec,
+				ExecCmd:  cmd,
+				ExecDone: onDone,
+				Ctx:      ctx,
+			})
+			return nil
+		}
+		target.RequestSuspendFn = func(ctx context.Context, fn func() error, onDone func(error)) error {
+			ownerSuspends = append(ownerSuspends, ControlMsg{
+				Kind:      ControlSuspend,
+				SuspendFn: fn,
+				ExecDone:  onDone,
+				Ctx:       ctx,
+			})
+			return nil
+		}
 	}
-	attachPasteHandler(r)
+	attachRuntimeHandlers(r)
 	mouseEnabled := options.Mouse == nil || *options.Mouse
 	session.Start(screen, mouseEnabled, options.BracketedPaste == nil || *options.BracketedPaste, r.AltScreen)
 	session.SetFocusReporting(screen, options.FocusEvents == nil || *options.FocusEvents)
@@ -592,7 +622,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				if candidate != r {
 					r.Close()
 					r = candidate
-					attachPasteHandler(r)
+					attachRuntimeHandlers(r)
 				}
 				diagnostic = ""
 			}
@@ -610,7 +640,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				if candidate != r {
 					r.Close()
 					r = candidate
-					attachPasteHandler(r)
+					attachRuntimeHandlers(r)
 				}
 				diagnostic = ""
 			}
@@ -961,6 +991,46 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		finishErr(finalErr)
 		return quitAfterResume, deferred, finalErr
 	}
+	drainOwnerSuspends := func() (quit bool, ran bool) {
+		for len(ownerSuspends) > 0 {
+			next := ownerSuspends[0]
+			copy(ownerSuspends, ownerSuspends[1:])
+			ownerSuspends[len(ownerSuspends)-1] = ControlMsg{}
+			ownerSuspends = ownerSuspends[:len(ownerSuspends)-1]
+			ran = true
+			q, deferred, ctrlErr := runSuspended(next)
+			if ctrlErr != nil && !errors.Is(ctrlErr, runtime.ErrQuit) {
+				diagnostic = ctrlErr.Error()
+			}
+			if q {
+				return true, ran
+			}
+			for _, d := range deferred {
+				dq, _, _, derr := applyControl(d)
+				if derr != nil {
+					if errors.Is(derr, runtime.ErrQuit) {
+						shouldQuit = true
+					} else {
+						diagnostic = derr.Error()
+					}
+				}
+				if dq {
+					return true, ran
+				}
+			}
+			dispatch()
+			if shouldQuit {
+				return true, ran
+			}
+		}
+		return false, ran
+	}
+	if q, ranSusp := drainOwnerSuspends(); q {
+		return nil
+	} else if ranSusp {
+		drawRuntime(options, screen, r, diagnostic)
+		lastDraw = time.Now()
+	}
 	for {
 		if r.NeedsTick() {
 			if ticker == nil {
@@ -1077,6 +1147,9 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 						drawRuntime(options, screen, r, diagnostic)
 					}
 					return nil
+				}
+				if len(ownerSuspends) > 0 {
+					break drainLoop
 				}
 				if processed+1 >= maxControlBatch {
 					break drainLoop
@@ -1216,6 +1289,11 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		called := dispatch()
 		if shouldQuit {
 			return nil
+		}
+		if q, ranSusp := drainOwnerSuspends(); q {
+			return nil
+		} else if ranSusp {
+			redraw = true
 		}
 		if redraw || called || (!pendingDraw && (revision != r.Revision || focus != r.Focus || hovered != r.HoveredID())) || previousDiagnostic != diagnostic {
 			clearDrawTimer()

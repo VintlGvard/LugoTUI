@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -21,7 +22,10 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-var ErrQuit = errors.New("lugotui: quit")
+var (
+	ErrQuit      = errors.New("lugotui: quit")
+	ErrNoProgram = errors.New("lugotui: runtime has no active terminal program")
+)
 
 type GoActionFunc = func(rt *Runtime, payload map[string]any) error
 
@@ -107,6 +111,8 @@ type Runtime struct {
 	AllowHostActions                          bool
 	ViewFunc                                  func(*Runtime) *widgets.Node
 	RequestPasteFn                            func(targetID string) error
+	RequestExecFn                             func(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error
+	RequestSuspendFn                          func(ctx context.Context, fn func() error, onDone func(error)) error
 	CommandGuard                              core.CommandGuard
 	stagedEffects                             []Effect
 	cellBuf                                   *render.CellBuffer
@@ -515,6 +521,46 @@ func cloneBoolPtr(v *bool) *bool {
 
 func (r *Runtime) HasAction(name string) bool {
 	return r != nil && r.hasAction(name)
+}
+
+func (r *Runtime) Exec(cmd *exec.Cmd, onDone func(error)) error {
+	return r.ExecContext(context.Background(), cmd, onDone)
+}
+
+func (r *Runtime) ExecContext(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if cmd == nil {
+		return errors.New("lugotui: nil exec command")
+	}
+	if r.RequestExecFn == nil {
+		return ErrNoProgram
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return r.RequestExecFn(ctx, cmd, onDone)
+}
+
+func (r *Runtime) Suspend(fn func() error, onDone func(error)) error {
+	return r.SuspendContext(context.Background(), fn, onDone)
+}
+
+func (r *Runtime) SuspendContext(ctx context.Context, fn func() error, onDone func(error)) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if fn == nil {
+		return errors.New("lugotui: nil suspend function")
+	}
+	if r.RequestSuspendFn == nil {
+		return ErrNoProgram
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return r.RequestSuspendFn(ctx, fn, onDone)
 }
 
 func (r *Runtime) NeedsMouseMotion() bool {

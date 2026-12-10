@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/runner"
@@ -319,7 +320,7 @@ func applyOptionsToRuntime(rt *Runtime, o Options) {
 	}
 }
 
-func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWake <-chan struct{}) runner.Options {
+func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWake <-chan struct{}, ownerGID *atomic.Int64) runner.Options {
 	var wrapped *Runtime
 	wrapRuntime := func(r *runtime.Runtime) *Runtime {
 		if wrapped == nil || wrapped.runtime != r {
@@ -360,6 +361,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		KeyBindings:          options.KeyBindings,
 		Control:              control,
 		RenderWake:           renderWake,
+		OwnerGID:             ownerGID,
 	}
 	if len(options.Actions) > 0 {
 		opts.GoActions = wrapGoActions(options.Actions, wrapRuntime)
@@ -413,5 +415,5 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 func Run(args []string) error { return runner.Run(args) }
 
 func RunOptions(options Options) error {
-	return runner.RunOptions(toRunnerOptions(options, nil, nil))
+	return runner.RunOptions(toRunnerOptions(options, nil, nil, nil))
 }
