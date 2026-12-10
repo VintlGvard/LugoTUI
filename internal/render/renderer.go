@@ -84,7 +84,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	cb.SetCapabilities(cap)
 	cb.Begin(s, w, h)
 	target := tcell.Screen(cb)
-	overlays := widgets.ResolveOverlayIndex(ctx)
+	overlays := ctx.Overlays
+	if overlays == nil || overlays.Root != ctx.Root || overlays.Rev != ctx.Revision {
+		widgets.FillOverlayIndex(&cb.overlays, ctx.Root, ctx.Revision, 0)
+		overlays = &cb.overlays
+	}
 	var modalScope *widgets.Node
 	if overlays != nil {
 		modalScope = overlays.ActiveScope()

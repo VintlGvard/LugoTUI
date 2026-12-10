@@ -32,6 +32,8 @@ type OverlayIndex struct {
 	Entries         []OverlayEntry
 	Modals          []OverlayEntry
 	portals         map[*Node]struct{}
+	promotedBuf     []OverlayEntry
+	modalsBuf       []modalRecord
 	activeModalIdx  int
 	activeModalNode *Node
 }
@@ -75,31 +77,42 @@ func IsPortalNode(n *Node) bool {
 }
 
 func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
-	idx := &OverlayIndex{
-		Root:           root,
-		Rev:            rev,
-		ScrollDigest:   scrollDigest,
-		activeModalIdx: -1,
+	idx := &OverlayIndex{}
+	FillOverlayIndex(idx, root, rev, scrollDigest)
+	return idx
+}
+
+func FillOverlayIndex(idx *OverlayIndex, root *Node, rev, scrollDigest uint64) {
+	if idx == nil {
+		return
 	}
+	idx.Root = root
+	idx.Rev = rev
+	idx.ScrollDigest = scrollDigest
+	idx.Entries = idx.Entries[:0]
+	idx.Modals = idx.Modals[:0]
+	idx.promotedBuf = idx.promotedBuf[:0]
+	idx.modalsBuf = idx.modalsBuf[:0]
+	if idx.portals != nil {
+		clear(idx.portals)
+	}
+	idx.activeModalIdx = -1
+	idx.activeModalNode = nil
 	if root == nil || Flag(root, "hidden") {
-		return idx
+		return
 	}
 	rootLayer := 0
 	if _, rank, hasLayer := NodeLayer(root); hasLayer {
 		rootLayer = rank
 	}
-	idx.Entries = []OverlayEntry{
-		{
-			Node:     root,
-			Layer:    rootLayer,
-			ZIndex:   Num(root, "z_index", 0),
-			Preorder: 0,
-			Modal:    Flag(root, "modal"),
-			Portal:   false,
-		},
-	}
-	var promoted []OverlayEntry
-	var modals []modalRecord
+	idx.Entries = append(idx.Entries, OverlayEntry{
+		Node:     root,
+		Layer:    rootLayer,
+		ZIndex:   Num(root, "z_index", 0),
+		Preorder: 0,
+		Modal:    Flag(root, "modal"),
+		Portal:   false,
+	})
 	preorder := 0
 	var walk func(n *Node, curEntryRoot *Node, curLayer int, curZ float64, inPortal bool)
 	walk = func(n *Node, curEntryRoot *Node, curLayer int, curZ float64, inPortal bool) {
@@ -128,7 +141,7 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 				Modal:    Flag(n, "modal"),
 				Portal:   true,
 			}
-			promoted = append(promoted, entry)
+			idx.promotedBuf = append(idx.promotedBuf, entry)
 			if idx.portals == nil {
 				idx.portals = map[*Node]struct{}{}
 			}
@@ -140,7 +153,7 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 		}
 
 		if Flag(n, "modal") {
-			modals = append(modals, modalRecord{
+			idx.modalsBuf = append(idx.modalsBuf, modalRecord{
 				node:      n,
 				entryRoot: entryRoot,
 				layer:     layer,
@@ -156,8 +169,8 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 	}
 	walk(root, root, rootLayer, Num(root, "z_index", 0), false)
 
-	if len(promoted) > 0 {
-		slices.SortStableFunc(promoted, func(a, b OverlayEntry) int {
+	if len(idx.promotedBuf) > 0 {
+		slices.SortStableFunc(idx.promotedBuf, func(a, b OverlayEntry) int {
 			if c := cmp.Compare(a.Layer, b.Layer); c != 0 {
 				return c
 			}
@@ -166,11 +179,11 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 			}
 			return cmp.Compare(a.Preorder, b.Preorder)
 		})
-		idx.Entries = append(idx.Entries, promoted...)
+		idx.Entries = append(idx.Entries, idx.promotedBuf...)
 	}
 
-	if len(modals) > 0 {
-		slices.SortStableFunc(modals, func(a, b modalRecord) int {
+	if len(idx.modalsBuf) > 0 {
+		slices.SortStableFunc(idx.modalsBuf, func(a, b modalRecord) int {
 			if c := cmp.Compare(a.layer, b.layer); c != 0 {
 				return c
 			}
@@ -187,18 +200,17 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 			}
 			return cmp.Compare(a.preorder, b.preorder)
 		})
-		idx.Modals = make([]OverlayEntry, len(modals))
-		for i, m := range modals {
-			idx.Modals[i] = OverlayEntry{
+		for _, m := range idx.modalsBuf {
+			idx.Modals = append(idx.Modals, OverlayEntry{
 				Node:     m.node,
 				Layer:    m.layer,
 				ZIndex:   m.zIndex,
 				Preorder: m.preorder,
 				Modal:    true,
 				Portal:   m.portal,
-			}
+			})
 		}
-		top := modals[len(modals)-1]
+		top := idx.modalsBuf[len(idx.modalsBuf)-1]
 		idx.activeModalNode = top.node
 		for i, e := range idx.Entries {
 			if e.Node == top.entryRoot {
@@ -207,7 +219,6 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 			}
 		}
 	}
-	return idx
 }
 
 func ResolveOverlayIndex(ctx *Context) *OverlayIndex {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/uniseg"
 )
@@ -24,6 +25,7 @@ type CellBuffer struct {
 	cursorStyle     tcell.CursorStyle
 	capabilities    terminal.CapabilityProfile
 	canvas          canvasImpl
+	overlays        widgets.OverlayIndex
 	rowTouched      []uint64
 	prevRowNonEmpty []uint64
 	lastBackDirty   []uint64
