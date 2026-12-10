@@ -324,6 +324,7 @@ func (r *Runtime) inputState() *input.State {
 		PreviousFocus:   r.PreviousFocus,
 		StagedFocus:     r.stagedFocus,
 		DragID:          r.dragID,
+		HoveredID:       r.hoveredID,
 		MouseDown:       r.mouseDown,
 		DownButton:      r.downButton,
 		LastClickX:      r.lastClickX,
@@ -342,6 +343,7 @@ func (r *Runtime) syncInputState(st *input.State) {
 	r.modalID = st.ModalID
 	r.PreviousFocus = st.PreviousFocus
 	r.dragID = st.DragID
+	r.hoveredID = st.HoveredID
 	r.mouseDown = st.MouseDown
 	r.downButton = st.DownButton
 	r.lastClickX = st.LastClickX
@@ -437,6 +439,7 @@ func (r *Runtime) ReconcileFocus() {
 	ctx := r.visualContext()
 	input.ReconcileFocus(&ctx, st)
 	r.Focus = ctx.Focus
+	r.hoveredID = st.HoveredID
 	r.syncInputState(st)
 }
 

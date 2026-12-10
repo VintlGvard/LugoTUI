@@ -57,60 +57,60 @@ type Effect struct {
 }
 
 type Runtime struct {
-	L                              *lua.LState
-	Root                           *widgets.Node
-	Nodes                          map[string]*widgets.Node
-	State                          map[string]*state.WidgetState
-	Data                           map[string]any
-	Focus                          string
-	Theme                          core.Theme
-	Revision                       uint64
-	AnimationRevision              uint64
-	actions                        *lua.LTable
-	keymap                         map[string]string
-	effectiveKeymap                map[string]string
-	compiledKeymap                 *input.CompiledKeymap
-	keyBindings                    *core.KeyBindingRegistry
-	clock                          core.Clock
-	leaderKey                      string
-	chordTimeout                   time.Duration
-	chord                          input.ChordState
-	spatialNav                     bool
-	Staged                         []widgets.Operation
-	Events                         []HostEvent
-	modalID, PreviousFocus, dragID string
-	mouseDown                      bool
-	downButton                     core.MouseButton
-	lastClickX, lastClickY         int
-	lastClickButton                core.MouseButton
-	lastClickTime                  time.Time
-	clickCount                     int
-	tasks                          *scheduler.Manager
-	stagedFocus                    *string
-	stagedClipboard                *string
-	ChunkName                      string
-	Clipboard                      terminal.Clipboard
-	StateObservers                 []state.Observer
-	Inline                         bool
-	InlineHeight                   int
-	AltScreen                      bool
-	closed                         bool
-	inAction                       bool
-	GoActions                      map[string]func(*Runtime, map[string]any) error
-	inlineActionKeys               map[string]struct{}
-	AllowHostActions               bool
-	ViewFunc                       func(*Runtime) *widgets.Node
-	CommandGuard                   core.CommandGuard
-	stagedEffects                  []Effect
-	cellBuf                        *render.CellBuffer
-	layoutValid                    bool
-	lastLayoutW                    int
-	lastLayoutH                    int
-	lastLayoutRev                  uint64
-	lastScrollDigest               uint64
-	modelRev                       uint64
-	structureRev                   uint64
-	generation                     uint64
+	L                                         *lua.LState
+	Root                                      *widgets.Node
+	Nodes                                     map[string]*widgets.Node
+	State                                     map[string]*state.WidgetState
+	Data                                      map[string]any
+	Focus                                     string
+	Theme                                     core.Theme
+	Revision                                  uint64
+	AnimationRevision                         uint64
+	actions                                   *lua.LTable
+	keymap                                    map[string]string
+	effectiveKeymap                           map[string]string
+	compiledKeymap                            *input.CompiledKeymap
+	keyBindings                               *core.KeyBindingRegistry
+	clock                                     core.Clock
+	leaderKey                                 string
+	chordTimeout                              time.Duration
+	chord                                     input.ChordState
+	spatialNav                                bool
+	Staged                                    []widgets.Operation
+	Events                                    []HostEvent
+	modalID, PreviousFocus, dragID, hoveredID string
+	mouseDown                                 bool
+	downButton                                core.MouseButton
+	lastClickX, lastClickY                    int
+	lastClickButton                           core.MouseButton
+	lastClickTime                             time.Time
+	clickCount                                int
+	tasks                                     *scheduler.Manager
+	stagedFocus                               *string
+	stagedClipboard                           *string
+	ChunkName                                 string
+	Clipboard                                 terminal.Clipboard
+	StateObservers                            []state.Observer
+	Inline                                    bool
+	InlineHeight                              int
+	AltScreen                                 bool
+	closed                                    bool
+	inAction                                  bool
+	GoActions                                 map[string]func(*Runtime, map[string]any) error
+	inlineActionKeys                          map[string]struct{}
+	AllowHostActions                          bool
+	ViewFunc                                  func(*Runtime) *widgets.Node
+	CommandGuard                              core.CommandGuard
+	stagedEffects                             []Effect
+	cellBuf                                   *render.CellBuffer
+	layoutValid                               bool
+	lastLayoutW                               int
+	lastLayoutH                               int
+	lastLayoutRev                             uint64
+	lastScrollDigest                          uint64
+	modelRev                                  uint64
+	structureRev                              uint64
+	generation                                uint64
 }
 
 func (r *Runtime) Clocks() state.Clocks {
@@ -339,6 +339,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Data = r.Data
 	ctx.Theme = r.Theme
 	ctx.Focus = r.Focus
+	ctx.Hovered = r.hoveredID
 	ctx.Revision = r.Revision
 	ctx.AnimationRevision = r.AnimationRevision
 	ctx.Inline = r.Inline
@@ -351,6 +352,7 @@ func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
 		return
 	}
 	r.Focus = ctx.Focus
+	r.hoveredID = ctx.Hovered
 	r.AnimationRevision = ctx.AnimationRevision
 	if ctx.Clipboard != nil {
 		r.Clipboard = ctx.Clipboard
@@ -371,6 +373,36 @@ func (r *Runtime) scrollDigest() uint64 {
 
 func (r *Runtime) syncLayoutText() bool {
 	return layout.SyncLayoutText(r.Root, r.Data)
+}
+
+func (r *Runtime) HoveredID() string {
+	if r == nil {
+		return ""
+	}
+	return r.hoveredID
+}
+
+func (r *Runtime) ClearHover() {
+	if r != nil {
+		r.hoveredID = ""
+	}
+}
+
+func (r *Runtime) NeedsMouseMotion() bool {
+	if r.isClosed() || r.Root == nil {
+		return false
+	}
+	for n := range widgets.VisibleNodes(r.Root) {
+		if n.RawMouse != nil ||
+			widgets.Str(n, "hover_fg", "") != "" ||
+			widgets.Str(n, "hover_bg", "") != "" ||
+			widgets.Str(n, "on_hover", "") != "" ||
+			widgets.Str(n, "on_leave", "") != "" ||
+			widgets.Str(n, "on_mouse", "") != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *Runtime) InvalidateScreen() {

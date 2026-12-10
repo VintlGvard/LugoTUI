@@ -357,12 +357,13 @@ const (
 )
 
 type SessionLedger struct {
-	AltScreen         bool
-	MouseEnabled      bool
-	PasteEnabled      bool
-	SyncOutputEnabled bool
-	Restored          bool
-	RestoreCalls      int
+	AltScreen          bool
+	MouseEnabled       bool
+	MouseMotionEnabled bool
+	PasteEnabled       bool
+	SyncOutputEnabled  bool
+	Restored           bool
+	RestoreCalls       int
 }
 
 func (l *SessionLedger) Start(s tcell.Screen, mouse, paste, altScreen bool) {
@@ -372,14 +373,38 @@ func (l *SessionLedger) Start(s tcell.Screen, mouse, paste, altScreen bool) {
 	l.AltScreen = altScreen
 	l.SyncOutputEnabled = altScreen && DetectCapabilities(s).SyncOutput
 	l.Restored = false
-	if mouse {
-		s.EnableMouse(tcell.MouseDragEvents)
-		l.MouseEnabled = true
-	}
+	l.SetMouseMode(s, mouse, false)
 	if paste {
 		s.EnablePaste()
 		l.PasteEnabled = true
 	}
+}
+
+func (l *SessionLedger) SetMouseMode(s tcell.Screen, enabled, motion bool) {
+	if l == nil || s == nil {
+		return
+	}
+	if !enabled {
+		if l.MouseEnabled || l.MouseMotionEnabled {
+			s.DisableMouse()
+		}
+		l.MouseEnabled = false
+		l.MouseMotionEnabled = false
+		return
+	}
+	if motion {
+		if !l.MouseEnabled || !l.MouseMotionEnabled {
+			s.EnableMouse(tcell.MouseMotionEvents)
+		}
+		l.MouseEnabled = true
+		l.MouseMotionEnabled = true
+		return
+	}
+	if !l.MouseEnabled || l.MouseMotionEnabled {
+		s.EnableMouse(tcell.MouseDragEvents)
+	}
+	l.MouseEnabled = true
+	l.MouseMotionEnabled = false
 }
 
 func (l *SessionLedger) Restore(s tcell.Screen) {
@@ -388,6 +413,8 @@ func (l *SessionLedger) Restore(s tcell.Screen) {
 	}
 	l.Restored = true
 	l.RestoreCalls++
+	l.MouseEnabled = false
+	l.MouseMotionEnabled = false
 	if s == nil {
 		return
 	}

@@ -17,6 +17,7 @@ type Context struct {
 	Data              map[string]any
 	Theme             core.Theme
 	Focus             string
+	Hovered           string
 	Revision          uint64
 	AnimationRevision uint64
 	LayoutDirty       bool

@@ -173,6 +173,66 @@ func dispatchMouseToNode(ctx *widgets.Context, st *State, node *widgets.Node, ev
 	return false, nil
 }
 
+func isHoverTargetNode(n *widgets.Node) bool {
+	if n == nil || n.ID == "" || widgets.Flag(n, "disabled") {
+		return false
+	}
+	return widgets.Str(n, "hover_fg", "") != "" ||
+		widgets.Str(n, "hover_bg", "") != "" ||
+		widgets.Str(n, "on_hover", "") != "" ||
+		widgets.Str(n, "on_leave", "") != "" ||
+		widgets.Str(n, "on_mouse", "") != "" ||
+		n.RawMouse != nil ||
+		widgets.Focusable(n)
+}
+
+func resolveHoverTarget(scope, hit *widgets.Node) string {
+	if hit == nil {
+		return ""
+	}
+	if isHoverTargetNode(hit) {
+		return hit.ID
+	}
+	for _, anc := range FindAncestors(scope, hit) {
+		if isHoverTargetNode(anc) {
+			return anc.ID
+		}
+	}
+	return hit.ID
+}
+
+func updateHoverState(ctx *widgets.Context, st *State, scope, hit *widgets.Node, ev core.MouseEvent) error {
+	if st == nil {
+		return nil
+	}
+	nextHover := resolveHoverTarget(scope, hit)
+	prevHover := st.HoveredID
+	if nextHover == prevHover {
+		ctx.Hovered = nextHover
+		return nil
+	}
+	st.HoveredID = nextHover
+	ctx.Hovered = nextHover
+	var firstErr error
+	if prevHover != "" {
+		if prevNode := ctx.Nodes[prevHover]; prevNode != nil && !widgets.Flag(prevNode, "disabled") {
+			if act := widgets.Str(prevNode, "on_leave", ""); act != "" {
+				firstErr = ctx.Dispatch(core.OriginWidget, prevNode.ID, act, withLocalCoords(ev, prevNode).Payload(prevNode.ID))
+			}
+		}
+	}
+	if nextHover != "" {
+		if nextNode := ctx.Nodes[nextHover]; nextNode != nil && !widgets.Flag(nextNode, "disabled") {
+			if act := widgets.Str(nextNode, "on_hover", ""); act != "" {
+				if err := ctx.Dispatch(core.OriginWidget, nextNode.ID, act, withLocalCoords(ev, nextNode).Payload(nextNode.ID)); err != nil && firstErr == nil {
+					firstErr = err
+				}
+			}
+		}
+	}
+	return firstErr
+}
+
 func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	if e == nil {
 		return nil
@@ -181,6 +241,11 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	scope := Scope(ctx.Root)
 	ev := classifyMouseEvent(ctx, st, e)
 	x, y := ev.X, ev.Y
+	var hoverErr error
+	if ev.Action != core.MouseDrag {
+		hitForHover, _ := hitTestMouse(scope, x, y)
+		hoverErr = updateHoverState(ctx, st, scope, hitForHover, ev)
+	}
 
 	if st != nil && st.DragID != "" && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
 		dragNode := ctx.Nodes[st.DragID]
@@ -190,18 +255,21 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 				if ev.Action == core.MouseRelease {
 					st.DragID = ""
 				}
-				return err
+				if err != nil {
+					return err
+				}
+				return hoverErr
 			}
 			if ev.Action == core.MouseDrag && ev.Button == core.MouseLeft {
 				if s := ctx.State[dragNode.ID]; s != nil && (dragNode.Type == "input" || dragNode.Type == "textarea") {
 					MouseCursor(dragNode, s, x, y)
 				}
-				return nil
+				return hoverErr
 			}
 		}
 		st.DragID = ""
 		if ev.Action == core.MouseRelease {
-			return nil
+			return hoverErr
 		}
 	}
 	if ev.Action != core.MouseDrag && ev.Action != core.MousePress && st != nil {
@@ -210,7 +278,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 
 	hit, hitScroll := hitTestMouse(scope, x, y)
 	if hit == nil {
-		return nil
+		return hoverErr
 	}
 
 	leftPressed := ev.Action == core.MousePress && ev.Button == core.MouseLeft
@@ -219,11 +287,17 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 
 	if handled, err := dispatchMouseToNode(ctx, st, hit, ev); handled || err != nil {
-		return err
+		if err != nil {
+			return err
+		}
+		return hoverErr
 	}
 	for _, anc := range FindAncestors(scope, hit) {
 		if handled, err := dispatchMouseToNode(ctx, st, anc, ev); handled || err != nil {
-			return err
+			if err != nil {
+				return err
+			}
+			return hoverErr
 		}
 	}
 
@@ -232,11 +306,14 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 	s := ctx.State[hit.ID]
 	if s == nil {
-		return nil
+		return hoverErr
 	}
 	if leftPressed || ev.Action == core.MouseWheel {
 		if handled, err := collections.HandleMouse(ctx, hit, e); handled || err != nil {
-			return err
+			if err != nil {
+				return err
+			}
+			return hoverErr
 		}
 	}
 	if leftPressed && widgets.Focusable(hit) {
@@ -246,23 +323,29 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			if st != nil {
 				st.DragID = hit.ID
 			}
-			return nil
+			return hoverErr
 		}
 		if def, ok := widgets.DefaultRegistry().Lookup(hit.Type); ok && def.Activate != nil {
-			return def.Activate(ctx, hit)
+			if err := def.Activate(ctx, hit); err != nil {
+				return err
+			}
+			return hoverErr
 		}
 		if hit.Type == "list" {
 			cr := layout.ContentRect(hit)
 			if x < cr.X || x >= cr.X+cr.W || y < cr.Y || y >= cr.Y+cr.H {
-				return nil
+				return hoverErr
 			}
 			items := ctx.Items(hit)
 			index := y - cr.Y + s.Scroll
 			if index < 0 || index >= len(items) {
-				return nil
+				return hoverErr
 			}
 			s.Selected = index
-			return ctx.Dispatch(core.OriginWidget, hit.ID, widgets.Str(hit, "on_select", ""), collections.EventPayload(hit, index+1, items[index]))
+			if err := ctx.Dispatch(core.OriginWidget, hit.ID, widgets.Str(hit, "on_select", ""), collections.EventPayload(hit, index+1, items[index])); err != nil {
+				return err
+			}
+			return hoverErr
 		}
 	}
 	if hit.Type == "scroll" {
@@ -284,5 +367,5 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			s.Selected = max(0, s.Selected-3)
 		}
 	}
-	return nil
+	return hoverErr
 }

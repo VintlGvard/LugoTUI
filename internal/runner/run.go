@@ -359,7 +359,9 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		return err
 	}
 	applyRuntimeOptions(r, options)
-	session.Start(screen, options.Mouse == nil || *options.Mouse, options.BracketedPaste == nil || *options.BracketedPaste, r.AltScreen)
+	mouseEnabled := options.Mouse == nil || *options.Mouse
+	session.Start(screen, mouseEnabled, options.BracketedPaste == nil || *options.BracketedPaste, r.AltScreen)
+	session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
 	if options.OnReady != nil {
 		options.OnReady(r)
 	}
@@ -634,7 +636,8 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			drawRuntime(options, screen, r, diagnostic)
 			lastDraw = r.Now()
 		}
-		revision, focus, previousDiagnostic := r.Revision, r.Focus, diagnostic
+		session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
+		revision, focus, hovered, previousDiagnostic := r.Revision, r.Focus, r.HoveredID(), diagnostic
 		redraw := false
 		err = nil
 		select {
@@ -821,7 +824,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		if shouldQuit {
 			return nil
 		}
-		if redraw || called || (!pendingDraw && (revision != r.Revision || focus != r.Focus)) || previousDiagnostic != diagnostic {
+		if redraw || called || (!pendingDraw && (revision != r.Revision || focus != r.Focus || hovered != r.HoveredID())) || previousDiagnostic != diagnostic {
 			clearDrawTimer()
 			drawRuntime(options, screen, r, diagnostic)
 			lastDraw = time.Now()

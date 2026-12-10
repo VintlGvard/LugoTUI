@@ -440,6 +440,8 @@ func (n *Node) Suffix(s string) *Node          { return n.Prop("suffix", s) }
 func (n *Node) CursorPrefix(cp string) *Node   { return n.Prop("cursor_prefix", cp) }
 func (n *Node) SelectedFG(color string) *Node  { return n.Prop("selected_fg", color) }
 func (n *Node) SelectedBG(color string) *Node  { return n.Prop("selected_bg", color) }
+func (n *Node) HoverFG(color string) *Node     { return n.Prop("hover_fg", color) }
+func (n *Node) HoverBG(color string) *Node     { return n.Prop("hover_bg", color) }
 
 func (n *Node) SelectedBold(v ...bool) *Node {
 	b := true
@@ -568,6 +570,8 @@ func (n *Node) OnNavigate(action string) *Node { return n.Prop("on_navigate", ac
 func (n *Node) OnTimeout(action string) *Node  { return n.Prop("on_timeout", action) }
 func (n *Node) OnKey(action string) *Node      { return n.Prop("on_key", action) }
 func (n *Node) OnMouse(action string) *Node    { return n.Prop("on_mouse", action) }
+func (n *Node) OnHover(action string) *Node    { return n.Prop("on_hover", action) }
+func (n *Node) OnLeave(action string) *Node    { return n.Prop("on_leave", action) }
 
 func (n *Node) SetInlineAction(prop string, fn any) *Node {
 	if fn == nil {
@@ -685,6 +689,30 @@ func (n *Node) OnRawMouse(fn func(core.MouseEvent) bool) *Node {
 		n.RawMouse = fn
 	}
 	return n
+}
+
+func (n *Node) OnHoverFunc(fn any) *Node { return n.SetInlineAction("on_hover", fn) }
+
+func (n *Node) OnHoverDo(fn func()) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.SetInlineAction("on_hover", func() error {
+		fn()
+		return nil
+	})
+}
+
+func (n *Node) OnLeaveFunc(fn any) *Node { return n.SetInlineAction("on_leave", fn) }
+
+func (n *Node) OnLeaveDo(fn func()) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.SetInlineAction("on_leave", func() error {
+		fn()
+		return nil
+	})
 }
 
 func (n *Node) Key(key, action string) *Node {

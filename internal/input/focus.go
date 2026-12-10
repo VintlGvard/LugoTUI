@@ -15,6 +15,7 @@ type State struct {
 	PreviousFocus   string
 	StagedFocus     *string
 	DragID          string
+	HoveredID       string
 	MouseDown       bool
 	DownButton      core.MouseButton
 	LastClickX      int
@@ -246,6 +247,23 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 			st.PreviousFocus = ""
 		}
 		st.ModalID = activeModalID
+	}
+	if st != nil && st.HoveredID != "" {
+		hoverOK := false
+		for n := range widgets.VisibleNodes(scope) {
+			if n.ID == st.HoveredID && !widgets.Flag(n, "disabled") {
+				hoverOK = true
+				break
+			}
+		}
+		if !hoverOK {
+			st.HoveredID = ""
+			ctx.Hovered = ""
+		} else {
+			ctx.Hovered = st.HoveredID
+		}
+	} else if st != nil {
+		ctx.Hovered = ""
 	}
 	for n := range widgets.VisibleNodes(scope) {
 		if n.ID == ctx.Focus && widgets.Focusable(n) {

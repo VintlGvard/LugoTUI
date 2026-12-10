@@ -114,6 +114,14 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 		}
 		st := ThemeStyleWithCapabilities(ctx.Theme, n, ctx.Focus == n.ID, cap)
+		if ctx.Hovered != "" && ctx.Hovered == n.ID && !widgets.Flag(n, "disabled") {
+			if hfg := widgets.Str(n, "hover_fg", ""); hfg != "" {
+				st = st.Foreground(terminal.ResolveColor(hfg, cap))
+			}
+			if hbg := widgets.Str(n, "hover_bg", ""); hbg != "" {
+				st = st.Background(terminal.ResolveColor(hbg, cap))
+			}
+		}
 		forceFill := widgets.Str(n, "position", "") == "absolute" || widgets.Num(n, "z_index", 0) != 0 || widgets.Flag(n, "modal")
 		if forceFill || st != bgStyle {
 			terminal.Fill(target, n.Clip, st)

@@ -100,6 +100,8 @@ func (r *Runtime) Revision() uint64 { return r.runtime.Revision }
 
 func (r *Runtime) Focus() string { return r.runtime.Focus }
 
+func (r *Runtime) HoveredID() string { return r.runtime.HoveredID() }
+
 func (r *Runtime) SetFocus(id string) error { return r.runtime.SetFocus(id) }
 
 func (r *Runtime) FocusDirection(dir string) bool { return r.runtime.FocusDirection(dir) }
