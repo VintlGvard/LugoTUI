@@ -295,6 +295,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"CommandGuard":      true,
 		"stagedEffects":     true,
 		"layoutValid":       true,
+		"overlayIndex":      true,
 		"hasAnchors":        true,
 		"hasCursorAnchors":  true,
 		"modelRev":          true,
@@ -323,7 +324,6 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"RequestExecFn":     true,
 		"RequestSuspendFn":  true,
 		"cellBuf":           true,
-		"overlayIndex":      true,
 		"lastLayoutW":       true,
 		"lastLayoutH":       true,
 		"lastLayoutRev":     true,
@@ -331,6 +331,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"generation":        true,
 	}
 	deepClonedOrReplaced := map[string]bool{
+		"overlayIndex":     true,
 		"Root":             true,
 		"Nodes":            true,
 		"State":            true,

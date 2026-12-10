@@ -1,0 +1,137 @@
+package runtime
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
+)
+
+type canonicalNode struct {
+	ID, Type   string
+	Props      map[string]any
+	Children   []canonicalNode
+	Rect, Clip core.Rect
+}
+
+func canonicalTree(n *widgets.Node, geometry bool) canonicalNode {
+	out := canonicalNode{ID: n.ID, Type: n.Type, Props: n.Props}
+	if geometry {
+		out.Rect, out.Clip = n.Rect, n.Clip
+	}
+	for _, child := range n.Children {
+		out.Children = append(out.Children, canonicalTree(child, geometry))
+	}
+	return out
+}
+
+func encodeTree(t testing.TB, n *widgets.Node, geometry bool) []byte {
+	t.Helper()
+	data, err := json.Marshal(canonicalTree(n, geometry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func differentialRuntime(t testing.TB) *Runtime {
+	t.Helper()
+	r, err := LoadNode(widgets.Column(
+		widgets.Input("name").SetID("entry"),
+		widgets.Scroll(widgets.Text("target").SetID("target").Height(2), widgets.Text("tail").Height(12)).SetID("sc").Height(3),
+		widgets.Box(widgets.Button("save").SetID("save").KeyDo("enter", func() {})).SetID("slot"),
+		widgets.Modal("dialog", "", widgets.Button("ok").SetID("ok")).AnchorTo("target", "right").Size(8, 3).Hidden(true),
+	).SetID("root"), nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { r.Close() })
+	r.SetClock(core.NewVirtualClock(time.Time{}))
+	if err := r.ScrollTo("sc", 1); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func differentialOp(value byte) widgets.Operation {
+	switch value % 12 {
+	case 0:
+		return widgets.Operation{ID: "target", Props: map[string]any{"text": fmt.Sprintf("line %d\nnext", value), "height": int(value%5 + 1)}}
+	case 1:
+		return widgets.Operation{ID: "save", Props: map[string]any{"keymap": nil}}
+	case 2:
+		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Box(widgets.Button("replace").SetID("save").KeyDo("space", func() {}))}
+	case 3:
+		return widgets.Operation{ID: "entry", Props: map[string]any{"bind": fmt.Sprintf("name%d", value%4)}}
+	case 4:
+		return widgets.Operation{ID: "dialog", Props: map[string]any{"hidden": value%5 == 0}}
+	case 5:
+		return widgets.Operation{ID: "sc", Props: map[string]any{"sticky_bottom": value%5 == 0, "overflow_x": true}}
+	case 6:
+		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Box(widgets.Text("duplicate").SetID("entry"))}
+	case 7:
+		return widgets.Operation{ID: "target", Props: map[string]any{"bad_prop": true}}
+	case 8:
+		return widgets.Operation{ID: "target", Props: map[string]any{"anchor": map[string]any{"target": "dialog"}}}
+	case 9:
+		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Box(widgets.Input("generated"))}
+	case 10:
+		return widgets.Operation{ID: "slot", Replace: true, Tree: widgets.Text("renamed").SetID("replacement")}
+	default:
+		return widgets.Operation{ID: "entry", Props: map[string]any{"on_change": "unknown"}}
+	}
+}
+
+func FuzzCommitMatchesFullClone(f *testing.F) {
+	for _, seed := range [][]byte{{0}, {0, 3, 5, 4}, {1, 0, 2, 1, 6}, {9, 10, 4, 8}, {6, 2, 5, 7, 11}} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		actual, reference := differentialRuntime(t), differentialRuntime(t)
+		for i := 0; i < min(len(data), 48); {
+			end := min(len(data), i+1+int(data[i]%4))
+			ops := make([]widgets.Operation, 0, end-i)
+			for _, value := range data[i:end] {
+				ops = append(ops, differentialOp(value))
+			}
+			i = end
+			old := actual.Root
+			oldDescription := encodeTree(t, old, false)
+			oldLayout := encodeTree(t, old, true)
+			oldState := state.CloneStateMap(actual.State)
+			oldOverlay, oldRevision := actual.overlayIndex, actual.Revision
+			actual.Staged = ops
+			got, want := actual.Commit(), commitReference(reference, ops)
+			if (got == nil) != (want == nil) {
+				t.Fatalf("commit outcomes: actual=%v reference=%v", got, want)
+			}
+			if !bytes.Equal(oldDescription, encodeTree(t, old, false)) {
+				t.Fatal("commit changed the previous tree description")
+			}
+			if got != nil && (actual.Root != old || actual.Revision != oldRevision || actual.overlayIndex != oldOverlay ||
+				!bytes.Equal(oldLayout, encodeTree(t, old, true)) || !reflect.DeepEqual(oldState, state.CloneStateMap(actual.State))) {
+				t.Fatalf("rejected commit changed runtime: %v", got)
+			}
+			for _, r := range []*Runtime{actual, reference} {
+				assertTreeOwnership(t, r.Root, r.Nodes)
+				if err := r.Layout(24, 8); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gotSnapshot, gotErr := actual.Snapshot()
+			wantSnapshot, wantErr := reference.Snapshot()
+			if gotErr != nil || wantErr != nil || !bytes.Equal(gotSnapshot, wantSnapshot) ||
+				!bytes.Equal(encodeTree(t, actual.Root, true), encodeTree(t, reference.Root, true)) ||
+				!reflect.DeepEqual(state.CloneStateMap(actual.State), state.CloneStateMap(reference.State)) ||
+				!reflect.DeepEqual(actual.Data, reference.Data) || !reflect.DeepEqual(actual.focusStack, reference.focusStack) {
+				t.Fatalf("committed runtimes differ: snapshot errors %v, %v; focus %q, %q", gotErr, wantErr, actual.Focus, reference.Focus)
+			}
+		}
+	})
+}

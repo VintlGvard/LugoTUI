@@ -108,6 +108,10 @@ func CloneWidgetState(s *WidgetState) *WidgetState {
 	cp := *s
 	if s.ScrollBox != nil {
 		scroll := *s.ScrollBox
+		if scroll.Pending != nil {
+			intent := *scroll.Pending
+			scroll.Pending = &intent
+		}
 		cp.ScrollBox = &scroll
 	}
 	cp.Undo = append([]string(nil), s.Undo...)

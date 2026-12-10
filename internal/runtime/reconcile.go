@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -106,6 +107,7 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 			if n.Props == nil {
 				n.Props = map[string]any{}
 			}
+			var keymap map[string]any
 			for prop, raw := range n.InlineActions {
 				if raw == nil {
 					continue
@@ -120,12 +122,15 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 				if strings.HasPrefix(prop, "keymap:") {
 					key := strings.TrimPrefix(prop, "keymap:")
 					actName := "__inline:" + n.ID + ":key:" + key
-					km, ok := n.Props["keymap"].(map[string]any)
-					if !ok || km == nil {
-						km = map[string]any{}
-						n.Props["keymap"] = km
+					if keymap == nil {
+						old, _ := n.Props["keymap"].(map[string]any)
+						keymap = maps.Clone(old)
+						if keymap == nil {
+							keymap = make(map[string]any)
+						}
+						n.Props["keymap"] = keymap
 					}
-					km[key] = actName
+					keymap[key] = actName
 					r.GoActions[actName] = fn
 					nextInline[actName] = struct{}{}
 				} else {
