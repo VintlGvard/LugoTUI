@@ -299,8 +299,9 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	alt := e.Modifiers()&tcell.ModAlt != 0
 	ctrl := e.Modifiers()&tcell.ModCtrl != 0
 	shift := e.Modifiers()&tcell.ModShift != 0
+	meta := e.Modifiers()&(tcell.ModMeta|tcell.ModHyper) != 0
 	key := e.Key()
-	if key == tcell.KeyTab && !ctrl && !alt || key == tcell.KeyRight && !ctrl && !alt && !shift {
+	if (key == tcell.KeyTab && !ctrl && !alt && !meta) || (key == tcell.KeyRight && !ctrl && !alt && !shift && !meta) {
 		if suggestion := Suggestion(n, s); suggestion != "" {
 			changed, err := Insert(n, s, suggestion)
 			if err != nil || !changed {
@@ -365,7 +366,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			target++
 		}
 		deleting = true
-	case key == tcell.KeyRune && !alt && !ctrl:
+	case key == tcell.KeyRune && !alt && !ctrl && !meta:
 		if unicode.IsControl(e.Rune()) {
 			return true, nil
 		}
@@ -374,7 +375,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			return true, err
 		}
 		return true, ctx.Changed(n, s)
-	case key == tcell.KeyEnter && n.Type == "textarea" && !ctrl:
+	case key == tcell.KeyEnter && n.Type == "textarea" && !ctrl && !meta:
 		changed, err := Insert(n, s, "\n")
 		if err != nil || !changed {
 			return true, err

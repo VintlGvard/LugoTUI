@@ -117,7 +117,7 @@ func RunCLI(args []string, buildVersion string) error {
 		if buildVersion == "" {
 			buildVersion = "lugotui dev"
 		}
-		fmt.Println(buildVersion)
+		fmt.Fprintf(os.Stdout, "%s\n", buildVersion)
 		return nil
 	}
 	return RunOptions(Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox})
@@ -247,7 +247,7 @@ func RunOptions(options Options) (runErr error) {
 			if e != nil {
 				return e
 			}
-			fmt.Println(string(b))
+			fmt.Fprintf(os.Stdout, "%s\n", string(b))
 		} else {
 			fmt.Printf("OK: %d named nodes, 100x30 layout\n", len(r.Nodes))
 		}
@@ -794,10 +794,12 @@ func reservedKeys(keys *ReservedKeys) (map[string]string, error) {
 }
 
 var knownKeyNames = sync.OnceValue(func() map[string]bool {
-	set := make(map[string]bool, 16*len(tcell.KeyNames))
-	for bits := 0; bits < 16; bits++ {
+	mods := []tcell.ModMask{tcell.ModShift, tcell.ModCtrl, tcell.ModAlt, tcell.ModMeta, tcell.ModHyper}
+	combos := 1 << len(mods)
+	set := make(map[string]bool, combos*len(tcell.KeyNames))
+	for bits := 0; bits < combos; bits++ {
 		var modifiers tcell.ModMask
-		for i, flag := range []tcell.ModMask{tcell.ModShift, tcell.ModCtrl, tcell.ModAlt, tcell.ModMeta} {
+		for i, flag := range mods {
 			if bits&(1<<i) != 0 {
 				modifiers |= flag
 			}
@@ -811,15 +813,18 @@ var knownKeyNames = sync.OnceValue(func() map[string]bool {
 
 func validKeyName(name string) bool {
 	name = normalizeKey(name)
+	name = strings.ReplaceAll(name, "Super+", "Meta+")
 	if knownKeyNames()[name] {
 		return true
 	}
 	if start := strings.Index(name, "Rune["); start >= 0 && strings.HasSuffix(name, "]") {
 		runes := []rune(name[start+5 : len(name)-1])
 		if len(runes) == 1 {
-			for bits := 0; bits < 16; bits++ {
+			mods := []tcell.ModMask{tcell.ModShift, tcell.ModCtrl, tcell.ModAlt, tcell.ModMeta, tcell.ModHyper}
+			combos := 1 << len(mods)
+			for bits := 0; bits < combos; bits++ {
 				var modifiers tcell.ModMask
-				for i, flag := range []tcell.ModMask{tcell.ModShift, tcell.ModCtrl, tcell.ModAlt, tcell.ModMeta} {
+				for i, flag := range mods {
 					if bits&(1<<i) != 0 {
 						modifiers |= flag
 					}

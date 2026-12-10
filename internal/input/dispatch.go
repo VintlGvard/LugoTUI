@@ -25,6 +25,8 @@ func keyEventPayload(id, focus string, e *tcell.EventKey) map[string]any {
 		"ctrl":  e.Modifiers()&tcell.ModCtrl != 0,
 		"alt":   e.Modifiers()&tcell.ModAlt != 0,
 		"shift": e.Modifiers()&tcell.ModShift != 0,
+		"meta":  e.Modifiers()&tcell.ModMeta != 0,
+		"super": e.Modifiers()&(tcell.ModMeta|tcell.ModHyper) != 0,
 	}
 }
 

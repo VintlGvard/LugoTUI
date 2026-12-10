@@ -234,6 +234,7 @@ type CapabilityProfile struct {
 	CursorStyle    bool
 	UnderlineStyle bool
 	Hyperlinks     bool
+	ExtendedKeys   bool
 	Known          bool
 }
 
@@ -256,6 +257,7 @@ func DefaultCapabilities() CapabilityProfile {
 		CursorStyle:    true,
 		UnderlineStyle: true,
 		Hyperlinks:     true,
+		ExtendedKeys:   true,
 		Known:          true,
 	}
 }
@@ -296,6 +298,7 @@ func DetectCapabilitiesWithEnv(s tcell.Screen, lookup func(string) (string, bool
 			CursorStyle:    true,
 			UnderlineStyle: true,
 			Hyperlinks:     true,
+			ExtendedKeys:   true,
 			Known:          true,
 		}
 	}
@@ -343,6 +346,7 @@ func DetectCapabilitiesWithEnv(s tcell.Screen, lookup func(string) (string, bool
 		CursorStyle:    true,
 		UnderlineStyle: trueColor || modernTerm || vte,
 		Hyperlinks:     trueColor || modernTerm || vte,
+		ExtendedKeys:   modernTerm,
 		Known:          true,
 	}
 }
