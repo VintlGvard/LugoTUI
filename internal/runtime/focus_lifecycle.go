@@ -17,9 +17,15 @@ type focusTracker struct {
 
 type focusLifecycle struct {
 	observed   focusTracker
+	unmounted  focusBlur
 	mountEpoch uint64
 	hasEvents  bool
 	hasAuto    bool
+}
+
+type focusBlur struct {
+	action   string
+	goAction GoActionFunc
 }
 
 func (r *Runtime) reconcileTreeFocus(prev *Runtime) {
@@ -35,6 +41,13 @@ func (r *Runtime) reconcileFocusMounts(prev *Runtime) {
 		next := r.Nodes[observed.id]
 		if prev == nil || prev.Nodes[observed.id] == nil || next == nil ||
 			prev.Nodes[observed.id].Type != next.Type || !isNodeVisible(r.Root, next) {
+			if prev != nil {
+				action := widgets.Str(prev.Nodes[observed.id], "on_blur", "")
+				r.focusLifecycle.unmounted = focusBlur{action: action}
+				if !prev.hasLuaAction(action) {
+					r.focusLifecycle.unmounted.goAction = prev.GoActions[action]
+				}
+			}
 			r.focusLifecycle.mountEpoch++
 		}
 	}
@@ -104,7 +117,7 @@ func (r *Runtime) currentFocus() focusTracker {
 }
 
 func (r *Runtime) flushFocusEvents() error {
-	if !r.focusLifecycle.hasEvents {
+	if !r.focusLifecycle.hasEvents && r.focusLifecycle.unmounted.action == "" {
 		r.focusLifecycle.observed = focusTracker{}
 		return nil
 	}
@@ -115,11 +128,15 @@ func (r *Runtime) flushFocusEvents() error {
 			return eventErr
 		}
 		r.focusLifecycle.observed = focusTracker{}
-		if old.id != "" && old.epoch == r.focusLifecycle.mountEpoch {
+		unmounted := r.focusLifecycle.unmounted
+		r.focusLifecycle.unmounted = focusBlur{}
+		if unmounted.action != "" {
+			eventErr = errors.Join(eventErr, r.dispatchFocusAction(old.id, "on_blur", unmounted.action, unmounted.goAction))
+		} else if old.id != "" && old.epoch == r.focusLifecycle.mountEpoch {
 			eventErr = errors.Join(eventErr, r.dispatchFocusEvent(old.id, "on_blur"))
-			if errors.Is(eventErr, ErrQuit) {
-				return eventErr
-			}
+		}
+		if errors.Is(eventErr, ErrQuit) {
+			return eventErr
 		}
 		next := r.currentFocus()
 		r.focusLifecycle.observed = next
@@ -130,23 +147,39 @@ func (r *Runtime) flushFocusEvents() error {
 	}
 	if r.focusLifecycle.observed != r.currentFocus() {
 		r.focusLifecycle.observed = r.currentFocus()
+		r.focusLifecycle.unmounted = focusBlur{}
 		return errors.Join(eventErr, fmt.Errorf("focus events exceeded %d transitions", maxFocusTransitions))
 	}
 	return eventErr
 }
 
 func (r *Runtime) dispatchFocusEvent(id, event string) error {
-	node := r.Nodes[id]
-	action := widgets.Str(node, event, "")
+	return r.dispatchFocusAction(id, event, widgets.Str(r.Nodes[id], event, ""), nil)
+}
+
+func (r *Runtime) dispatchFocusAction(id, event, action string, captured GoActionFunc) error {
 	if action == "" {
 		return nil
 	}
-	err := r.DispatchCommand(core.Command{
+	cmd := core.Command{
 		ID: action, Origin: core.OriginFocus, NodeID: id, Focus: r.Focus,
 		Payload: map[string]any{"id": id, "focus": r.Focus},
-	})
+	}
+	err := r.dispatchFocusCommand(cmd, captured)
 	if err != nil {
 		return fmt.Errorf("%s %q: %w", event, id, err)
 	}
 	return nil
+}
+
+func (r *Runtime) dispatchFocusCommand(cmd core.Command, captured GoActionFunc) error {
+	if captured == nil {
+		return r.DispatchCommand(cmd)
+	}
+	if r.CommandGuard != nil {
+		if err := r.CommandGuard(cmd); err != nil {
+			return err
+		}
+	}
+	return r.transact(func() error { return captured(r, cmd.Payload) }, nil)
 }

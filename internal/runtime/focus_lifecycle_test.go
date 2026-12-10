@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -86,7 +87,7 @@ func TestFocusLifecycleBatchPublishesFinalScopeAndDropsStalePaste(t *testing.T) 
 	}
 }
 
-func TestLuaFocusLifecycleRespectsEpochAndSkipsUnmountedBlur(t *testing.T) {
+func TestLuaFocusLifecycleRespectsEpochAndDispatchesUnmountedBlur(t *testing.T) {
 	r, err := Load(`
 local ui = require("ui")
 return {
@@ -119,12 +120,12 @@ return {
 	if err := r.Action("remount", nil); err != nil {
 		t.Fatal(err)
 	}
-	if r.Focus != "b" || r.String("log", "") != "+b+b" {
+	if r.Focus != "b" || r.String("log", "") != "+b-b+b" {
 		t.Fatalf("type-change epoch: focus=%q log=%q", r.Focus, r.String("log", ""))
 	}
 }
 
-func TestFocusLifecycleDoesNotDispatchRemovedInlineBlur(t *testing.T) {
+func TestFocusLifecycleDispatchesRemovedInlineBlurAfterCommit(t *testing.T) {
 	var calls []string
 	r, err := LoadViewFunc(func(rt *Runtime) *widgets.Node {
 		if rt.Bool("replacement", false) {
@@ -133,6 +134,9 @@ func TestFocusLifecycleDoesNotDispatchRemovedInlineBlur(t *testing.T) {
 			}))
 		}
 		return widgets.Column(widgets.Button("A").SetID("a").OnBlurDo(func() {
+			if rt.Nodes["a"] != nil || !rt.Bool("replacement", false) {
+				t.Error("blur ran before the replacement committed")
+			}
 			calls = append(calls, "blur:a")
 		}))
 	}, nil, nil, false)
@@ -143,10 +147,23 @@ func TestFocusLifecycleDoesNotDispatchRemovedInlineBlur(t *testing.T) {
 	if err := r.FlushFocusEvents(); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Set("replacement", true); err != nil {
+	abort := errors.New("abort")
+	if err := r.Batch(func() error {
+		if err := r.Set("replacement", true); err != nil {
+			return err
+		}
+		return abort
+	}); !errors.Is(err, abort) || len(calls) != 0 {
+		t.Fatalf("rolled-back batch: err=%v callbacks=%v", err, calls)
+	}
+	if err := r.Batch(func() error { return r.Set("replacement", true) }); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(calls, []string{"focus:b"}) {
+	s := newScreenSpy(t, 30, 12)
+	for range 10 {
+		r.Draw(s, "")
+	}
+	if !slices.Equal(calls, []string{"blur:a", "focus:b"}) {
 		t.Fatalf("callbacks from unmounted inline actions: %v", calls)
 	}
 }

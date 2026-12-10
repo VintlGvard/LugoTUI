@@ -76,7 +76,7 @@ func TestPilotFocusLifecycleAfterCommit(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	want := []string{"focus:a", "blur:a", "focus:b", "blur:b", "focus:a", "blur:a", "focus:preferred",
-		"blur:preferred", "focus:first", "focus:a", "blur:a", "focus:preferred"}
+		"blur:preferred", "focus:first", "blur:first", "focus:a", "blur:a", "focus:preferred"}
 	if !slices.Equal(events, want) {
 		t.Fatalf("focus events = %v, want %v", events, want)
 	}
