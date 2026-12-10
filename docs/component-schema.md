@@ -12,7 +12,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `filepicker` | collection | true | true | items, source, current_dir, allowed_extensions, show_hidden, file_allowed, dir_allowed, show_size, show_permissions, selected, on_select, on_change, on_navigate | on_select, on_change, on_navigate |
 | `grid` | container | false | false | grid_columns, grid_rows, gap, align, padding, margin, keymap, on_key |  |
 | `help` | primitive | true | true | keys, full, separator |  |
-| `input` | editor | true | true | text, bind, placeholder, prompt, echo, echo_character, char_limit, suggestions, show_suggestions, validation_pattern, validation_error, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
+| `input` | editor | true | true | text, bind, placeholder, prompt, wrap, auto_height, echo, echo_character, char_limit, suggestions, show_suggestions, validation_pattern, validation_error, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
 | `list` | collection | true | true | items, source, selected, item_height, filterable, query, show_title, show_status, show_help, show_pagination, page_size, title, on_select, on_change | on_select, on_change |
 | `overlay` | container | false | false | padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |
 | `paginator` | primitive | true | true | page, per_page, total, mode, active_dot, inactive_dot, on_change | on_change |
@@ -24,7 +24,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |
 | `table` | collection | true | true | columns, rows, source, show_header, selected, spatial_nav, on_select, on_change | on_select, on_change |
 | `text` | primitive | false | false | text, bind, spans, wrap, selectable, copy_on_select, style, bold, dim, italic, underline, underline_style, underline_color, strikethrough, reverse, url, fg, bg |  |
-| `textarea` | editor | true | true | text, bind, placeholder, prompt, char_limit, line_numbers, auto_height, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
+| `textarea` | editor | true | true | text, bind, placeholder, prompt, wrap, char_limit, line_numbers, auto_height, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
 | `timer` | primitive | true | true | duration, running, interval, subsecond, format, reset_key, on_timeout, on_change | on_timeout, on_change |
 | `tree` | collection | true | true | items, source, selected, branch_indent, show_icons, spatial_nav, on_select, on_change | on_select, on_change |
 | `viewport` | collection | true | true | text, bind, soft_wrap, show_line_numbers, highlights, spatial_nav, on_change | on_change |

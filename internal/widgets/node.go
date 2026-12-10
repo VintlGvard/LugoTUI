@@ -541,7 +541,8 @@ func (n *Node) Wrap(enabled bool) *Node {
 	return n.Prop("wrap", "none")
 }
 
-func (n *Node) WrapMode(mode string) *Node { return n.Prop("wrap", mode) }
+func (n *Node) WrapMode(mode string) *Node  { return n.Prop("wrap", mode) }
+func (n *Node) WordWrap(enabled bool) *Node { return n.Wrap(enabled) }
 
 func (n *Node) Absolute(left, top int) *Node {
 	return n.Prop("position", "absolute").Prop("left", left).Prop("top", top)

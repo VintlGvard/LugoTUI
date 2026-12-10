@@ -116,15 +116,9 @@ func cursorAnchor(target *widgets.Node, st *state.WidgetState) core.Rect {
 	case "input", "textarea":
 		if st != nil {
 			rect := editors.Rect(target, st)
-			_, positions := editors.Index(target, st, rect.W)
-			pos := positions[min(max(0, st.Cursor), len(positions)-1)]
-			scroll := editors.CursorScroll(target, rect, pos, st.Scroll)
-			x, y = rect.X+pos[0], rect.Y+pos[1]
-			if target.Type == "input" {
-				x -= scroll
-			} else {
-				y -= scroll
-			}
+			lines := editors.Visual(target, st, rect.W, true)
+			pos, dx, dy := lines.CursorView(rect, st)
+			x, y = rect.X+pos[0]-dx, rect.Y+pos[1]-dy
 		}
 	case "custom":
 		if target.Cache.CustomCursorSet {

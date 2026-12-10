@@ -3,7 +3,6 @@ package render
 import (
 	"fmt"
 	"io"
-	"sort"
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -11,19 +10,9 @@ import (
 	utext "github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
-	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
 	"github.com/gdamore/tcell/v2"
 )
-
-func visibleEditorRange(positions [][2]int, scroll, height int) (int, int) {
-	if len(positions) <= 1 || height <= 0 {
-		return 0, 0
-	}
-	start := sort.Search(len(positions)-1, func(i int) bool { return positions[i][1] >= scroll })
-	end := sort.Search(len(positions)-1, func(i int) bool { return positions[i][1] >= scroll+height })
-	return start, max(start, end)
-}
 
 func resolveSelectionStyle(base tcell.Style, theme core.Theme, cap terminal.CapabilityProfile) tcell.Style {
 	if cap.NoColor || cap.Colors < 16 {
@@ -313,91 +302,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 		case "input", "textarea":
 			if ws != nil {
-				outer := cr
-				cr = editors.Rect(n, ws)
-				clip = cr.Intersect(n.Clip)
-				gs, positions := editors.Index(n, ws, cr.W)
-				ws.Cursor = max(0, min(ws.Cursor, len(gs)))
-				pos := positions[ws.Cursor]
-				ws.Scroll = editors.CursorScroll(n, cr, pos, ws.Scroll)
-				prefixClip := outer.Intersect(n.Clip)
-				line, previousRow := 1, -1
-				for i, p := range positions {
-					if cr.X == outer.X {
-						break
-					}
-					if p[1] != previousRow {
-						logical := 0
-						if i == 0 || gs[i-1] == "\n" {
-							logical = line
-						}
-						y := outer.Y + p[1]
-						if n.Type == "textarea" {
-							y -= ws.Scroll
-						}
-						terminal.Put(target, outer.X, y, editors.LinePrefix(n, ws.Value, logical), st, prefixClip)
-						previousRow = p[1]
-					}
-					if i < len(gs) && gs[i] == "\n" {
-						line++
-					}
-				}
-				if ws.Value == "" {
-					widgets.PaintText(target, n, editors.Display(n, ws), st.Dim(true), cr, clip)
-				}
-				start, end := 0, len(gs)
-				if n.Type == "textarea" {
-					start, end = visibleEditorRange(positions, ws.Scroll, cr.H)
-				}
-				for i := start; i < end; i++ {
-					g := gs[i]
-					if g == "\n" {
-						continue
-					}
-					p := positions[i]
-					x, y := cr.X+p[0], cr.Y+p[1]
-					if n.Type == "input" {
-						x -= ws.Scroll
-					} else {
-						y -= ws.Scroll
-					}
-					is := st
-					if ws.Anchor >= 0 && i >= min(ws.Anchor, ws.Cursor) && i < max(ws.Anchor, ws.Cursor) {
-						is = is.Reverse(true)
-					}
-					terminal.Put(target, x, y, g, is, clip)
-				}
-				if suffix := editors.Suggestion(n, ws); suffix != "" && ctx.Focus == n.ID {
-					p := positions[len(gs)]
-					x, y := cr.X+p[0], cr.Y+p[1]
-					if n.Type == "input" {
-						x -= ws.Scroll
-					} else {
-						y -= ws.Scroll
-					}
-					terminal.Put(target, x, y, suffix, st.Dim(true), clip)
-				}
-				if ctx.Focus == n.ID && widgets.NodeInSubtree(modalScope, n) {
-					x, y := cr.X+pos[0], cr.Y+pos[1]
-					if n.Type == "input" {
-						x -= ws.Scroll
-					} else {
-						y -= ws.Scroll
-					}
-					if x >= clip.X && x < clip.X+clip.W && y >= clip.Y && y < clip.Y+clip.H {
-						mode := widgets.Str(n, "cursor_mode", "blink")
-						if mode != "hidden" && mode != "hide" {
-							p := primitives.EnsureState(ctx, n)
-							if mode != "blink" || !p.CursorBlinked || ctx.WindowUnfocused {
-								cursorVisible = true
-								cursorX, cursorY = x, y
-								cursorStyle = resolveNodeCursorStyle(n, !ctx.WindowUnfocused)
-								if cch := widgets.Str(n, "cursor_char", ""); cch != "" {
-									terminal.Put(target, x, y, cch, st.Reverse(true), clip)
-								}
-							}
-						}
-					}
+				focused := ctx.Focus == n.ID && widgets.NodeInSubtree(modalScope, n)
+				if x, y, visible := paintEditor(ctx, target, n, ws, st, cr, focused); visible {
+					cursorVisible = true
+					cursorX, cursorY = x, y
+					cursorStyle = resolveNodeCursorStyle(n, !ctx.WindowUnfocused)
 				}
 			}
 		}

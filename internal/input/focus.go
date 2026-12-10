@@ -547,21 +547,3 @@ func SetFocus(ctx *widgets.Context, id string) error {
 	ctx.Focus = id
 	return nil
 }
-
-func NearestPosition(p [][2]int, x, y int) int {
-	best, rowDist, columnDist := 0, math.MaxInt, math.MaxInt
-	for i, c := range p {
-		dy, dx := absInt(c[1]-y), absInt(c[0]-x)
-		if dy < rowDist || dy == rowDist && dx < columnDist {
-			best, rowDist, columnDist = i, dy, dx
-		}
-	}
-	return best
-}
-
-func absInt(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
-}

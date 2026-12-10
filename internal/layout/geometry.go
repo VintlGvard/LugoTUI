@@ -6,6 +6,7 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 )
 
 func Insets(n *widgets.Node) core.Sides {
@@ -52,7 +53,7 @@ func usesTrackLayout(n *widgets.Node) bool {
 }
 
 func autoHeightEditor(n *widgets.Node) bool {
-	return n.Type == "textarea" && widgets.Flag(n, "auto_height") && autoSize(n, "height")
+	return (n.Type == "input" || n.Type == "textarea") && editors.VisualRows(n) && widgets.Flag(n, "auto_height") && autoSize(n, "height")
 }
 
 func widthDependentLayout(n *widgets.Node) bool {

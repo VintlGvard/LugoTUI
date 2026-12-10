@@ -89,14 +89,17 @@ func (c *MeasureCache) store(key measureKey, size measuredSize) {
 	c.byKey[key] = c.recent.PushFront(&measureEntry{key, size})
 }
 
-type measurePass struct{ cache *MeasureCache }
+type measurePass struct {
+	cache   *MeasureCache
+	editors map[string]*state.WidgetState
+}
 
 func (m measurePass) key(n *widgets.Node, width int) (measureKey, bool) {
 	return measureKey{n.Cache.LayoutDigest, n.Cache.BoundTextDigest, width}, m.cache != nil && n.Cache.LayoutDigest != 0
 }
 
 func PlaceFrame(root *widgets.Node, states map[string]*state.WidgetState, w, h int, hasAnchors bool, cache *MeasureCache) error {
-	pass := measurePass{cache: cache}
+	pass := measurePass{cache: cache, editors: states}
 	pass.layout(root, w, h)
 	ApplyScroll(root, states)
 	if hasAnchors {

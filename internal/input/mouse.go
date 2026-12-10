@@ -18,16 +18,13 @@ const doubleClickWindow = 400 * time.Millisecond
 
 func MouseCursor(n *widgets.Node, s *state.WidgetState, x, y int) {
 	cr := editors.Rect(n, s)
-	x -= cr.X
-	y -= cr.Y
-	if n.Type == "input" {
-		x += s.Scroll
-		y = 0
-	} else {
-		y += s.Scroll
+	lines := editors.Visual(n, s, cr.W, false)
+	dx, dy := lines.Origin(cr, s)
+	row := y - cr.Y + dy
+	if !editors.VisualRows(n) {
+		row = 0
 	}
-	_, positions := editors.Index(n, s, cr.W)
-	s.Cursor = NearestPosition(positions, x, y)
+	s.Cursor = lines.NearestPosition(x-cr.X+dx, row)
 }
 
 func primaryMouseButton(btns tcell.ButtonMask) core.MouseButton {

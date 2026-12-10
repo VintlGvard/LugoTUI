@@ -98,6 +98,12 @@ A root with `MaxWidth(...).AlignSelf("center")` takes the available width up to 
 
 Lua uses `local w,h = ui.viewport_size()`, `ui.breakpoint()`, `max_width`, `align_self="center"`, and `auto_height=true` on `ui.textarea`. Retained Lua sees the initial viewport in its view factory and the latest viewport in actions; resize does not call the Lua factory again.
 
+### Wrapping and navigating editors
+
+`Textarea` wraps at grapheme boundaries by default (`WrapMode("char")`). `WrapMode("word")` or `WordWrap(true)` chooses whole words when possible, falling back to graphemes for long tokens. `WrapMode("none")` (`WordWrap(false)`) keeps hard lines and scrolls horizontally to the caret. In Lua the equivalent is `wrap = "char"`, `"word"`, or `"none"`.
+
+`Input` remains single-line and scrolls horizontally by default. Opt in with `WrapMode("word")` or `WrapMode("char")` to show visual continuation rows, then give it a larger `Height` or enable `AutoHeight`. This does not change its data or Enter behavior. In both widgets, soft wrapping never inserts a newline, drops whitespace from the value, or splits a grapheme. Spaces at the end of a whole-word row can be clipped. A glyph wider than the content area is not partially painted. Up/Down and mouse positions use the visual rows; Textarea Home/End still go to the beginning/end of the hard line. Line numbers are shown only at the start of each hard line.
+
 ### Memoizing a subtree in a Go `ViewFunc`
 
 Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.

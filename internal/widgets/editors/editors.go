@@ -27,6 +27,11 @@ func Validate(n *widgets.Node) error {
 		}
 		return nil
 	}
+	switch widgets.Str(n, "wrap", "") {
+	case "", "none", "char", "word":
+	default:
+		return fmt.Errorf("editor wrap must be none, char, or word")
+	}
 	for _, key := range []string{"placeholder", "prompt", "echo", "echo_character", "validation_pattern", "validation_error", "cursor_mode", "cursor_char"} {
 		if v, ok := n.Props[key]; ok {
 			if _, ok := v.(string); !ok {
@@ -157,7 +162,7 @@ func Validation(n *widgets.Node, value string) string {
 }
 
 func Graphemes(n *widgets.Node, s *state.WidgetState) []string {
-	g := text.Graphemes(s.Value)
+	g := s.EditorClusters()
 	echo := widgets.Str(n, "echo", "normal")
 	if echo == "normal" {
 		return g
@@ -166,12 +171,14 @@ func Graphemes(n *widgets.Node, s *state.WidgetState) []string {
 	if echo == "none" {
 		mask = ""
 	}
-	for i := range g {
-		if g[i] != "\n" || n.Type != "textarea" {
-			g[i] = mask
+	displayed := make([]string, len(g))
+	for i, cluster := range g {
+		displayed[i] = mask
+		if n.Type == "textarea" && text.IsLineBreak(cluster) {
+			displayed[i] = cluster
 		}
 	}
-	return g
+	return displayed
 }
 
 func Display(n *widgets.Node, s *state.WidgetState) string {
@@ -406,51 +413,4 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		s.Anchor = -1
 	}
 	return true, nil
-}
-
-func LinePrefix(n *widgets.Node, value string, line int) string {
-	prefix := Prompt(n)
-	if n.Type == "textarea" && widgets.Flag(n, "line_numbers") {
-		digits := len(fmt.Sprint(strings.Count(value, "\n") + 1))
-		if line > 0 {
-			prefix += fmt.Sprintf("%*d ", digits, line)
-		} else {
-			prefix += strings.Repeat(" ", digits+1)
-		}
-	}
-	return prefix
-}
-
-func PrefixWidth(n *widgets.Node, value string) int {
-	return text.TextWidth(LinePrefix(n, value, 1))
-}
-
-func Rect(n *widgets.Node, s *state.WidgetState) core.Rect {
-	cr := widgets.ContentRect(n)
-	width := min(cr.W, PrefixWidth(n, s.Value))
-	cr.X += width
-	cr.W -= width
-	return cr
-}
-
-func Index(n *widgets.Node, s *state.WidgetState, width int) ([]string, [][2]int) {
-	if widgets.Str(n, "echo", "normal") == "normal" {
-		return s.EditorIndex(max(1, width), n.Type == "textarea")
-	}
-	g := Graphemes(n, s)
-	return g, state.EditorPositions(g, max(1, width), n.Type == "textarea")
-}
-
-func CursorScroll(n *widgets.Node, viewport core.Rect, pos [2]int, scroll int) int {
-	cursor, size := pos[1], viewport.H
-	if n.Type == "input" {
-		cursor, size = pos[0], viewport.W
-	}
-	if cursor < scroll {
-		return cursor
-	}
-	if cursor >= scroll+size {
-		return max(0, cursor-size+1)
-	}
-	return scroll
 }

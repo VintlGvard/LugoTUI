@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/VintlGvard/LugoTUI/internal/input"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -42,17 +41,17 @@ func TestTextareaSuggestionDoesNotScanText(t *testing.T) {
 }
 
 func TestNearestPositionPrefersClosestRow(t *testing.T) {
-	positions := [][2]int{{0, 0}, {200001, 1}}
-	if got := input.NearestPosition(positions, 200001, 0); got != 0 {
+	lines := text.WrapEditorLines(text.Graphemes("界\nx"), 200001, true, text.CharEditorWrap, nil)
+	if got := lines.NearestPosition(200001, 0); got != 1 {
 		t.Fatalf("cursor jumped to another row: %d", got)
 	}
-	if got := input.NearestPosition(positions, 0, 1); got != 1 {
+	if got := lines.NearestPosition(0, 1); got != 2 {
 		t.Fatalf("cursor stayed on another row: %d", got)
 	}
-	if got := input.NearestPosition([][2]int{{0, 0}, {4, 0}}, 3, 0); got != 1 {
+	if got := lines.NearestPosition(2, 0); got != 1 {
 		t.Fatalf("nearest column: %d", got)
 	}
-	if got := input.NearestPosition([][2]int{{0, 0}, {4, 0}}, 2, 0); got != 0 {
+	if got := lines.NearestPosition(1, 0); got != 0 {
 		t.Fatalf("equal distances must keep first position: %d", got)
 	}
 }

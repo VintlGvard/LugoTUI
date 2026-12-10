@@ -1,0 +1,138 @@
+package text
+
+import (
+	"sort"
+	"unicode"
+	"unicode/utf8"
+)
+
+type EditorWrap uint8
+
+const (
+	NoEditorWrap EditorWrap = iota
+	CharEditorWrap
+	WordEditorWrap
+)
+
+type EditorRow struct {
+	Start, End int
+	Number     int
+}
+
+type EditorLines struct {
+	Rows         []EditorRow
+	LogicalLines int
+	cells        []int32
+}
+
+func IsLineBreak(cluster string) bool {
+	return cluster == "\n" || cluster == "\r\n" || cluster == "\r"
+}
+
+func IsWordSpace(cluster string) bool {
+	r, _ := utf8.DecodeRuneInString(cluster)
+	return unicode.IsSpace(r)
+}
+
+func WrapEditorLines(clusters []string, width int, multiline bool, wrap EditorWrap, mask *string) EditorLines {
+	l := EditorLines{cells: make([]int32, len(clusters)+1), LogicalLines: 1}
+	maskWidth := 0
+	if mask != nil {
+		maskWidth = TextWidth(*mask)
+		if wrap == WordEditorWrap {
+			wrap = CharEditorWrap
+		}
+	}
+	width = max(1, width)
+	start := 0
+	for i, cluster := range clusters {
+		l.cells[i+1] = l.cells[i]
+		if multiline && IsLineBreak(cluster) {
+			l.appendRows(clusters, start, i, width, wrap)
+			l.LogicalLines++
+			start = i + 1
+		} else if mask != nil {
+			l.cells[i+1] += int32(maskWidth)
+		} else {
+			l.cells[i+1] += int32(TextWidth(cluster))
+		}
+	}
+	l.appendRows(clusters, start, len(clusters), width, wrap)
+	return l
+}
+
+func (l *EditorLines) appendRows(clusters []string, start, end, width int, wrap EditorWrap) {
+	number := l.LogicalLines
+	for wrap != NoEditorWrap && l.Column(start, end) > width {
+		stop, wordBreak, seenWord := start, start, false
+		for stop < end {
+			space := wrap == WordEditorWrap && IsWordSpace(clusters[stop])
+			if stop > start && l.Column(start, stop+1) > width && !(space && seenWord) {
+				if wordBreak > start {
+					stop = wordBreak
+				}
+				break
+			}
+			stop++
+			if space && seenWord {
+				wordBreak = stop
+			}
+			seenWord = seenWord || !space
+		}
+		l.Rows = append(l.Rows, EditorRow{Start: start, End: stop, Number: number})
+		if stop == end {
+			return
+		}
+		start, number = stop, 0
+	}
+	l.Rows = append(l.Rows, EditorRow{Start: start, End: end, Number: number})
+}
+
+func (l *EditorLines) Column(start, index int) int {
+	return int(l.cells[index] - l.cells[start])
+}
+
+func (l *EditorLines) RowRange(scroll, height int) (int, int) {
+	start := min(len(l.Rows), max(0, scroll))
+	return start, min(len(l.Rows), max(start, scroll+height))
+}
+
+func (l *EditorLines) Position(index int) [2]int {
+	index = max(0, min(index, len(l.cells)-1))
+	row := sort.Search(len(l.Rows), func(i int) bool { return l.Rows[i].Start > index }) - 1
+	return [2]int{l.Column(l.Rows[row].Start, index), row}
+}
+
+func (l *EditorLines) NearestPosition(x, y int) int {
+	if y >= len(l.Rows) {
+		return len(l.cells) - 1
+	}
+	row := l.Rows[max(0, y)]
+	index := row.Start + sort.Search(row.End-row.Start, func(i int) bool {
+		return l.Column(row.Start, row.Start+i) >= x
+	})
+	if index > row.Start && x-l.Column(row.Start, index-1) <= l.Column(row.Start, index)-x {
+		return index - 1
+	}
+	return index
+}
+
+func (l *EditorLines) VisibleColumns(row EditorRow, left, right int) (int, int) {
+	start := row.Start + sort.Search(row.End-row.Start, func(i int) bool {
+		return l.Column(row.Start, row.Start+i+1) > left
+	})
+	end := start + sort.Search(row.End-start, func(i int) bool {
+		return l.Column(row.Start, start+i) >= right
+	})
+	return start, end
+}
+
+func (l *EditorLines) Positions() [][2]int {
+	p := make([][2]int, len(l.cells))
+	for y, row := range l.Rows {
+		for i := row.Start; i <= row.End; i++ {
+			p[i] = [2]int{l.Column(row.Start, i), y}
+		}
+	}
+	return p
+}

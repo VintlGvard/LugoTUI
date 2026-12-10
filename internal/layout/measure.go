@@ -77,18 +77,14 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		w = max(w, text.TextWidth(line))
 		h++
 	}
-	if def.SingleLine {
+	if autoHeightEditor(n) {
+		w += editors.PrefixWidth(n, txt)
+		h = int(Bounded(n, "height", float64(h+insets.Vertical()), -1)) - insets.Vertical()
+	} else if def.SingleLine {
 		h = 1
 	} else {
 		switch n.Type {
-		case "textarea":
-			if autoHeightEditor(n) {
-				w += editors.PrefixWidth(n, txt)
-				h = int(Bounded(n, "height", float64(h+insets.Vertical()), -1)) - insets.Vertical()
-			} else {
-				h = 3
-			}
-		case "list", "scroll", "table", "viewport", "tree", "filepicker":
+		case "textarea", "list", "scroll", "table", "viewport", "tree", "filepicker":
 			h = 3
 		}
 	}
@@ -154,9 +150,13 @@ func (m measurePass) calculateHeight(n *widgets.Node, width int) float64 {
 	_, h := m.intrinsic(n)
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	if autoHeightEditor(n) {
-		value := measureText(n, def)
-		width := max(1, inner-editors.PrefixWidth(n, value))
-		return Bounded(n, "height", float64(state.EditorLineCount(value, width)+insets.Vertical()), -1)
+		s := m.editors[n.ID]
+		if s == nil {
+			s = &state.WidgetState{Value: measureText(n, def)}
+		}
+		width := inner - editors.PrefixWidth(n, s.Value)
+		lines := editors.Visual(n, s, width, true)
+		return Bounded(n, "height", float64(len(lines.Rows)+insets.Vertical()), -1)
 	}
 	if def.WrapHeight && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
 		return float64(len(text.Lines(measureText(n, def), inner, true)) + insets.Vertical())

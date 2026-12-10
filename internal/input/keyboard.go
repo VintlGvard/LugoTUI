@@ -18,7 +18,7 @@ func EditorWantsArrow(n *widgets.Node, dir string, spatialNav bool) bool {
 	if target, disabled := ExplicitNavTarget(n, dir); target != "" || disabled {
 		return false
 	}
-	if n.Type == "input" && (dir == "up" || dir == "down") && (widgets.Flag(n, "spatial_nav") || spatialNav) {
+	if n.Type == "input" && !editors.VisualRows(n) && (dir == "up" || dir == "down") && (widgets.Flag(n, "spatial_nav") || spatialNav) {
 		return false
 	}
 	return true
@@ -49,7 +49,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		s.Cursor = 0
 		if n.Type == "textarea" {
 			s.Cursor = old
-			for s.Cursor > 0 && g[s.Cursor-1] != "\n" {
+			for s.Cursor > 0 && !text.IsLineBreak(g[s.Cursor-1]) {
 				s.Cursor--
 			}
 		}
@@ -57,7 +57,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		s.Cursor = len(g)
 		if n.Type == "textarea" {
 			s.Cursor = old
-			for s.Cursor < len(g) && g[s.Cursor] != "\n" {
+			for s.Cursor < len(g) && !text.IsLineBreak(g[s.Cursor]) {
 				s.Cursor++
 			}
 		}
@@ -66,9 +66,11 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		if e.Key() == tcell.KeyDown {
 			step = 1
 		}
-		_, positions := editors.Index(n, s, editors.Rect(n, s).W)
-		p := positions[old]
-		s.Cursor = NearestPosition(positions, p[0], max(0, p[1]+step))
+		lines := editors.Visual(n, s, editors.Rect(n, s).W, false)
+		p := lines.Position(old)
+		if p[1]+step >= 0 && p[1]+step < len(lines.Rows) {
+			s.Cursor = lines.NearestPosition(p[0], p[1]+step)
+		}
 	case tcell.KeyCtrlA:
 		s.Anchor = 0
 		s.Cursor = len(g)

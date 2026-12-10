@@ -8,52 +8,32 @@ import (
 )
 
 func EditorPositions(g []string, width int, multiline bool) [][2]int {
-	p := make([][2]int, len(g)+1)
-	countEditorRows(g, width, multiline, p)
-	return p
-}
-
-func EditorLineCount(value string, width int) int {
-	return countEditorRows(text.Graphemes(value), width, true, nil)
-}
-
-func countEditorRows(g []string, width int, multiline bool, positions [][2]int) int {
-	x, y := 0, 0
-	for i, s := range g {
-		cells := text.TextWidth(s)
-		if multiline && s != "\n" && x+cells > width && x > 0 {
-			x = 0
-			y++
-		}
-		if positions != nil {
-			positions[i] = [2]int{x, y}
-		}
-		if s == "\n" && multiline {
-			x = 0
-			y++
-		} else {
-			x += cells
-		}
+	wrap := text.NoEditorWrap
+	if multiline {
+		wrap = text.CharEditorWrap
 	}
-	if positions != nil {
-		positions[len(g)] = [2]int{x, y}
-	}
-	return y + 1
+	lines := text.WrapEditorLines(g, width, multiline, wrap, nil)
+	return lines.Positions()
 }
 
-func (s *WidgetState) EditorIndex(width int, multiline bool) ([]string, [][2]int) {
+func (s *WidgetState) EditorClusters() []string {
 	if !s.Indexed || s.IndexedValue != s.Value {
 		s.Clusters = text.Graphemes(s.Value)
 		s.Positions = nil
 		s.IndexedValue = s.Value
+		s.Indexed = true
 	}
+	return s.Clusters
+}
+
+func (s *WidgetState) EditorIndex(width int, multiline bool) ([]string, [][2]int) {
+	g := s.EditorClusters()
 	if s.Positions == nil || s.IndexedWidth != width || s.IndexedMultiline != multiline {
-		s.Positions = EditorPositions(s.Clusters, width, multiline)
+		s.Positions = EditorPositions(g, width, multiline)
 		s.IndexedWidth = width
 		s.IndexedMultiline = multiline
 	}
-	s.Indexed = true
-	return s.Clusters, s.Positions
+	return g, s.Positions
 }
 
 func SaveEdit(s *WidgetState) {
