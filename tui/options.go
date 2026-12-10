@@ -42,6 +42,7 @@ type Options struct {
 	BracketedPaste       *bool
 	FocusEvents          *bool
 	Title                string
+	CopyOnSelect         bool
 	FPS                  int
 	DisablePanicRecovery bool
 	OnReady              func(*Runtime)
@@ -282,9 +283,16 @@ func WithKeyBindings(bindings ...KeyBinding) Option {
 	}
 }
 
+func WithCopyOnSelect(enabled bool) Option {
+	return func(o *Options) { o.CopyOnSelect = enabled }
+}
+
 func applyOptionsToRuntime(rt *Runtime, o Options) {
 	if o.Clock != nil {
 		rt.SetClock(o.Clock)
+	}
+	if o.CopyOnSelect {
+		rt.SetCopyOnSelect(true)
 	}
 	if o.LeaderKey != "" || o.LeaderTimeout > 0 {
 		rt.SetLeader(o.LeaderKey, o.LeaderTimeout)
@@ -343,6 +351,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		BracketedPaste:       options.BracketedPaste,
 		FocusEvents:          options.FocusEvents,
 		Title:                options.Title,
+		CopyOnSelect:         options.CopyOnSelect,
 		FPS:                  options.FPS,
 		DisablePanicRecovery: options.DisablePanicRecovery,
 		LeaderKey:            options.LeaderKey,

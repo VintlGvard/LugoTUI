@@ -6,7 +6,6 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/layout"
 	"github.com/VintlGvard/LugoTUI/internal/state"
-	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
@@ -40,11 +39,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 	s.Cursor = max(0, min(s.Cursor, len(g)))
 	old := s.Cursor
 	shift := e.Modifiers()&tcell.ModShift != 0
-	clipboard := ctx.Clipboard
-	if clipboard == nil {
-		clipboard = terminal.NewOSC52Clipboard(nil)
-		ctx.Clipboard = clipboard
-	}
+	clipboard := ensureClipboard(ctx)
 	switch e.Key() {
 	case tcell.KeyLeft:
 		s.Cursor = max(0, s.Cursor-1)
@@ -79,6 +74,9 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		s.Cursor = len(g)
 		return true, nil
 	case tcell.KeyCtrlC:
+		if widgets.IsSensitiveNode(n) {
+			return true, nil
+		}
 		selected := s.Value
 		if s.Anchor >= 0 && s.Anchor != s.Cursor {
 			a, b := max(0, min(s.Anchor, s.Cursor)), min(len(g), max(s.Anchor, s.Cursor))
@@ -86,6 +84,9 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		}
 		return true, clipboard.Write(selected)
 	case tcell.KeyCtrlX:
+		if widgets.IsSensitiveNode(n) {
+			return true, nil
+		}
 		if s.Anchor >= 0 && s.Anchor != s.Cursor {
 			a, b := max(0, min(s.Anchor, s.Cursor)), min(len(g), max(s.Anchor, s.Cursor))
 			if err := clipboard.Write(strings.Join(g[a:b], "")); err != nil {
@@ -168,6 +169,20 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	ReconcileFocus(ctx, opts.Focus)
 	scope := Scope(ctx.Root)
 	n := ctx.Nodes[ctx.Focus]
+	if ctx.Selection.Active {
+		if e.Key() == tcell.KeyEscape {
+			ctx.Selection.Clear()
+			if opts.Focus != nil {
+				opts.Focus.Selecting = false
+			}
+			return nil
+		}
+		if e.Key() == tcell.KeyCtrlC && !ctx.Selection.Empty() {
+			if selNode := ctx.Nodes[ctx.Selection.NodeID]; selNode != nil {
+				return copySelectedNodeText(ctx, selNode)
+			}
+		}
+	}
 	chord := opts.Chord
 	if chord == nil && opts.Focus != nil {
 		chord = opts.Focus.Chord
@@ -224,11 +239,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 				if ctx.RequestPaste != nil {
 					return ctx.RequestPaste(n.ID)
 				}
-				clip := ctx.Clipboard
-				if clip == nil {
-					clip = terminal.NewOSC52Clipboard(nil)
-					ctx.Clipboard = clip
-				}
+				clip := ensureClipboard(ctx)
 				clipText, err := clip.Read()
 				if err != nil || clipText == "" {
 					return err

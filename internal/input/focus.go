@@ -15,6 +15,7 @@ type State struct {
 	PreviousFocus   string
 	StagedFocus     *string
 	DragID          string
+	Selecting       bool
 	HoveredID       string
 	MouseDown       bool
 	DownButton      core.MouseButton
@@ -229,6 +230,28 @@ func FocusDirection(ctx *widgets.Context, st *State, dir string) bool {
 	return false
 }
 
+func reconcileSelection(ctx *widgets.Context, st *State, scope *widgets.Node) {
+	if ctx == nil || !ctx.Selection.Active {
+		if st != nil {
+			st.Selecting = false
+		}
+		return
+	}
+	for n := range widgets.VisibleNodes(scope) {
+		if n.ID == ctx.Selection.NodeID &&
+			ctx.Selection.ValidFor(n.ID, ctx.Revision) &&
+			widgets.Flag(n, "selectable") &&
+			!widgets.Flag(n, "disabled") &&
+			!widgets.IsSensitiveNode(n) {
+			return
+		}
+	}
+	ctx.Selection.Clear()
+	if st != nil {
+		st.Selecting = false
+	}
+}
+
 func ReconcileFocus(ctx *widgets.Context, st *State) {
 	scope := Scope(ctx.Root)
 	activeModalID := ""
@@ -239,6 +262,8 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 		if st.Chord != nil {
 			st.Chord.Reset()
 		}
+		ctx.Selection.Clear()
+		st.Selecting = false
 		if st.ModalID == "" && activeModalID != "" {
 			st.PreviousFocus = ctx.Focus
 		}
@@ -248,6 +273,7 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 		}
 		st.ModalID = activeModalID
 	}
+	reconcileSelection(ctx, st, scope)
 	if st != nil && st.HoveredID != "" {
 		hoverOK := false
 		for n := range widgets.VisibleNodes(scope) {

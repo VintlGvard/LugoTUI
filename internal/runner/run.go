@@ -110,6 +110,7 @@ type Options struct {
 	BracketedPaste       *bool
 	FocusEvents          *bool
 	Title                string
+	CopyOnSelect         bool
 	FPS                  int
 	DisablePanicRecovery bool
 	LeaderKey            string
@@ -185,6 +186,9 @@ func applyRuntimeOptions(r *runtime.Runtime, options Options) {
 	}
 	if len(options.KeyBindings) > 0 {
 		r.RegisterKeyBindings(options.KeyBindings...)
+	}
+	if options.CopyOnSelect {
+		r.SetCopyOnSelect(true)
 	}
 }
 

@@ -50,6 +50,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		windowUnfocused:  r.windowUnfocused,
 		mouseOverride:    cloneBoolPtr(r.mouseOverride),
 		title:            r.title,
+		copyOnSelect:     r.copyOnSelect,
 		GoActions:        cloneGoActions(r.GoActions),
 		inlineActionKeys: maps.Clone(r.inlineActionKeys),
 		AllowHostActions: r.AllowHostActions,

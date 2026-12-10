@@ -25,6 +25,12 @@ type Node = widgets.Node
 
 type Rect = core.Rect
 
+type TextPos = core.TextPos
+
+type TextRange = core.TextRange
+
+type SelectionState = core.SelectionState
+
 type WidgetState = state.WidgetState
 
 type HostEvent = runtime.HostEvent

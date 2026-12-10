@@ -79,6 +79,9 @@ type Runtime struct {
 	Staged                                    []widgets.Operation
 	Events                                    []HostEvent
 	modalID, PreviousFocus, dragID, hoveredID string
+	selecting                                 bool
+	selection                                 core.SelectionState
+	copyOnSelect                              bool
 	mouseDown                                 bool
 	downButton                                core.MouseButton
 	lastClickX, lastClickY                    int
@@ -344,6 +347,8 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Theme = r.Theme
 	ctx.Focus = r.Focus
 	ctx.Hovered = r.hoveredID
+	ctx.Selection = r.selection
+	ctx.CopyOnSelect = r.copyOnSelect
 	ctx.Revision = r.Revision
 	ctx.AnimationRevision = r.AnimationRevision
 	ctx.Inline = r.Inline
@@ -359,6 +364,7 @@ func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
 	}
 	r.Focus = ctx.Focus
 	r.hoveredID = ctx.Hovered
+	r.selection = ctx.Selection
 	r.AnimationRevision = ctx.AnimationRevision
 	if ctx.Clipboard != nil {
 		r.Clipboard = ctx.Clipboard
@@ -406,7 +412,53 @@ func (r *Runtime) SetWindowFocused(focused bool) {
 	if !focused {
 		r.ResetChord()
 		r.hoveredID = ""
+		r.selection.Clear()
+		r.selecting = false
 	}
+}
+
+func (r *Runtime) Selection() core.SelectionState {
+	if r == nil {
+		return core.SelectionState{}
+	}
+	return r.selection
+}
+
+func (r *Runtime) ClearSelection() {
+	if r != nil {
+		r.selection.Clear()
+		r.selecting = false
+	}
+}
+
+func (r *Runtime) SetCopyOnSelect(enabled bool) {
+	if r != nil {
+		r.copyOnSelect = enabled
+	}
+}
+
+func (r *Runtime) CopySelection() (string, error) {
+	if r.isClosed() {
+		return "", errors.New("runtime closed")
+	}
+	if r.selection.Empty() {
+		return "", nil
+	}
+	n := r.Nodes[r.selection.NodeID]
+	if n == nil || !r.selection.ValidFor(n.ID, r.Revision) || !widgets.Flag(n, "selectable") || widgets.Flag(n, "disabled") || widgets.IsSensitiveNode(n) || !input.InScope(r.Root, n) {
+		r.selection.Clear()
+		r.selecting = false
+		return "", nil
+	}
+	ctx := r.visualContext()
+	txt := widgets.ExtractSelectedText(n, ctx.Text(n), layout.ContentRect(n), r.selection.Range)
+	if txt == "" {
+		return "", nil
+	}
+	if err := r.ClipboardAdapter().Write(txt); err != nil {
+		return "", err
+	}
+	return txt, nil
 }
 
 func (r *Runtime) Title() string {

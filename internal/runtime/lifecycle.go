@@ -242,6 +242,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.windowUnfocused = old.windowUnfocused
 		r.mouseOverride = cloneBoolPtr(old.mouseOverride)
 		r.title = old.title
+		r.copyOnSelect = old.copyOnSelect
 		r.GoActions = cloneGoActions(old.GoActions)
 		for k := range old.inlineActionKeys {
 			delete(r.GoActions, k)
@@ -328,6 +329,7 @@ func (r *Runtime) inputState() *input.State {
 		PreviousFocus:   r.PreviousFocus,
 		StagedFocus:     r.stagedFocus,
 		DragID:          r.dragID,
+		Selecting:       r.selecting,
 		HoveredID:       r.hoveredID,
 		MouseDown:       r.mouseDown,
 		DownButton:      r.downButton,
@@ -347,6 +349,7 @@ func (r *Runtime) syncInputState(st *input.State) {
 	r.modalID = st.ModalID
 	r.PreviousFocus = st.PreviousFocus
 	r.dragID = st.DragID
+	r.selecting = st.Selecting
 	r.hoveredID = st.HoveredID
 	r.mouseDown = st.MouseDown
 	r.downButton = st.DownButton

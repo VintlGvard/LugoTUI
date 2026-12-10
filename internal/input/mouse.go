@@ -6,6 +6,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/layout"
 	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
@@ -233,6 +234,24 @@ func updateHoverState(ctx *widgets.Context, st *State, scope, hit *widgets.Node,
 	return firstErr
 }
 
+func ensureClipboard(ctx *widgets.Context) terminal.Clipboard {
+	if ctx.Clipboard == nil {
+		ctx.Clipboard = terminal.NewOSC52Clipboard(nil)
+	}
+	return ctx.Clipboard
+}
+
+func copySelectedNodeText(ctx *widgets.Context, n *widgets.Node) error {
+	if ctx == nil || n == nil || ctx.Selection.Empty() || widgets.IsSensitiveNode(n) {
+		return nil
+	}
+	txt := widgets.ExtractSelectedText(n, ctx.Text(n), layout.ContentRect(n), ctx.Selection.Range)
+	if txt == "" {
+		return nil
+	}
+	return ensureClipboard(ctx).Write(txt)
+}
+
 func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	if e == nil {
 		return nil
@@ -245,6 +264,40 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	if ev.Action != core.MouseDrag {
 		hitForHover, _ := hitTestMouse(scope, x, y)
 		hoverErr = updateHoverState(ctx, st, scope, hitForHover, ev)
+	}
+
+	if st != nil && st.Selecting && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
+		dragNode := ctx.Nodes[st.DragID]
+		valid := dragNode != nil &&
+			ctx.Selection.ValidFor(dragNode.ID, ctx.Revision) &&
+			widgets.Flag(dragNode, "selectable") &&
+			!widgets.Flag(dragNode, "disabled") &&
+			!widgets.IsSensitiveNode(dragNode) &&
+			!widgets.Flag(dragNode, "hidden") &&
+			InScope(ctx.Root, dragNode)
+		if !valid {
+			ctx.Selection.Clear()
+			st.Selecting = false
+			st.DragID = ""
+			return hoverErr
+		}
+		if ev.Button == core.MouseLeft {
+			ctx.Selection.Range.Focus = widgets.TextPositionAt(dragNode, ctx.Text(dragNode), layout.ContentRect(dragNode), x, y)
+		}
+		if ev.Action == core.MouseRelease {
+			st.Selecting = false
+			st.DragID = ""
+			if ctx.Selection.Empty() {
+				ctx.Selection.Clear()
+				return hoverErr
+			}
+			if (ctx.CopyOnSelect || widgets.Flag(dragNode, "copy_on_select")) && !widgets.IsSensitiveNode(dragNode) {
+				if err := copySelectedNodeText(ctx, dragNode); err != nil {
+					return err
+				}
+			}
+		}
+		return hoverErr
 	}
 
 	if st != nil && st.DragID != "" && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
@@ -274,19 +327,26 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 	if ev.Action != core.MouseDrag && ev.Action != core.MousePress && st != nil {
 		st.DragID = ""
-	}
-
-	hit, hitScroll := hitTestMouse(scope, x, y)
-	if hit == nil {
-		return hoverErr
+		st.Selecting = false
 	}
 
 	leftPressed := ev.Action == core.MousePress && ev.Button == core.MouseLeft
+	hit, hitScroll := hitTestMouse(scope, x, y)
+	if hit == nil {
+		if leftPressed {
+			ctx.Selection.Clear()
+		}
+		return hoverErr
+	}
+
 	if leftPressed && widgets.Focusable(hit) {
 		ctx.Focus = hit.ID
 	}
 
 	if handled, err := dispatchMouseToNode(ctx, st, hit, ev); handled || err != nil {
+		if leftPressed {
+			ctx.Selection.Clear()
+		}
 		if err != nil {
 			return err
 		}
@@ -294,11 +354,32 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 	for _, anc := range FindAncestors(scope, hit) {
 		if handled, err := dispatchMouseToNode(ctx, st, anc, ev); handled || err != nil {
+			if leftPressed {
+				ctx.Selection.Clear()
+			}
 			if err != nil {
 				return err
 			}
 			return hoverErr
 		}
+	}
+
+	if leftPressed {
+		if hit.Type == "text" && widgets.Flag(hit, "selectable") && !widgets.Flag(hit, "disabled") && !widgets.IsSensitiveNode(hit) && hit.ID != "" {
+			pos := widgets.TextPositionAt(hit, ctx.Text(hit), layout.ContentRect(hit), x, y)
+			ctx.Selection = core.SelectionState{
+				NodeID:   hit.ID,
+				Revision: ctx.Revision,
+				Range:    core.TextRange{Anchor: pos, Focus: pos},
+				Active:   true,
+			}
+			if st != nil {
+				st.DragID = hit.ID
+				st.Selecting = true
+			}
+			return hoverErr
+		}
+		ctx.Selection.Clear()
 	}
 
 	if ev.Action == core.MouseWheel && hit.Type != "list" && hit.Type != "table" && hit.Type != "viewport" && hit.Type != "tree" && hit.Type != "filepicker" && hitScroll != nil {

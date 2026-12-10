@@ -18,6 +18,8 @@ type Context struct {
 	Theme             core.Theme
 	Focus             string
 	Hovered           string
+	Selection         core.SelectionState
+	CopyOnSelect      bool
 	Revision          uint64
 	AnimationRevision uint64
 	LayoutDirty       bool

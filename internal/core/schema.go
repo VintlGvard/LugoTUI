@@ -111,7 +111,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
-	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
+	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
 	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "char_limit", "line_numbers", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "branch_indent", "show_icons", "spatial_nav", "on_select", "on_change"}},
@@ -272,7 +272,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if _, ok := v.(BorderGlyphs); !ok {
 			return errors.New("border_glyphs must be BorderGlyphs")
 		}
-	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "spatial_nav", "selected_bold", "focusable", "show_cursor",
+	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
 		"close_on_esc", "multi_select", "show_icons":
 		if _, ok := v.(bool); !ok {

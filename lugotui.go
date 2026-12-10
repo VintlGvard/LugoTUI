@@ -36,6 +36,9 @@ type (
 	OSC52Clipboard            = tui.OSC52Clipboard
 	Node                      = tui.Node
 	Rect                      = tui.Rect
+	TextPos                   = tui.TextPos
+	TextRange                 = tui.TextRange
+	SelectionState            = tui.SelectionState
 	WidgetState               = tui.WidgetState
 	TaskResult                = tui.TaskResult
 	Theme                     = tui.Theme
@@ -210,6 +213,7 @@ var (
 	WithLeader                    = tui.WithLeader
 	WithClock                     = tui.WithClock
 	WithKeyBindings               = tui.WithKeyBindings
+	WithCopyOnSelect              = tui.WithCopyOnSelect
 	SanitizeTitle                 = tui.SanitizeTitle
 
 	NewNode          = tui.NewNode

@@ -175,6 +175,14 @@ func (r *Runtime) SetTitle(title string) { r.runtime.SetTitle(title) }
 
 func (r *Runtime) Title() string { return r.runtime.Title() }
 
+func (r *Runtime) Selection() SelectionState { return r.runtime.Selection() }
+
+func (r *Runtime) ClearSelection() { r.runtime.ClearSelection() }
+
+func (r *Runtime) SetCopyOnSelect(enabled bool) { r.runtime.SetCopyOnSelect(enabled) }
+
+func (r *Runtime) CopySelection() (string, error) { return r.runtime.CopySelection() }
+
 func (r *Runtime) Node(id string) *Node { return copyNode(r.runtime.Nodes[id]) }
 
 func (r *Runtime) Model(key string) any { return core.CopyValue(r.runtime.Data[key]) }

@@ -61,6 +61,27 @@ func nodeInSubtree(root, target *widgets.Node) bool {
 	return false
 }
 
+func resolveSelectionStyle(base tcell.Style, theme core.Theme, cap terminal.CapabilityProfile) tcell.Style {
+	if cap.NoColor || cap.Colors < 16 {
+		return base.Reverse(true)
+	}
+	tokens := core.ResolveThemeTokens(theme)
+	st := base
+	applied := false
+	if tokens.SelectionForeground != "" {
+		st = st.Foreground(terminal.ResolveColor(tokens.SelectionForeground, cap))
+		applied = true
+	}
+	if tokens.SelectionBackground != "" {
+		st = st.Background(terminal.ResolveColor(tokens.SelectionBackground, cap))
+		applied = true
+	}
+	if !applied {
+		return st.Reverse(true)
+	}
+	return st
+}
+
 func resolveNodeCursorStyle(n *widgets.Node, allowBlink bool) tcell.CursorStyle {
 	if n == nil || n.Props == nil {
 		return tcell.CursorStyleDefault
@@ -228,7 +249,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 		handled := def.Paint != nil
 		if handled {
-			def.Paint(target, n, ctx.Text(n), st, cr, clip)
+			if n.Type == "text" && ctx.Selection.ValidFor(n.ID, ctx.Revision) && !ctx.Selection.Empty() {
+				widgets.PaintTextWithSelection(target, n, ctx.Text(n), st, resolveSelectionStyle(st, ctx.Theme, cap), ctx.Selection.Range, cr, clip)
+			} else {
+				def.Paint(target, n, ctx.Text(n), st, cr, clip)
+			}
 		}
 		if handled || collections.Paint(ctx, target, n, st, cr, clip) || primitives.Paint(ctx, target, n, st, cr, clip) {
 			if n.Type == "cursor" && ctx.Focus == n.ID && n.ID != "" && nodeInSubtree(modalScope, n) {

@@ -7,6 +7,7 @@ import (
 	"iter"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
@@ -768,6 +769,8 @@ func (n *Node) Percent(p float64) *Node              { return n.Prop("percent", 
 func (n *Node) ShowPercentage(v bool) *Node          { return n.Prop("show_percentage", v) }
 func (n *Node) ShowHeader(v bool) *Node              { return n.Prop("show_header", v) }
 func (n *Node) ShowLineNumbers(v bool) *Node         { return n.Prop("show_line_numbers", v) }
+func (n *Node) Selectable(v bool) *Node              { return n.Prop("selectable", v) }
+func (n *Node) CopyOnSelect(v bool) *Node            { return n.Prop("copy_on_select", v) }
 func (n *Node) SoftWrap(v bool) *Node                { return n.Prop("soft_wrap", v) }
 func (n *Node) CursorStyle(s core.CursorStyle) *Node { return n.Prop("cursor_style", s) }
 func (n *Node) Mode(mode string) *Node               { return n.Prop("mode", mode) }
@@ -797,4 +800,19 @@ func (n *Node) Page(page, perPage, total int) *Node {
 		perPage = 1
 	}
 	return n.Prop("page", page).Prop("per_page", perPage).Prop("total", total)
+}
+
+func IsSensitiveNode(n *Node) bool {
+	if n == nil {
+		return false
+	}
+	if Flag(n, "password") {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(Str(n, "echo", ""))) {
+	case "password", "none":
+		return true
+	default:
+		return false
+	}
 }
