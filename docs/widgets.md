@@ -301,7 +301,7 @@ Space, Enter and a primary click toggle the value. Disabled controls do not acce
 
 ### RadioGroup
 
-`RadioGroup("plan", ChoiceOption{Value: "basic", Label: "Basic"}, ...)` and `ui.radio_group {bind="plan", options={"basic", {value="pro", label="Professional", disabled=true}}}` use stable, unique string values. `label` defaults to `value`. Use `.Axis("vertical")` / `axis="vertical"` for Up/Down; the default horizontal layout uses Left/Right. Home/End and a primary click select an enabled option. A missing, invalid or disabled current value displays no selection and does not rewrite the model. Choose an option to update it and invoke `on_change` once with `{id, value}`; external updates do not invoke it.
+`RadioGroup("plan", ChoiceOption{Value: "basic", Label: "Basic"}, ...)` and `ui.radio_group {id="plan", bind="plan", options={"basic", {value="pro", label="Professional", disabled=true}}}` use stable, unique string values. `label` defaults to `value`. Use `.Axis("vertical")` / `axis="vertical"` for Up/Down; the default horizontal layout uses Left/Right. Home/End and a primary click select an enabled option. A missing, invalid or disabled current value displays no selection and does not rewrite the model. Choose an option to update it and invoke `on_change` once with `{id, value}`; external updates do not invoke it.
 
 ### Select
 
