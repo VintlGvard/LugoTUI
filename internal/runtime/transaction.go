@@ -80,6 +80,7 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	liveRequestExecFn := r.RequestExecFn
 	liveRequestSuspendFn := r.RequestSuspendFn
 	liveCellBuf := r.cellBuf
+	liveOverlayIndex := r.overlayIndex
 	liveLastLayoutW := r.lastLayoutW
 	liveLastLayoutH := r.lastLayoutH
 	liveLastLayoutRev := r.lastLayoutRev
@@ -104,6 +105,7 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	r.RequestExecFn = liveRequestExecFn
 	r.RequestSuspendFn = liveRequestSuspendFn
 	r.cellBuf = liveCellBuf
+	r.overlayIndex = liveOverlayIndex
 	r.lastLayoutW = liveLastLayoutW
 	r.lastLayoutH = liveLastLayoutH
 	r.lastLayoutRev = liveLastLayoutRev

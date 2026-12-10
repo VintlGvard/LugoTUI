@@ -135,10 +135,13 @@ func withLocalCoords(ev core.MouseEvent, n *widgets.Node) core.MouseEvent {
 	return ev
 }
 
-func hitTestMouse(root *widgets.Node, x, y int) (hit *widgets.Node, hitScroll *widgets.Node) {
+func hitTestSubtree(overlays *widgets.OverlayIndex, entryRoot *widgets.Node, x, y int) (hit *widgets.Node, hitScroll *widgets.Node) {
 	var walk func(*widgets.Node, *widgets.Node)
 	walk = func(n, curScroll *widgets.Node) {
 		if n == nil || widgets.Flag(n, "hidden") || x < n.Clip.X || x >= n.Clip.X+n.Clip.W || y < n.Clip.Y || y >= n.Clip.Y+n.Clip.H {
+			return
+		}
+		if n != entryRoot && overlays.IsPortal(n) {
 			return
 		}
 		if n.Type == "scroll" {
@@ -150,8 +153,27 @@ func hitTestMouse(root *widgets.Node, x, y int) (hit *widgets.Node, hitScroll *w
 			walk(c, curScroll)
 		}
 	}
-	walk(root, nil)
+	walk(entryRoot, nil)
 	return hit, hitScroll
+}
+
+func hitTestOverlays(overlays *widgets.OverlayIndex, scope *widgets.Node, x, y int) (hit *widgets.Node, hitScroll *widgets.Node, hitRoot *widgets.Node) {
+	if overlays == nil || len(overlays.Entries) == 0 {
+		h, hs := hitTestSubtree(nil, scope, x, y)
+		return h, hs, scope
+	}
+	if scope != nil && scope != overlays.Root {
+		h, hs := hitTestSubtree(overlays, scope, x, y)
+		return h, hs, scope
+	}
+	for i := len(overlays.Entries) - 1; i >= 0; i-- {
+		entry := overlays.Entries[i]
+		h, hs := hitTestSubtree(overlays, entry.Node, x, y)
+		if h != nil {
+			return h, hs, entry.Node
+		}
+	}
+	return nil, nil, scope
 }
 
 func dispatchMouseToNode(ctx *widgets.Context, st *State, node *widgets.Node, ev core.MouseEvent) (handled bool, err error) {
@@ -257,13 +279,14 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 		return nil
 	}
 	ReconcileFocus(ctx, st)
-	scope := Scope(ctx.Root)
+	overlays := widgets.ResolveOverlayIndex(ctx)
+	scope := ScopeFromContext(ctx)
 	ev := classifyMouseEvent(ctx, st, e)
 	x, y := ev.X, ev.Y
 	var hoverErr error
 	if ev.Action != core.MouseDrag {
-		hitForHover, _ := hitTestMouse(scope, x, y)
-		hoverErr = updateHoverState(ctx, st, scope, hitForHover, ev)
+		hitForHover, _, hoverRoot := hitTestOverlays(overlays, scope, x, y)
+		hoverErr = updateHoverState(ctx, st, hoverRoot, hitForHover, ev)
 	}
 
 	if st != nil && st.Selecting && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
@@ -274,7 +297,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			!widgets.Flag(dragNode, "disabled") &&
 			!widgets.IsSensitiveNode(dragNode) &&
 			!widgets.Flag(dragNode, "hidden") &&
-			InScope(ctx.Root, dragNode)
+			InScopeFromContext(ctx, dragNode)
 		if !valid {
 			ctx.Selection.Clear()
 			st.Selecting = false
@@ -302,7 +325,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 
 	if st != nil && st.DragID != "" && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
 		dragNode := ctx.Nodes[st.DragID]
-		if dragNode != nil && InScope(ctx.Root, dragNode) && !widgets.Flag(dragNode, "hidden") {
+		if dragNode != nil && InScopeFromContext(ctx, dragNode) && !widgets.Flag(dragNode, "hidden") {
 			handled, err := dispatchMouseToNode(ctx, st, dragNode, ev)
 			if handled {
 				if ev.Action == core.MouseRelease {
@@ -331,7 +354,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 
 	leftPressed := ev.Action == core.MousePress && ev.Button == core.MouseLeft
-	hit, hitScroll := hitTestMouse(scope, x, y)
+	hit, hitScroll, hitRoot := hitTestOverlays(overlays, scope, x, y)
 	if hit == nil {
 		if leftPressed {
 			ctx.Selection.Clear()
@@ -352,7 +375,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 		}
 		return hoverErr
 	}
-	for _, anc := range FindAncestors(scope, hit) {
+	for _, anc := range FindAncestors(hitRoot, hit) {
 		if handled, err := dispatchMouseToNode(ctx, st, anc, ev); handled || err != nil {
 			if leftPressed {
 				ctx.Selection.Clear()

@@ -13,6 +13,7 @@ import (
 type Context struct {
 	Root              *Node
 	Nodes             map[string]*Node
+	Overlays          *OverlayIndex
 	State             map[string]*state.WidgetState
 	Data              map[string]any
 	Theme             core.Theme

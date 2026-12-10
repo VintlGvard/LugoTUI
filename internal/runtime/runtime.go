@@ -125,6 +125,7 @@ type Runtime struct {
 	CommandGuard                              core.CommandGuard
 	stagedEffects                             []Effect
 	cellBuf                                   *render.CellBuffer
+	overlayIndex                              *widgets.OverlayIndex
 	layoutValid                               bool
 	lastLayoutW                               int
 	lastLayoutH                               int
@@ -365,6 +366,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	}
 	ctx.Root = r.Root
 	ctx.Nodes = r.Nodes
+	ctx.Overlays = r.OverlayIndex()
 	ctx.State = r.State
 	ctx.Data = r.Data
 	ctx.Theme = r.Theme
@@ -471,7 +473,7 @@ func (r *Runtime) CopySelection() (string, error) {
 		return "", nil
 	}
 	n := r.Nodes[r.selection.NodeID]
-	if n == nil || !r.selection.ValidFor(n.ID, r.Revision) || !widgets.Flag(n, "selectable") || widgets.Flag(n, "disabled") || widgets.IsSensitiveNode(n) || !input.InScope(r.Root, n) {
+	if n == nil || !r.selection.ValidFor(n.ID, r.Revision) || !widgets.Flag(n, "selectable") || widgets.Flag(n, "disabled") || widgets.IsSensitiveNode(n) || !r.OverlayIndex().InScope(n) {
 		r.selection.Clear()
 		r.selecting = false
 		return "", nil
@@ -607,15 +609,23 @@ func (r *Runtime) Generation() uint64 {
 	return r.generation
 }
 
+func (r *Runtime) OverlayIndex() *widgets.OverlayIndex {
+	if r == nil || r.Root == nil {
+		return nil
+	}
+	sd := r.scrollDigest()
+	if r.overlayIndex != nil && r.overlayIndex.Matches(r.Root, r.Revision, sd) {
+		return r.overlayIndex
+	}
+	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, sd)
+	return r.overlayIndex
+}
+
 func (r *Runtime) ActiveModalID() string {
 	if r == nil || r.Root == nil {
 		return ""
 	}
-	scope := input.Scope(r.Root)
-	if scope == nil || scope == r.Root {
-		return ""
-	}
-	return scope.ID
+	return r.OverlayIndex().ActiveModalID()
 }
 
 func (r *Runtime) ApplyGuardedPaste(gen uint64, focusID, modalID, text string) (bool, error) {
@@ -647,6 +657,7 @@ func (r *Runtime) Layout(w, h int) error {
 	r.lastLayoutH = h
 	r.lastLayoutRev = r.Revision
 	r.lastScrollDigest = r.scrollDigest()
+	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, r.lastScrollDigest)
 	return nil
 }
 

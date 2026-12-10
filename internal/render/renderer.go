@@ -25,42 +25,6 @@ func visibleEditorRange(positions [][2]int, scroll, height int) (int, int) {
 	return start, max(start, end)
 }
 
-func activeModalScope(root *widgets.Node) *widgets.Node {
-	if root == nil || widgets.Flag(root, "hidden") {
-		return nil
-	}
-	scope := root
-	var walk func(*widgets.Node)
-	walk = func(n *widgets.Node) {
-		if n == nil || widgets.Flag(n, "hidden") {
-			return
-		}
-		if widgets.Flag(n, "modal") {
-			scope = n
-		}
-		for _, c := range widgets.SortedChildren(n) {
-			walk(c)
-		}
-	}
-	walk(root)
-	return scope
-}
-
-func nodeInSubtree(root, target *widgets.Node) bool {
-	if root == nil || target == nil {
-		return false
-	}
-	if root == target {
-		return true
-	}
-	for _, c := range root.Children {
-		if nodeInSubtree(c, target) {
-			return true
-		}
-	}
-	return false
-}
-
 func resolveSelectionStyle(base tcell.Style, theme core.Theme, cap terminal.CapabilityProfile) tcell.Style {
 	if cap.NoColor || cap.Colors < 16 {
 		return base.Reverse(true)
@@ -120,13 +84,20 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	cb.SetCapabilities(cap)
 	cb.Begin(s, w, h)
 	target := tcell.Screen(cb)
-	modalScope := activeModalScope(ctx.Root)
+	overlays := widgets.ResolveOverlayIndex(ctx)
+	var modalScope *widgets.Node
+	if overlays != nil {
+		modalScope = overlays.ActiveScope()
+	}
 	cursorVisible := false
 	cursorX, cursorY := -1, -1
 	cursorStyle := tcell.CursorStyleDefault
-	var paint func(*widgets.Node, tcell.Style)
-	paint = func(n *widgets.Node, bgStyle tcell.Style) {
-		if widgets.Flag(n, "hidden") || n.Clip.W == 0 || n.Clip.H == 0 {
+	var paint func(*widgets.Node, tcell.Style, *widgets.Node)
+	paint = func(n *widgets.Node, bgStyle tcell.Style, entryRoot *widgets.Node) {
+		if n == nil || widgets.Flag(n, "hidden") || n.Clip.W == 0 || n.Clip.H == 0 {
+			return
+		}
+		if n != entryRoot && overlays.IsPortal(n) {
 			return
 		}
 		if backdrop := strings.ToLower(strings.TrimSpace(widgets.Str(n, "backdrop", ""))); backdrop != "" && backdrop != "none" && backdrop != "false" {
@@ -227,7 +198,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				baseSt:  st,
 			}
 			n.CustomPaint(&cb.canvas)
-			if cb.canvas.cursorSet && !cb.canvas.cursorHidden && ctx.Focus == n.ID && n.ID != "" && nodeInSubtree(modalScope, n) {
+			if cb.canvas.cursorSet && !cb.canvas.cursorHidden && ctx.Focus == n.ID && n.ID != "" && widgets.NodeInSubtree(modalScope, n) {
 				gx, gy := cr.X+cb.canvas.cursorX, cr.Y+cb.canvas.cursorY
 				if gx >= clip.X && gx < clip.X+clip.W && gy >= clip.Y && gy < clip.Y+clip.H {
 					cursorVisible = true
@@ -242,7 +213,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			cb.canvas.screen = nil
 			cb.canvas.cb = nil
 			for _, c := range widgets.SortedChildren(n) {
-				paint(c, st)
+				paint(c, st, entryRoot)
 			}
 			return
 		}
@@ -256,7 +227,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 		}
 		if handled || collections.Paint(ctx, target, n, st, cr, clip) || primitives.Paint(ctx, target, n, st, cr, clip) {
-			if n.Type == "cursor" && ctx.Focus == n.ID && n.ID != "" && nodeInSubtree(modalScope, n) {
+			if n.Type == "cursor" && ctx.Focus == n.ID && n.ID != "" && widgets.NodeInSubtree(modalScope, n) {
 				mode := widgets.Str(n, "mode", "blink")
 				if mode != "hidden" && mode != "hide" {
 					if cs := resolveNodeCursorStyle(n, !ctx.WindowUnfocused); cs != tcell.CursorStyleDefault {
@@ -270,7 +241,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				}
 			}
 			for _, c := range widgets.SortedChildren(n) {
-				paint(c, st)
+				paint(c, st, entryRoot)
 			}
 			return
 		}
@@ -402,7 +373,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 					}
 					terminal.Put(target, x, y, suffix, st.Dim(true), clip)
 				}
-				if ctx.Focus == n.ID && nodeInSubtree(modalScope, n) {
+				if ctx.Focus == n.ID && widgets.NodeInSubtree(modalScope, n) {
 					x, y := cr.X+pos[0], cr.Y+pos[1]
 					if n.Type == "input" {
 						x -= ws.Scroll
@@ -427,10 +398,14 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 		}
 		for _, c := range widgets.SortedChildren(n) {
-			paint(c, st)
+			paint(c, st, entryRoot)
 		}
 	}
-	paint(ctx.Root, tcell.StyleDefault)
+	if overlays != nil {
+		for _, entry := range overlays.Entries {
+			paint(entry.Node, tcell.StyleDefault, entry.Node)
+		}
+	}
 	if diagnostic != "" && h > 0 {
 		st := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorMaroon)
 		terminal.Fill(target, core.Rect{X: 0, Y: h - 1, W: w, H: 1}, st)

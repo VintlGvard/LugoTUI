@@ -28,29 +28,37 @@ type State struct {
 }
 
 func Scope(root *widgets.Node) *widgets.Node {
-	scope := root
-	for n := range widgets.VisibleNodes(root) {
-		if widgets.Flag(n, "modal") {
-			scope = n
-		}
+	if root == nil {
+		return nil
 	}
-	return scope
+	if s := widgets.BuildOverlayIndex(root, 0, 0).ActiveScope(); s != nil {
+		return s
+	}
+	return root
+}
+
+func ScopeFromContext(ctx *widgets.Context) *widgets.Node {
+	if ctx == nil || ctx.Root == nil {
+		return nil
+	}
+	if s := widgets.ResolveOverlayIndex(ctx).ActiveScope(); s != nil {
+		return s
+	}
+	return ctx.Root
 }
 
 func InScope(root, target *widgets.Node) bool {
-	if target == nil {
+	if root == nil || target == nil {
 		return false
 	}
-	scope := Scope(root)
-	if scope == root {
-		return true
+	return widgets.BuildOverlayIndex(root, 0, 0).InScope(target)
+}
+
+func InScopeFromContext(ctx *widgets.Context, target *widgets.Node) bool {
+	if ctx == nil || ctx.Root == nil || target == nil {
+		return false
 	}
-	for node := range widgets.Ordered(scope) {
-		if node == target {
-			return true
-		}
-	}
-	return false
+	return widgets.ResolveOverlayIndex(ctx).InScope(target)
 }
 
 func NodeVisibleForFocus(root, n *widgets.Node) bool {
@@ -178,7 +186,7 @@ func FindDirectionNode(root, curr *widgets.Node, dir string) *widgets.Node {
 func NextFocusable(ctx *widgets.Context, st *State, back bool) string {
 	ReconcileFocus(ctx, st)
 	var nodes []*widgets.Node
-	for n := range widgets.VisibleNodes(Scope(ctx.Root)) {
+	for n := range widgets.VisibleNodes(ScopeFromContext(ctx)) {
 		if NodeVisibleForFocus(ctx.Root, n) {
 			nodes = append(nodes, n)
 		}
@@ -253,7 +261,7 @@ func reconcileSelection(ctx *widgets.Context, st *State, scope *widgets.Node) {
 }
 
 func ReconcileFocus(ctx *widgets.Context, st *State) {
-	scope := Scope(ctx.Root)
+	scope := ScopeFromContext(ctx)
 	activeModalID := ""
 	if scope != nil && scope != ctx.Root {
 		activeModalID = scope.ID
@@ -327,7 +335,7 @@ func SetFocus(ctx *widgets.Context, id string) error {
 	if !visible {
 		return fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
 	}
-	if !InScope(ctx.Root, n) {
+	if !InScopeFromContext(ctx, n) {
 		return fmt.Errorf("invalid focus: %s (outside active modal)", id)
 	}
 	ctx.Focus = id

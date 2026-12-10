@@ -167,7 +167,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 
 func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	ReconcileFocus(ctx, opts.Focus)
-	scope := Scope(ctx.Root)
+	scope := ScopeFromContext(ctx)
 	n := ctx.Nodes[ctx.Focus]
 	if ctx.Selection.Active {
 		if e.Key() == tcell.KeyEscape {

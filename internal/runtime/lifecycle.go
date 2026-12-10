@@ -499,7 +499,7 @@ func (r *Runtime) SetFocus(id string) error {
 			return nil
 		}
 		r.stagedFocus = &focusIntent{id: id, strict: false}
-		if n := r.Nodes[id]; n != nil && widgets.Focusable(n) && isNodeVisible(r.Root, n) && input.InScope(r.Root, n) {
+		if n := r.Nodes[id]; n != nil && widgets.Focusable(n) && isNodeVisible(r.Root, n) && r.OverlayIndex().InScope(n) {
 			r.Focus = id
 		}
 		return nil
@@ -515,7 +515,7 @@ func (r *Runtime) SetFocus(id string) error {
 	if !isNodeVisible(r.Root, n) {
 		return fmt.Errorf("invalid focus: %s (hidden ancestor)", id)
 	}
-	if !input.InScope(r.Root, n) {
+	if !r.OverlayIndex().InScope(n) {
 		return fmt.Errorf("invalid focus: %s (outside active modal)", id)
 	}
 	r.Focus = id

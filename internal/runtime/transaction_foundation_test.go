@@ -310,6 +310,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"RequestExecFn":    true,
 		"RequestSuspendFn": true,
 		"cellBuf":          true,
+		"overlayIndex":     true,
 		"lastLayoutW":      true,
 		"lastLayoutH":      true,
 		"lastLayoutRev":    true,
