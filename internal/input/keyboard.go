@@ -165,6 +165,23 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	ReconcileFocus(ctx, opts.Focus)
 	scope := Scope(ctx.Root)
 	n := ctx.Nodes[ctx.Focus]
+	chord := opts.Chord
+	if chord == nil && opts.Focus != nil {
+		chord = opts.Focus.Chord
+	}
+	if chord != nil {
+		chord.Expire(chord.now())
+		if chord.Active() {
+			ck := scopeKeymapForChord(ctx.Root, scope, opts)
+			action, status := ck.MatchChord(chord, e)
+			switch status {
+			case ChordMatched:
+				return ctx.Dispatch(core.OriginKeymap, scope.ID, action, keyEventPayload(scope.ID, ctx.Focus, e))
+			case ChordPending, ChordCancelled, ChordMismatch:
+				return nil
+			}
+		}
+	}
 	if n != nil && !widgets.Flag(n, "disabled") && IsCollectionEditing(ctx, n) {
 		if n.RawKey != nil && n.RawKey(e) {
 			return nil
@@ -207,6 +224,24 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 				if handled, err := HandleEditorControlKey(ctx, opts.Focus, n, e, opts.SpatialNav); handled || err != nil {
 					return err
 				}
+			}
+		}
+	}
+	if chord != nil {
+		needChord := opts.CompiledKeymap.HasChords() || chord.Active()
+		if !needChord && scope != nil {
+			if km, ok := scope.Props["keymap"].(map[string]any); ok && mapHasChords(km) {
+				needChord = true
+			}
+		}
+		if needChord {
+			ck := scopeKeymapForChord(ctx.Root, scope, opts)
+			action, status := ck.MatchChord(chord, e)
+			if status == ChordMatched {
+				return ctx.Dispatch(core.OriginKeymap, scope.ID, action, keyEventPayload(scope.ID, ctx.Focus, e))
+			}
+			if status == ChordPending || status == ChordCancelled || status == ChordMismatch {
+				return nil
 			}
 		}
 	}

@@ -17,6 +17,8 @@ type (
 	Effect            = tui.Effect
 	Command           = tui.Command
 	CommandGuard      = tui.CommandGuard
+	Clock             = tui.Clock
+	RealClock         = tui.RealClock
 	EventHandler      = tui.EventHandler
 	EventMiddleware   = tui.EventMiddleware
 	ActionHandler     = tui.ActionHandler
@@ -161,6 +163,8 @@ var (
 	WithFPS              = tui.WithFPS
 	WithoutPanicRecovery = tui.WithoutPanicRecovery
 	WithOnReady          = tui.WithOnReady
+	WithLeader           = tui.WithLeader
+	WithClock            = tui.WithClock
 
 	NewNode    = tui.NewNode
 	Column     = tui.Column

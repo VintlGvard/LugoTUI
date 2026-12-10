@@ -28,22 +28,29 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		structureRev:      r.structureRev,
 		generation:        r.generation + 1,
 		keymap:            maps.Clone(r.keymap),
-		compiledKeymap:    input.CompileKeymapString(r.keymap),
-		spatialNav:        r.spatialNav,
-		Events:            cloneEvents(r.Events),
-		modalID:           r.modalID,
-		PreviousFocus:     r.PreviousFocus,
-		ChunkName:         chunkName,
-		Clipboard:         r.Clipboard,
-		StateObservers:    append([]state.Observer(nil), r.StateObservers...),
-		Inline:            r.Inline,
-		InlineHeight:      r.InlineHeight,
-		AltScreen:         r.AltScreen,
-		GoActions:         cloneGoActions(r.GoActions),
-		inlineActionKeys:  maps.Clone(r.inlineActionKeys),
-		AllowHostActions:  r.AllowHostActions,
-		ViewFunc:          r.ViewFunc,
-		CommandGuard:      r.CommandGuard,
+		clock:             r.clock,
+		leaderKey:         r.leaderKey,
+		chordTimeout:      r.chordTimeout,
+		chord: input.ChordState{
+			Clock:   r.clock,
+			Leader:  r.leaderKey,
+			Timeout: r.chordTimeout,
+		},
+		spatialNav:       r.spatialNav,
+		Events:           cloneEvents(r.Events),
+		modalID:          r.modalID,
+		PreviousFocus:    r.PreviousFocus,
+		ChunkName:        chunkName,
+		Clipboard:        r.Clipboard,
+		StateObservers:   append([]state.Observer(nil), r.StateObservers...),
+		Inline:           r.Inline,
+		InlineHeight:     r.InlineHeight,
+		AltScreen:        r.AltScreen,
+		GoActions:        cloneGoActions(r.GoActions),
+		inlineActionKeys: maps.Clone(r.inlineActionKeys),
+		AllowHostActions: r.AllowHostActions,
+		ViewFunc:         r.ViewFunc,
+		CommandGuard:     r.CommandGuard,
 	}
 	nextRoot := r.Root
 	if candidate.ViewFunc != nil {
@@ -55,6 +62,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 	if err := candidate.reconcileWithPrevious(nextRoot, r); err != nil {
 		return nil, err
 	}
+	candidate.recompileKeymap()
 	return candidate, nil
 }
 

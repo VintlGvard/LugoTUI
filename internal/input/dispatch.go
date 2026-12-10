@@ -12,6 +12,7 @@ type Options struct {
 	Focus          *State
 	Keymap         map[string]string
 	CompiledKeymap *CompiledKeymap
+	Chord          *ChordState
 	SpatialNav     bool
 	CloseModal     func(id string) error
 }
@@ -73,6 +74,55 @@ func BubbleAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tce
 				return ctx.Dispatch(core.OriginKeymap, ancestor.ID, act, keyEventPayload(ancestor.ID, ctx.Focus, e))
 			}
 		}
+	}
+	return nil
+}
+
+func mapHasChords(km map[string]any) bool {
+	for pattern := range km {
+		if len(splitChordTokens(pattern)) > 1 {
+			return true
+		}
+	}
+	return false
+}
+
+func scopeKeymapForChord(root, scope *widgets.Node, opts Options) *CompiledKeymap {
+	if scope == root {
+		rootKm, _ := root.Props["keymap"].(map[string]any)
+		if len(rootKm) == 0 {
+			if opts.CompiledKeymap != nil {
+				return opts.CompiledKeymap
+			}
+			leader := ""
+			if opts.Chord != nil {
+				leader = opts.Chord.Leader
+			}
+			return CompileKeymapStringWithLeader(opts.Keymap, leader)
+		}
+		combined := make(map[string]string, len(opts.Keymap)+len(rootKm))
+		for k, v := range opts.Keymap {
+			combined[k] = v
+		}
+		for k, v := range rootKm {
+			if s, ok := v.(string); ok && s != "" {
+				if _, exists := combined[k]; !exists {
+					combined[k] = s
+				}
+			}
+		}
+		leader := ""
+		if opts.Chord != nil {
+			leader = opts.Chord.Leader
+		}
+		return CompileKeymapStringWithLeader(combined, leader)
+	}
+	if scopeKm, ok := scope.Props["keymap"].(map[string]any); ok {
+		leader := ""
+		if opts.Chord != nil {
+			leader = opts.Chord.Leader
+		}
+		return CompileKeymapAnyWithLeader(scopeKm, leader)
 	}
 	return nil
 }

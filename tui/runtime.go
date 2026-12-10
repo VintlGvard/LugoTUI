@@ -108,6 +108,14 @@ func (r *Runtime) FocusNext() string { return r.runtime.FocusNext() }
 
 func (r *Runtime) FocusPrev() string { return r.runtime.FocusPrev() }
 
+func (r *Runtime) SetClock(c Clock) { r.runtime.SetClock(c) }
+
+func (r *Runtime) SetLeader(key string, timeout time.Duration) { r.runtime.SetLeader(key, timeout) }
+
+func (r *Runtime) PendingChord() string { return r.runtime.PendingChord() }
+
+func (r *Runtime) ResetChord() { r.runtime.ResetChord() }
+
 func (r *Runtime) Theme() Theme { return r.runtime.Theme }
 
 func (r *Runtime) SetTheme(theme Theme) { r.runtime.Theme = theme }

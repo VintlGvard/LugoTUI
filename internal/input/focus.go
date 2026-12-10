@@ -14,6 +14,7 @@ type State struct {
 	StagedFocus   *string
 	DragID        string
 	MouseDown     bool
+	Chord         *ChordState
 }
 
 func Scope(root *widgets.Node) *widgets.Node {
@@ -222,6 +223,9 @@ func FocusDirection(ctx *widgets.Context, st *State, dir string) bool {
 func ReconcileFocus(ctx *widgets.Context, st *State) {
 	scope := Scope(ctx.Root)
 	if st != nil && scope != nil && scope.ID != st.ModalID {
+		if st.Chord != nil {
+			st.Chord.Reset()
+		}
 		if st.ModalID == "" && scope != ctx.Root {
 			st.PreviousFocus = ctx.Focus
 		}

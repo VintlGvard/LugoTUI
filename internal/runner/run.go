@@ -86,6 +86,9 @@ type Options struct {
 	BracketedPaste       *bool
 	FPS                  int
 	DisablePanicRecovery bool
+	LeaderKey            string
+	LeaderTimeout        time.Duration
+	Clock                core.Clock
 	Control              <-chan ControlMsg
 	OnReady              func(*runtime.Runtime)
 }
@@ -144,6 +147,12 @@ func applyRuntimeOptions(r *runtime.Runtime, options Options) {
 		r.AltScreen = *options.AltScreen
 	} else {
 		r.AltScreen = !options.Inline
+	}
+	if options.Clock != nil {
+		r.SetClock(options.Clock)
+	}
+	if options.LeaderKey != "" || options.LeaderTimeout > 0 {
+		r.SetLeader(options.LeaderKey, options.LeaderTimeout)
 	}
 }
 
@@ -518,6 +527,40 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}
 	}
 	defer clearDrawTimer()
+	var chordTimer *time.Timer
+	var chordTicks <-chan time.Time
+	var chordScheduledDeadline time.Time
+	clearChordTimer := func() {
+		chordScheduledDeadline = time.Time{}
+		if chordTimer != nil {
+			if !chordTimer.Stop() {
+				select {
+				case <-chordTimer.C:
+				default:
+				}
+			}
+			chordTimer = nil
+			chordTicks = nil
+		}
+	}
+	defer clearChordTimer()
+	syncChordTimer := func() bool {
+		dl := r.ChordDeadline()
+		if dl.IsZero() {
+			clearChordTimer()
+			return false
+		}
+		if d := dl.Sub(r.Now()); d <= 0 {
+			clearChordTimer()
+			return r.ExpireChord(r.Now())
+		} else if !dl.Equal(chordScheduledDeadline) || chordTimer == nil {
+			clearChordTimer()
+			chordScheduledDeadline = dl
+			chordTimer = time.NewTimer(d)
+			chordTicks = chordTimer.C
+		}
+		return false
+	}
 	applyControl := func(msg ControlMsg) (quit bool, immediate bool, coalesced bool, ctrlErr error) {
 		switch msg.Kind {
 		case ControlQuit:
@@ -575,6 +618,10 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			ticker.Stop()
 			ticker, ticks = nil, nil
 		}
+		if syncChordTimer() {
+			drawRuntime(options, screen, r, diagnostic)
+			lastDraw = r.Now()
+		}
 		revision, focus, previousDiagnostic := r.Revision, r.Focus, diagnostic
 		redraw := false
 		err = nil
@@ -600,6 +647,13 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			drawTimer = nil
 			drawTicks = nil
 			if pendingDraw {
+				redraw = true
+			}
+		case <-chordTicks:
+			chordTimer = nil
+			chordTicks = nil
+			chordScheduledDeadline = time.Time{}
+			if r.ExpireChord(r.Now()) {
 				redraw = true
 			}
 		case <-pending:

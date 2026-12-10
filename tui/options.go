@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	"github.com/VintlGvard/LugoTUI/internal/runner"
 	"github.com/VintlGvard/LugoTUI/internal/runtime"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -23,6 +25,9 @@ type Options struct {
 	Clipboard            Clipboard
 	Screen               tcell.Screen
 	ReservedKeys         *ReservedKeys
+	LeaderKey            string
+	LeaderTimeout        time.Duration
+	Clock                Clock
 	AppFile              string
 	Source               string
 	SocketPath           string
@@ -239,7 +244,24 @@ func WithOnReady(fn func(*Runtime)) Option {
 	return func(o *Options) { o.OnReady = fn }
 }
 
+func WithLeader(key string, timeout time.Duration) Option {
+	return func(o *Options) {
+		o.LeaderKey = key
+		o.LeaderTimeout = timeout
+	}
+}
+
+func WithClock(clock Clock) Option {
+	return func(o *Options) { o.Clock = clock }
+}
+
 func applyOptionsToRuntime(rt *Runtime, o Options) {
+	if o.Clock != nil {
+		rt.SetClock(o.Clock)
+	}
+	if o.LeaderKey != "" || o.LeaderTimeout > 0 {
+		rt.SetLeader(o.LeaderKey, o.LeaderTimeout)
+	}
 	if o.Theme != (Theme{}) {
 		rt.SetTheme(o.Theme)
 	}
@@ -291,6 +313,9 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg) runner.O
 		BracketedPaste:       options.BracketedPaste,
 		FPS:                  options.FPS,
 		DisablePanicRecovery: options.DisablePanicRecovery,
+		LeaderKey:            options.LeaderKey,
+		LeaderTimeout:        options.LeaderTimeout,
+		Clock:                options.Clock,
 		Control:              control,
 	}
 	if len(options.Actions) > 0 {

@@ -33,6 +33,10 @@ type Command = core.Command
 
 type CommandGuard = core.CommandGuard
 
+type Clock = core.Clock
+
+type RealClock = core.RealClock
+
 const (
 	OriginProgram = core.OriginProgram
 	OriginKeymap  = core.OriginKeymap

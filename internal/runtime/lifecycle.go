@@ -265,7 +265,15 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	}
 	r.actions = loaded.Actions
 	r.keymap = loaded.Keymap
-	r.compiledKeymap = input.CompileKeymapString(r.keymap)
+	if old != nil {
+		r.clock = old.clock
+		r.leaderKey = old.leaderKey
+		r.chordTimeout = old.chordTimeout
+		r.chord.Clock = old.clock
+		r.chord.Leader = old.leaderKey
+		r.chord.Timeout = old.chordTimeout
+	}
+	r.recompileKeymap()
 	if err = r.validateActions(); err != nil {
 		return nil, err
 	}
@@ -295,6 +303,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 
 func (r *Runtime) Close() {
 	r.closed = true
+	r.chord.Reset()
 	if r.tasks != nil {
 		r.tasks.Close()
 		r.tasks = nil
@@ -306,12 +315,16 @@ func (r *Runtime) Close() {
 }
 
 func (r *Runtime) inputState() *input.State {
+	r.chord.Clock = r.clock
+	r.chord.Leader = r.leaderKey
+	r.chord.Timeout = r.chordTimeout
 	return &input.State{
 		ModalID:       r.modalID,
 		PreviousFocus: r.PreviousFocus,
 		StagedFocus:   r.stagedFocus,
 		DragID:        r.dragID,
 		MouseDown:     r.mouseDown,
+		Chord:         &r.chord,
 	}
 }
 
@@ -474,6 +487,7 @@ func (r *Runtime) Key(e *tcell.EventKey) error {
 		Focus:          st,
 		Keymap:         r.keymap,
 		CompiledKeymap: r.compiledKeymap,
+		Chord:          &r.chord,
 		SpatialNav:     r.spatialNav,
 		CloseModal: func(id string) error {
 			r.syncWidgetContext(ctx)

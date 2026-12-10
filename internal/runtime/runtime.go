@@ -69,6 +69,10 @@ type Runtime struct {
 	actions                        *lua.LTable
 	keymap                         map[string]string
 	compiledKeymap                 *input.CompiledKeymap
+	clock                          core.Clock
+	leaderKey                      string
+	chordTimeout                   time.Duration
+	chord                          input.ChordState
 	spatialNav                     bool
 	Staged                         []widgets.Operation
 	Events                         []HostEvent
@@ -162,6 +166,67 @@ func (r *Runtime) ClipboardAdapter() terminal.Clipboard {
 		r.Clipboard = terminal.NewOSC52Clipboard(nil)
 	}
 	return r.Clipboard
+}
+
+func (r *Runtime) Now() time.Time {
+	if r != nil && r.clock != nil {
+		return r.clock.Now()
+	}
+	return time.Now()
+}
+
+func (r *Runtime) SetClock(c core.Clock) {
+	if r == nil {
+		return
+	}
+	r.clock = c
+	r.chord.Clock = c
+}
+
+func (r *Runtime) SetLeader(key string, timeout time.Duration) {
+	if r == nil {
+		return
+	}
+	r.leaderKey = key
+	r.chordTimeout = timeout
+	r.chord.Leader = key
+	r.chord.Timeout = timeout
+	r.chord.Reset()
+	r.recompileKeymap()
+}
+
+func (r *Runtime) PendingChord() string {
+	if r == nil {
+		return ""
+	}
+	return r.chord.Pending()
+}
+
+func (r *Runtime) ResetChord() {
+	if r != nil {
+		r.chord.Reset()
+	}
+}
+
+func (r *Runtime) ChordDeadline() time.Time {
+	if r == nil {
+		return time.Time{}
+	}
+	return r.chord.Deadline()
+}
+
+func (r *Runtime) ExpireChord(now time.Time) bool {
+	if r == nil {
+		return false
+	}
+	return r.chord.Expire(now)
+}
+
+func (r *Runtime) recompileKeymap() {
+	if r == nil {
+		return
+	}
+	r.compiledKeymap = input.CompileKeymapStringWithLeader(r.keymap, r.leaderKey)
 }
 
 func (r *Runtime) notifyState(key string, oldVal, newVal any) {
