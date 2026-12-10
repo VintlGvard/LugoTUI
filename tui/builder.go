@@ -12,6 +12,7 @@ type TableColumnSpec = widgets.TableColumnSpec
 type TableRow = core.TableRow
 
 type TreeItem = widgets.TreeItem
+type TreeItemSpec = core.TreeItemSpec
 
 type FileEntry = widgets.FileEntry
 
@@ -145,6 +146,10 @@ func RichTable(columns []TableColumnSpec, rows []TableRow) *Node {
 
 func Tree(items ...TreeItem) *Node {
 	return widgets.Tree(items...)
+}
+
+func RichTree(items ...TreeItemSpec) *Node {
+	return widgets.RichTree(items...)
 }
 
 func Viewport(text string, highlights ...HighlightSpan) *Node {

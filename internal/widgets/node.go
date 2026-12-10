@@ -597,14 +597,16 @@ func (n *Node) TableColumns(columns ...TableColumnSpec) *Node {
 }
 
 func (n *Node) TableRows(rows ...core.TableRow) *Node { return n.Prop("rows", rows) }
-func (n *Node) ItemHeight(h int) *Node                { return n.Prop("item_height", h) }
-func (n *Node) ShowIcons(v bool) *Node                { return n.Prop("show_icons", v) }
-func (n *Node) ShowHidden(v bool) *Node               { return n.Prop("show_hidden", v) }
-func (n *Node) CurrentDir(dir string) *Node           { return n.Prop("current_dir", dir) }
-func (n *Node) NavUp(id string) *Node                 { return n.Prop("nav_up", id) }
-func (n *Node) NavDown(id string) *Node               { return n.Prop("nav_down", id) }
-func (n *Node) NavLeft(id string) *Node               { return n.Prop("nav_left", id) }
-func (n *Node) NavRight(id string) *Node              { return n.Prop("nav_right", id) }
+
+func (n *Node) TreeItems(items ...core.TreeItemSpec) *Node { return n.Prop("items", items) }
+func (n *Node) ItemHeight(h int) *Node                     { return n.Prop("item_height", h) }
+func (n *Node) ShowIcons(v bool) *Node                     { return n.Prop("show_icons", v) }
+func (n *Node) ShowHidden(v bool) *Node                    { return n.Prop("show_hidden", v) }
+func (n *Node) CurrentDir(dir string) *Node                { return n.Prop("current_dir", dir) }
+func (n *Node) NavUp(id string) *Node                      { return n.Prop("nav_up", id) }
+func (n *Node) NavDown(id string) *Node                    { return n.Prop("nav_down", id) }
+func (n *Node) NavLeft(id string) *Node                    { return n.Prop("nav_left", id) }
+func (n *Node) NavRight(id string) *Node                   { return n.Prop("nav_right", id) }
 
 func (n *Node) Nav(up, down, left, right string) *Node {
 	if up != "" {
@@ -633,6 +635,7 @@ func (n *Node) OnChange(action string) *Node        { return n.Prop("on_change",
 func (n *Node) OnSubmit(action string) *Node        { return n.Prop("on_submit", action) }
 func (n *Node) OnSelect(action string) *Node        { return n.Prop("on_select", action) }
 func (n *Node) OnHighlight(action string) *Node     { return n.Prop("on_highlight", action) }
+func (n *Node) OnExpand(action string) *Node        { return n.Prop("on_expand", action) }
 func (n *Node) OnNavigate(action string) *Node      { return n.Prop("on_navigate", action) }
 func (n *Node) OnTimeout(action string) *Node       { return n.Prop("on_timeout", action) }
 func (n *Node) OnKey(action string) *Node           { return n.Prop("on_key", action) }
@@ -771,6 +774,16 @@ func (n *Node) OnHighlightItem(fn func(index int, value any)) *Node {
 
 func (n *Node) OnHighlightItemErr(fn func(index int, value any) error) *Node {
 	return n.onItemErr("on_highlight", fn)
+}
+
+func (n *Node) OnExpandFunc(fn any) *Node { return n.SetInlineAction("on_expand", fn) }
+
+func (n *Node) OnExpandItem(fn func(index int, value any)) *Node {
+	return n.onItem("on_expand", fn)
+}
+
+func (n *Node) OnExpandItemErr(fn func(index int, value any) error) *Node {
+	return n.onItemErr("on_expand", fn)
 }
 
 func (n *Node) OnSelectItem(fn func(index int, value any)) *Node {

@@ -11,18 +11,19 @@ import (
 type Observer func(key string, oldValue, newValue any)
 
 type CollectionState struct {
-	Query         string
-	Editing       bool
-	X             int
-	Expanded      map[string]bool
-	ExpandedVer   uint64
-	ItemsCache    any
-	ViewportCache any
-	ChoiceID      string
-	HasChoice     bool
-	DeclaredQuery string
-	Projection    any
-	Table         *TableState
+	Query              string
+	Editing            bool
+	X                  int
+	Expanded           map[string]bool
+	ExpandedVer        uint64
+	ItemsCache         any
+	ViewportCache      any
+	ChoiceID           string
+	HasChoice          bool
+	DeclaredQuery      string
+	Projection         any
+	Table              *TableState
+	TreeBeforeFilterID string
 }
 
 type TableOrder struct {

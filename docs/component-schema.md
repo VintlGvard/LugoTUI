@@ -26,5 +26,5 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `text` | primitive | false | false | text, bind, spans, wrap, selectable, copy_on_select, style, bold, dim, italic, underline, underline_style, underline_color, strikethrough, reverse, url, fg, bg |  |
 | `textarea` | editor | true | true | text, bind, placeholder, prompt, wrap, char_limit, editor_spans, line_numbers, auto_height, submit_on_enter, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
 | `timer` | primitive | true | true | duration, running, interval, subsecond, format, reset_key, on_timeout, on_change | on_timeout, on_change |
-| `tree` | collection | true | true | items, source, selected, branch_indent, show_icons, spatial_nav, on_select, on_change | on_select, on_change |
+| `tree` | collection | true | true | items, source, selected, branch_indent, open_char, close_char, show_icons, filterable, query, empty_text, spatial_nav, on_select, on_change, on_expand | on_select, on_change, on_expand |
 | `viewport` | collection | true | true | text, bind, soft_wrap, show_line_numbers, highlights, spatial_nav, on_change | on_change |

@@ -148,18 +148,6 @@ func dispatchListHighlight(ctx *widgets.Context, n *widgets.Node, item Item, que
 	return ctx.Dispatch(core.OriginWidget, n.ID, action, event)
 }
 
-func PasteListFilter(ctx *widgets.Context, n *widgets.Node, clean string) error {
-	if clean == "" {
-		return nil
-	}
-	s, c := State(ctx, n)
-	next, err := appendFilterQuery(c.Query, clean)
-	if err != nil {
-		return err
-	}
-	return changeListQuery(ctx, n, s, c, listItems(ctx, n, c), next)
-}
-
 func changeListQuery(ctx *widgets.Context, n *widgets.Node, s *state.WidgetState, c *state.CollectionState, p *listProjection, query string) error {
 	if query == c.Query {
 		return nil

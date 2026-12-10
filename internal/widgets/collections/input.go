@@ -23,6 +23,8 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		return handleListKey(ctx, n, s, c, e)
 	case "table":
 		return handleTableKey(ctx, n, s, c, e)
+	case "tree":
+		return handleTreeKey(ctx, n, s, c, e)
 	}
 	items := Items(ctx, n, c)
 	body := Body(n, widgets.ContentRect(n))
@@ -145,33 +147,6 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			s.Selected = 0
 		case 'G':
 			s.Selected = len(items) - 1
-		case 'h':
-			if n.Type == "tree" && len(items) > 0 {
-				it := items[s.Selected]
-				if it.Branch && Expanded(c, it) {
-					c.SetExpanded(it.ID, false)
-					return true, nil
-				}
-			}
-			return false, nil
-		case 'l':
-			if n.Type == "tree" && len(items) > 0 {
-				it := items[s.Selected]
-				if it.Branch && !Expanded(c, it) {
-					c.SetExpanded(it.ID, true)
-					return true, nil
-				}
-			}
-			return false, nil
-		case ' ':
-			if n.Type == "tree" && len(items) > 0 {
-				it := items[s.Selected]
-				if it.Branch {
-					c.SetExpanded(it.ID, !Expanded(c, it))
-					return true, nil
-				}
-			}
-			return false, nil
 		default:
 			return false, nil
 		}
@@ -192,33 +167,6 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 				parent = path.Dir(dir)
 			}
 			return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_navigate", ""), map[string]any{"id": n.ID, "path": parent})
-		}
-	case tcell.KeyLeft, tcell.KeyRight:
-		if n.Type == "tree" && len(items) > 0 {
-			it := items[s.Selected]
-			expanded := Expanded(c, it)
-			if e.Key() == tcell.KeyRight {
-				if it.Branch {
-					if expanded {
-						if s.Selected+1 < len(items) {
-							s.Selected++
-						}
-					} else {
-						c.SetExpanded(it.ID, true)
-					}
-				}
-			} else {
-				if it.Branch && expanded {
-					c.SetExpanded(it.ID, false)
-				} else {
-					for i := s.Selected - 1; i >= 0; i-- {
-						if items[i].Depth < it.Depth {
-							s.Selected = i
-							break
-						}
-					}
-				}
-			}
 		}
 	}
 	items = Items(ctx, n, c)
@@ -251,6 +199,8 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 		return handleListMouse(ctx, n, s, c, e)
 	case "table":
 		return handleTableMouse(ctx, n, s, c, e)
+	case "tree":
+		return handleTreeMouse(ctx, n, s, c, e)
 	}
 	x, y := e.Position()
 	body := Body(n, widgets.ContentRect(n))
@@ -286,14 +236,6 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 	}
 	oldSelected := s.Selected
 	s.Selected = index
-	if n.Type == "tree" {
-		it := items[index]
-		indent := max(0, int(widgets.Num(n, "branch_indent", 2)))
-		if it.Branch && x < body.X+it.Depth*indent+2 {
-			c.SetExpanded(it.ID, !Expanded(c, it))
-			return true, nil
-		}
-	}
 	if s.Selected != oldSelected {
 		if changeAction := widgets.Str(n, "on_change", ""); changeAction != "" {
 			if s.Selected >= 0 && s.Selected < len(items) {

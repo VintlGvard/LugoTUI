@@ -142,6 +142,9 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 	case "table":
 		paintTable(ctx, screen, n, s, c, st, cr, clip)
 		return true
+	case "tree":
+		paintTree(ctx, screen, n, s, c, st, cr, clip)
+		return true
 	case "viewport":
 		paintViewport(ctx, screen, n, s, c, st, cr, clip)
 		return true
@@ -196,20 +199,6 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 			} else {
 				label = strings.Repeat(" ", text.TextWidth(cursorPrefix)) + label
 			}
-		}
-		if n.Type == "tree" {
-			prefix := "  "
-			if it.Branch {
-				openChar := widgets.Str(n, "open_char", "▾")
-				closeChar := widgets.Str(n, "close_char", "▸")
-				if Expanded(c, it) {
-					prefix = openChar + " "
-				} else {
-					prefix = closeChar + " "
-				}
-			}
-			indent := max(0, int(widgets.Num(n, "branch_indent", 2)))
-			label = strings.Repeat(" ", indent*it.Depth) + prefix + label
 		}
 		if n.Type == "filepicker" {
 			if it.Dir {

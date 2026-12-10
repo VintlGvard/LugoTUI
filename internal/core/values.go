@@ -746,6 +746,18 @@ func cloneValue(v any, depth int) (any, error) {
 			rows[i] = cloned
 		}
 		return rows, nil
+	case TreeItemSpec:
+		return cloneValue(value.fields(), depth)
+	case []TreeItemSpec:
+		items := make([]any, len(value))
+		for i, item := range value {
+			cloned, err := cloneValue(item, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = cloned
+		}
+		return items, nil
 	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle, Layer:
 		return v, nil
 	case nil, string, bool, int, int64, float32, float64:

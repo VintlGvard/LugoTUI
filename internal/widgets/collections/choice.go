@@ -12,7 +12,7 @@ type choices struct {
 	hasEnabled bool
 }
 
-func indexChoices(items []Item) choices {
+func indexChoices(items []Item, idCapacity int) choices {
 	p := choices{items: items}
 	for i, it := range items {
 		p.hasEnabled = p.hasEnabled || !it.Header && !it.Disabled
@@ -20,7 +20,7 @@ func indexChoices(items []Item) choices {
 			continue
 		}
 		if p.byID == nil {
-			p.byID = make(map[string]int)
+			p.byID = make(map[string]int, idCapacity)
 		}
 		if _, repeated := p.byID[it.ID]; repeated {
 			p.byID[it.ID] = -1

@@ -192,7 +192,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			return ctx.Dispatch(core.OriginWidget, n.ID, onKey, keyEventPayload(n.ID, ctx.Focus, e))
 		}
 		if !widgets.Flag(n, "disabled") {
-			if e.Key() == tcell.KeyCtrlV && n.Type != "input" && n.Type != "textarea" && (n.PasteFn != nil || collections.ListFilterActive(ctx, n)) {
+			if e.Key() == tcell.KeyCtrlV && n.Type != "input" && n.Type != "textarea" && (n.PasteFn != nil || collections.FilterActive(ctx, n)) {
 				if ctx.RequestPaste != nil {
 					return ctx.RequestPaste(n.ID)
 				}
@@ -355,7 +355,7 @@ func Paste(ctx *widgets.Context, st *State, raw string) error {
 	if n != nil && !widgets.Flag(n, "disabled") && n.PasteFn != nil && n.PasteFn(raw) {
 		return nil
 	}
-	filter := collections.ListFilterActive(ctx, n)
+	filter := collections.FilterActive(ctx, n)
 	if n == nil || widgets.Flag(n, "disabled") || (n.Type != "input" && n.Type != "textarea" && !filter) {
 		return nil
 	}
@@ -380,7 +380,7 @@ func Paste(ctx *widgets.Context, st *State, raw string) error {
 		}
 	}
 	if filter {
-		return collections.PasteListFilter(ctx, n, clean.String())
+		return collections.PasteFilter(ctx, n, clean.String())
 	}
 	s := ctx.State[n.ID]
 	if s == nil || clean.Len() == 0 {

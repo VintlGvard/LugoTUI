@@ -139,7 +139,7 @@ func buildListProjection(source []any, query string) *listProjection {
 	if query != "" {
 		slices.SortStableFunc(ranks, func(a, b rankedItem) int { return cmp.Compare(a.score, b.score) })
 	}
-	return &listProjection{choices: indexChoices(orderListItems(rows, ranks, grouped)), source: source, query: query, stride: stride, count: len(rows)}
+	return &listProjection{choices: indexChoices(orderListItems(rows, ranks, grouped), 0), source: source, query: query, stride: stride, count: len(rows)}
 }
 
 func readListItem(raw any, index int) (Item, map[string]any) {

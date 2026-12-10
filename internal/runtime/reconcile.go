@@ -210,7 +210,7 @@ func (r *Runtime) validateKeymapActions() error {
 }
 
 func (r *Runtime) validateNodeActions(n *widgets.Node) error {
-	for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_select", "on_highlight", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
+	for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_select", "on_highlight", "on_expand", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
 		if action := widgets.Str(n, key, ""); action != "" && !r.hasAction(action) {
 			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: errors.New("unknown action: " + action)}
 		}

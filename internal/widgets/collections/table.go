@@ -197,7 +197,7 @@ func tableItems(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState)
 	} else {
 		data = buildTableData(rows, cols, sortLabels)
 	}
-	p := &tableProjection{choices: indexChoices(sortTableRows(data.items, order)), data: data, order: order, width: -1}
+	p := &tableProjection{choices: indexChoices(sortTableRows(data.items, order), 0), data: data, order: order, width: -1}
 	if old != nil && old.data == data {
 		p.width, p.spans, p.totalWidth = old.width, old.spans, old.totalWidth
 	}

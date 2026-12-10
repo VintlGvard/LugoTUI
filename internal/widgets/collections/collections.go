@@ -29,13 +29,18 @@ func State(ctx *widgets.Context, n *widgets.Node) (*state.WidgetState, *state.Co
 	if s.Collection == nil {
 		query := widgets.Str(n, "query", "")
 		s.Collection = &state.CollectionState{Query: query, DeclaredQuery: query}
-	} else if n.Type == "list" {
+	} else if n.Type == "list" || n.Type == "tree" {
 		c := s.Collection
 		if query := widgets.Str(n, "query", ""); query != c.DeclaredQuery {
-			c.DeclaredQuery, c.Query = query, query
-			p := listItems(ctx, n, c)
-			p.choose(s, c, matchOrFirst(p.choices, c.ChoiceID))
-			s.Scroll = 0
+			c.DeclaredQuery = query
+			if n.Type == "tree" {
+				setTreeQuery(ctx, n, s, c, query)
+			} else {
+				c.Query = query
+				p := listItems(ctx, n, c)
+				p.choose(s, c, matchOrFirst(p.choices, c.ChoiceID))
+				s.Scroll = 0
+			}
 		}
 	}
 	return s, s.Collection
@@ -84,14 +89,22 @@ func validateNodeProps(n *widgets.Node) error {
 			return fmt.Errorf("%s requires viewport", k)
 		}
 	}
-	for _, k := range []string{"open_char", "close_char", "branch_indent"} {
+	for _, k := range []string{"open_char", "close_char", "branch_indent", "on_expand"} {
 		if _, ok := n.Props[k]; ok && n.Type != "tree" {
 			return fmt.Errorf("%s requires tree", k)
 		}
 	}
-	for _, k := range []string{"allowed_extensions", "file_allowed", "dir_allowed", "show_size", "show_permissions", "show_hidden", "current_dir", "path", "show_icons", "on_navigate"} {
+	for _, k := range []string{"allowed_extensions", "file_allowed", "dir_allowed", "show_size", "show_permissions", "show_hidden", "current_dir", "path", "on_navigate"} {
 		if _, ok := n.Props[k]; ok && n.Type != "filepicker" {
 			return fmt.Errorf("%s requires filepicker", k)
+		}
+	}
+	if v, ok := n.Props["show_icons"]; ok {
+		if n.Type != "filepicker" && n.Type != "tree" {
+			return fmt.Errorf("show_icons requires filepicker or tree")
+		}
+		if _, ok := v.(bool); !ok {
+			return fmt.Errorf("show_icons must be boolean")
 		}
 	}
 	for _, k := range []string{"filterable", "query", "page_size", "show_title", "show_status", "show_help", "show_pagination", "multi_select", "item_height"} {
@@ -174,63 +187,7 @@ func Validate(n *widgets.Node) error {
 			}
 		}
 	case "tree":
-		for _, k := range []string{"open_char", "close_char"} {
-			if v, ok := n.Props[k]; ok {
-				s, ok := v.(string)
-				if !ok || len(s) > 16 || strings.ContainsAny(s, "\r\n\t") {
-					return fmt.Errorf("%s must be a short single-line string", k)
-				}
-			}
-		}
-		if v, ok := n.Props["branch_indent"]; ok {
-			f, ok := core.FloatVal(v)
-			if !ok || !core.Finite(f) || f < 0 || f > 32 || math.Trunc(f) != f {
-				return fmt.Errorf("branch_indent must be an integer between 0 and 32")
-			}
-		}
-		count := 0
-		ids := map[string]bool{}
-		var walk func(any, int) error
-		walk = func(v any, depth int) error {
-			if depth > 32 {
-				return fmt.Errorf("tree nesting exceeds 32")
-			}
-			a, ok := Array(v)
-			if !ok {
-				return fmt.Errorf("tree items must be an array")
-			}
-			for _, v := range a {
-				count++
-				if count > 10000 {
-					return fmt.Errorf("tree exceeds 10000 items")
-				}
-				m, ok := v.(map[string]any)
-				if !ok {
-					return fmt.Errorf("tree item must be an object")
-				}
-				if err := checkKeys(m, "id", "text", "children", "expanded"); err != nil {
-					return err
-				}
-				id, ok := m["id"].(string)
-				if !ok || id == "" || ids[id] {
-					return fmt.Errorf("tree item id must be unique nonempty string")
-				}
-				ids[id] = true
-				if _, ok := m["text"].(string); !ok {
-					return fmt.Errorf("tree text must be string")
-				}
-				if v, ok := m["expanded"]; ok {
-					if _, ok := v.(bool); !ok {
-						return fmt.Errorf("tree expanded must be boolean")
-					}
-				}
-				if err := walk(m["children"], depth+1); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		return walk(n.Props["items"], 0)
+		return validateTree(n)
 	default:
 		a, ok := Array(n.Props["items"])
 		if !ok {
@@ -361,6 +318,8 @@ func Items(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState) []It
 		return listItems(ctx, n, c).items
 	case "table":
 		return tableItems(ctx, n, c).items
+	case "tree":
+		return treeItems(ctx, n, c).items
 	}
 	showHidden := widgets.Flag(n, "show_hidden")
 	if c != nil {
@@ -392,35 +351,6 @@ func Items(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState) []It
 func buildItems(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState, showHidden bool) []Item {
 	values := ctx.Items(n)
 	out := []Item{}
-	if n.Type == "tree" {
-		index := 0
-		var walk func([]any, int)
-		walk = func(a []any, depth int) {
-			if depth > 32 || index > 10000 {
-				return
-			}
-			for _, v := range a {
-				m, ok := v.(map[string]any)
-				if !ok {
-					continue
-				}
-				index++
-				txt, _ := m["text"].(string)
-				id, _ := m["id"].(string)
-				kids, _ := Array(m["children"])
-				out = append(out, Item{Text: txt, ID: id, Value: v, Index: index, Depth: depth, Branch: len(kids) > 0})
-				expanded, exists := c.Expanded[id]
-				if !exists {
-					expanded, _ = m["expanded"].(bool)
-				}
-				if expanded {
-					walk(kids, depth+1)
-				}
-			}
-		}
-		walk(values, 0)
-		return out
-	}
 	for i, v := range values {
 		txt, description := Label(v)
 		it := Item{Text: txt, Description: description, Value: v, Index: i + 1}
@@ -489,6 +419,9 @@ func Body(n *widgets.Node, cr core.Rect) core.Rect {
 	if n.Type == "list" {
 		return listRegions(n, cr).body
 	}
+	if n.Type == "tree" {
+		return treeBody(n, cr)
+	}
 	if n.Type == "table" {
 		if Option(n, "show_header", true) {
 			cr.Y++
@@ -536,15 +469,6 @@ func Reveal(s *state.WidgetState, count, page int) {
 		s.Scroll = s.Selected - page + 1
 	}
 	s.Scroll = max(0, min(s.Scroll, max(0, count-page)))
-}
-
-func Expanded(c *state.CollectionState, it Item) bool {
-	v, ok := c.Expanded[it.ID]
-	if !ok {
-		m, _ := it.Value.(map[string]any)
-		v, _ = m["expanded"].(bool)
-	}
-	return v
 }
 
 func FileAllowed(n *widgets.Node, it Item) bool {

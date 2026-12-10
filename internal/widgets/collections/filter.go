@@ -16,8 +16,14 @@ func isEditingFilter(ctx *widgets.Context, n *widgets.Node) bool {
 	return s != nil && s.Collection != nil && s.Collection.Editing
 }
 
-func ListFilterActive(ctx *widgets.Context, n *widgets.Node) bool {
-	return n != nil && n.Type == "list" && (widgets.Flag(n, "always_filter") || widgets.Flag(n, "filterable") && isEditingFilter(ctx, n))
+func FilterActive(ctx *widgets.Context, n *widgets.Node) bool {
+	if n == nil {
+		return false
+	}
+	if n.Type == "list" && widgets.Flag(n, "always_filter") {
+		return true
+	}
+	return (n.Type == "list" || n.Type == "tree") && widgets.Flag(n, "filterable") && isEditingFilter(ctx, n)
 }
 
 func CapturesFilterKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) bool {
@@ -28,18 +34,37 @@ func CapturesFilterKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey)
 		case tcell.KeyRune:
 			return e.Modifiers()&(tcell.ModCtrl|tcell.ModAlt|tcell.ModMeta) == 0 && unicode.IsPrint(e.Rune())
 		case tcell.KeyEscape:
-			s := ctx.State[n.ID]
-			if s != nil && s.Collection != nil {
-				return s.Collection.Query != ""
-			}
-			return widgets.Str(n, "query", "") != ""
+			return hasFilterQuery(ctx, n)
 		}
 		return false
 	}
-	if n.Type == "list" {
-		return ListFilterActive(ctx, n) && e.Key() != tcell.KeyCtrlV
+	if n.Type == "tree" && widgets.Flag(n, "filterable") && e.Key() == tcell.KeyEscape && hasFilterQuery(ctx, n) {
+		return true
 	}
-	return (n.Type == "filepicker" || n.Type == "tree") && isEditingFilter(ctx, n)
+	return FilterActive(ctx, n) && e.Key() != tcell.KeyCtrlV || n.Type == "filepicker" && isEditingFilter(ctx, n)
+}
+
+func hasFilterQuery(ctx *widgets.Context, n *widgets.Node) bool {
+	if s := ctx.State[n.ID]; s != nil && s.Collection != nil {
+		return s.Collection.Query != ""
+	}
+	return widgets.Str(n, "query", "") != ""
+}
+
+func PasteFilter(ctx *widgets.Context, n *widgets.Node, clean string) error {
+	if clean == "" {
+		return nil
+	}
+	s, c := State(ctx, n)
+	next, err := appendFilterQuery(c.Query, clean)
+	if err != nil {
+		return err
+	}
+	if n.Type == "tree" {
+		setTreeQuery(ctx, n, s, c, next)
+		return nil
+	}
+	return changeListQuery(ctx, n, s, c, listItems(ctx, n, c), next)
 }
 
 func editFilterQuery(query string, e *tcell.EventKey) (string, error) {

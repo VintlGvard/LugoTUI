@@ -378,6 +378,10 @@ func Tree(items ...TreeItem) *Node {
 	return NewNode("tree").Prop("items", raw)
 }
 
+func RichTree(items ...core.TreeItemSpec) *Node {
+	return NewNode("tree").TreeItems(items...)
+}
+
 func Viewport(content string, highlights ...HighlightSpan) *Node {
 	hl := make([]any, len(highlights))
 	for i, h := range highlights {

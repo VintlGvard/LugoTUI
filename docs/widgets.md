@@ -294,7 +294,7 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
-- **`ui.tree`:** Hierarchical tree widget with nested `{ id, text, children, expanded }` items, Vim/arrow key navigation, `on_select`, and `on_change`.
+- **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).
 - **`ui.list`:** Plain or grouped list with [rich items, fuzzy filtering and status messages](#rich-list).
 - **`ui.viewport`:** Scrollable text view with Vim bindings (`j` / `k`, `d` / `u`, `g` / `G`, `h` / `l`). Supports `soft_wrap` and `show_line_numbers`.
 
@@ -343,6 +343,25 @@ ui.table {
 - `SortColumn` / `sort_column` is one-based (`0` for source order); `SortDesc(true)` / `sort_desc` sets descending order. `Sortable(true)` / `sortable` lets users sort by clicking a header, toggle direction with `s`, or switch columns with `Alt+Left`/`Alt+Right`. Sorting compares Unicode lowercase text, not numbers; equal keys retain source order in either direction. Arrow keys or `j`/`k` navigate rows; `Left`/`Right` or a horizontal wheel scroll the columns. `‹`/`›` indicate hidden columns. `EmptyText` / `empty_text` replaces the default `No rows`.
 - Prefer unique IDs in row objects, including rows supplied by `Source(key)` / `source` (Go `[]tui.TableRow` or Lua row objects). A highlighted ID survives sorting and data replacement; Enter does not submit a different row if that ID is temporarily missing. For `MultiSelect(true)` / `multi_select`, Space, Ctrl-click or a click in the mark gutter toggles a row mark without activating it. The separate marks survive reorder by ID; rows without IDs keep marks only for the same source array.
 - `on_select` (Enter or ordinary row click) and `on_change` (highlight movement) keep the original one-based source `index` and raw row `value`, adding `row_id` for ID rows. With multiple selection they also provide `selected_ids` and `selected_indices` for marked rows present in the current source, in source order. The highlight is independent of the marks.
+
+#### Tree
+
+```go
+tui.RichTree(tui.TreeItemSpec{ID: "logs", Text: "Logs", Lazy: true, Icon: "📁"}).
+    SetID("browser").Source("branches").Filterable(true).OnExpand("load_children")
+```
+
+```lua
+ui.tree {
+  id = "browser", source = "branches", filterable = true, on_expand = "load_children",
+  items = {{id = "logs", text = "Logs", lazy = true, icon = "📁"}}
+}
+```
+
+- IDs must be unique across the whole tree. An item's `expanded` sets its initial expansion; after user input the explicit expansion and highlight are retained by ID across source replacements. A temporarily absent highlighted node cannot activate another node. Go `Tree(...TreeItem)` is unchanged. Use `RichTree` / `.TreeItems` for inline items or `[]tui.TreeItemSpec` as model data with `Source(key)`; Lua uses nested item objects with `children`. `ShowIcons(false)` / `show_icons = false` hides item icons without hiding disclosure glyphs. `open_char`, `close_char` and `branch_indent` configure the disclosure and indentation.
+- Right expands a branch or enters its first visible child; Left collapses or moves to the parent. Space and a click on the disclosure toggle expansion. Up/Down or `j`/`k` move the highlight; Enter or a label click activates. `on_select`, `on_change` and `on_expand` receive `{id, item_id, index, value}`: `id` is the widget ID, `index` is one-based in visible preorder, `value` is the item object.
+- `OnExpand` / `on_expand` runs only when the user opens a `lazy` item that has no children. A successful request is issued once per opening, even if children are still pending. A failed action leaves the branch closed so the user can retry. A lazy placeholder without children starts closed even with `expanded = true`. An action can add children by updating the model source with the same parent ID (Go `Set`, Lua `ui.set`). Use existing tasks for asynchronous work; filtering, redraw and resize never request data. Go also provides `OnExpandItem` and `OnExpandItemErr` callbacks.
+- With `Filterable(true)` / `filterable`, `/` or a click in the query row starts editing. Enter ends editing; Escape clears the query. Matching is case-insensitive and retains ancestors of matching labels, including paths through collapsed nodes. These temporary paths do not change retained expansion; clearing the query restores the previous highlight unless the user navigated the results or clicked a node. `EmptyText` / `empty_text` replaces `No nodes` for an empty tree or no matches. Malformed model data renders `Invalid tree data` and cannot activate rows.
 
 ### Motion & Indicators
 - **`ui.cursor`:** Configurable blinking, static, or hidden cursor modes with customizable blink rates.

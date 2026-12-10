@@ -61,6 +61,7 @@ type (
 	TableRow                  = tui.TableRow
 	ListItem                  = tui.ListItem
 	TreeItem                  = tui.TreeItem
+	TreeItemSpec              = tui.TreeItemSpec
 	FileEntry                 = tui.FileEntry
 	HelpBinding               = tui.HelpBinding
 	HighlightSpan             = tui.HighlightSpan
@@ -264,6 +265,7 @@ var (
 	RichTable        = tui.RichTable
 	Table            = tui.Table
 	Tree             = tui.Tree
+	RichTree         = tui.RichTree
 	Viewport         = tui.Viewport
 	Filepicker       = tui.Filepicker
 	Spinner          = tui.Spinner
