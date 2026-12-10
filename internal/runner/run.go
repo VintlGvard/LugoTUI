@@ -826,6 +826,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}
 		if redraw || called || (!pendingDraw && (revision != r.Revision || focus != r.Focus || hovered != r.HoveredID())) || previousDiagnostic != diagnostic {
 			clearDrawTimer()
+			session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
 			drawRuntime(options, screen, r, diagnostic)
 			lastDraw = time.Now()
 		}

@@ -38,6 +38,12 @@ func (s *mouseModeSpyScreen) lastMode() tcell.MouseFlags {
 	return s.modes[len(s.modes)-1]
 }
 
+func (s *mouseModeSpyScreen) modesSnapshot() []tcell.MouseFlags {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]tcell.MouseFlags(nil), s.modes...)
+}
+
 func (s *mouseModeSpyScreen) hadMotion() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -71,7 +77,7 @@ func TestHoverStyleAndDynamicMotionGating(t *testing.T) {
 		t.Fatal(err)
 	}
 	if staticSpy.hadMotion() {
-		t.Fatalf("idle static UI without hover/mouse listeners must NOT enable MouseMotionEvents: modes=%v", staticSpy.modes)
+		t.Fatalf("idle static UI without hover/mouse listeners must NOT enable MouseMotionEvents: modes=%v", staticSpy.modesSnapshot())
 	}
 
 	dynSpy := &mouseModeSpyScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
@@ -114,7 +120,7 @@ func TestHoverStyleAndDynamicMotionGating(t *testing.T) {
 	}
 	<-drawnCh
 	if dynSpy.lastMode()&tcell.MouseMotionEvents == 0 {
-		t.Fatalf("expected MouseMotionEvents enabled once hoverable node mounted, modes=%v", dynSpy.modes)
+		t.Fatalf("expected MouseMotionEvents enabled once hoverable node mounted, modes=%v", dynSpy.modesSnapshot())
 	}
 
 	dynSpy.PostEventWait(tcell.NewEventMouse(1, 1, tcell.ButtonNone, tcell.ModNone))
@@ -138,7 +144,7 @@ func TestHoverStyleAndDynamicMotionGating(t *testing.T) {
 	}
 	<-drawnCh
 	if dynSpy.lastMode()&tcell.MouseMotionEvents != 0 {
-		t.Fatalf("expected MouseMotionEvents disabled after hoverable node unmounted, modes=%v", dynSpy.modes)
+		t.Fatalf("expected MouseMotionEvents disabled after hoverable node unmounted, modes=%v", dynSpy.modesSnapshot())
 	}
 
 	pDyn.Quit()
