@@ -128,6 +128,7 @@ func TestPilotVirtualClockTimerSpinnerDebounceIdleAndChords(t *testing.T) {
 	waitUntil(t, pilot, "expected debounced task fired after total 300ms", func() bool {
 		return debouncedCount.Load() == 1
 	})
+	pilot.Drain()
 	pilot.AssertContains("Debounced=ok")
 
 	idleDraws := pilot.DrawCount()

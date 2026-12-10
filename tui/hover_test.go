@@ -110,6 +110,12 @@ func TestHoverStyleAndDynamicMotionGating(t *testing.T) {
 		}),
 	)
 	go func() { errCh <- pDyn.Run() }()
+	defer func() {
+		pDyn.Quit()
+		if err := <-errCh; err != nil {
+			t.Error(err)
+		}
+	}()
 	<-drawnCh
 	if dynSpy.lastMode()&tcell.MouseMotionEvents != 0 {
 		t.Fatalf("expected MouseDragEvents before hoverable node mounts, got %v", dynSpy.lastMode())
@@ -118,7 +124,9 @@ func TestHoverStyleAndDynamicMotionGating(t *testing.T) {
 	if err := pDyn.Send("toggle", nil); err != nil {
 		t.Fatal(err)
 	}
-	<-drawnCh
+	if err := pDyn.Sync(); err != nil {
+		t.Fatal(err)
+	}
 	if dynSpy.lastMode()&tcell.MouseMotionEvents == 0 {
 		t.Fatalf("expected MouseMotionEvents enabled once hoverable node mounted, modes=%v", dynSpy.modesSnapshot())
 	}
@@ -142,13 +150,10 @@ func TestHoverStyleAndDynamicMotionGating(t *testing.T) {
 	if err := pDyn.Send("toggle", nil); err != nil {
 		t.Fatal(err)
 	}
-	<-drawnCh
+	if err := pDyn.Sync(); err != nil {
+		t.Fatal(err)
+	}
 	if dynSpy.lastMode()&tcell.MouseMotionEvents != 0 {
 		t.Fatalf("expected MouseMotionEvents disabled after hoverable node unmounted, modes=%v", dynSpy.modesSnapshot())
-	}
-
-	pDyn.Quit()
-	if err := <-errCh; err != nil {
-		t.Fatal(err)
 	}
 }

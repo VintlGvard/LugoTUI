@@ -21,6 +21,7 @@ type suspendSpyScreen struct {
 	mu          sync.Mutex
 	events      []string
 	activePumps atomic.Int32
+	pumpStarted chan struct{}
 }
 
 func (s *suspendSpyScreen) record(ev string) {
@@ -38,11 +39,26 @@ func (s *suspendSpyScreen) snapshotEvents() []string {
 func (s *suspendSpyScreen) ChannelEvents(ch chan<- tcell.Event, quit <-chan struct{}) {
 	s.activePumps.Add(1)
 	s.record("pump_start")
+	select {
+	case s.pumpStarted <- struct{}{}:
+	default:
+	}
 	defer func() {
 		s.activePumps.Add(-1)
 		s.record("pump_stop")
 	}()
 	s.SimulationScreen.ChannelEvents(ch, quit)
+}
+
+func (s *suspendSpyScreen) waitForPump(t *testing.T) {
+	t.Helper()
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-s.pumpStarted:
+	case <-timer.C:
+		t.Fatal("input pump did not start")
+	}
 }
 
 func (s *suspendSpyScreen) DisableMouse() {
@@ -81,7 +97,7 @@ func (s *suspendSpyScreen) Sync() {
 }
 
 func TestProgramSuspendOrderErrorsPanicCancelAndRepeated(t *testing.T) {
-	spy := &suspendSpyScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
+	spy := &suspendSpyScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8"), pumpStarted: make(chan struct{}, 1)}
 	if err := spy.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -118,6 +134,7 @@ func TestProgramSuspendOrderErrorsPanicCancelAndRepeated(t *testing.T) {
 		<-errCh
 	}()
 	<-drawnCh
+	spy.waitForPump(t)
 
 	var pumpsDuringFn int32
 	if err := p.Suspend(func() error {
@@ -132,6 +149,7 @@ func TestProgramSuspendOrderErrorsPanicCancelAndRepeated(t *testing.T) {
 		t.Fatalf("expected ChannelEvents pump stopped during Suspend, active=%d", pumpsDuringFn)
 	}
 	<-drawnCh
+	spy.waitForPump(t)
 
 	trace := strings.Join(spy.snapshotEvents(), ",")
 	wantSeq := []string{"pump_stop", "disable_mouse", "disable_paste", "suspend", "child_work", "resume", "enable_mouse", "enable_paste", "sync", "pump_start"}
