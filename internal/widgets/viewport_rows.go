@@ -1,0 +1,82 @@
+package widgets
+
+import (
+	"strings"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
+)
+
+func (p *ViewportProjection) ASCII(row ViewportRow) (string, bool) {
+	line := p.doc.lines[row.Line]
+	if line.shaped != nil {
+		return "", false
+	}
+	return p.doc.source[line.start+row.Span.Start : line.start+row.Span.End], true
+}
+
+func (p *ViewportProjection) Glyph(row ViewportRow, i int) (string, int) {
+	line := p.doc.lines[row.Line]
+	if line.shaped != nil {
+		return line.shaped.clusters[i], line.shaped.geometry.Column(i, i+1)
+	}
+	return p.doc.source[line.start+i : line.start+i+1], 1
+}
+
+func (p *ViewportProjection) GlyphIndex(row ViewportRow, i int) int {
+	return p.doc.lines[row.Line].first + i
+}
+
+func (p *ViewportProjection) Column(row ViewportRow, i int) int {
+	line := p.doc.lines[row.Line]
+	if line.shaped != nil {
+		return line.shaped.geometry.Column(row.Span.Start, i)
+	}
+	return i - row.Span.Start
+}
+
+func (p *ViewportProjection) VisibleColumns(row ViewportRow, left, right int) (int, int) {
+	line := p.doc.lines[row.Line]
+	if line.shaped != nil {
+		return line.shaped.geometry.VisibleColumns(row.Span, left, right)
+	}
+	return row.Span.Start + min(row.Span.End-row.Span.Start, max(0, left)),
+		row.Span.Start + min(row.Span.End-row.Span.Start, max(0, right))
+}
+
+func (p *ViewportProjection) PositionAt(body core.Rect, st *state.WidgetState, x, y int) core.TextPos {
+	index := st.Scroll + min(body.H-1, max(0, y-body.Y))
+	if index >= p.Len() {
+		last := p.Row(p.Len() - 1)
+		return core.TextPos{Line: last.Line, Col: last.Span.End}
+	}
+	row := p.Row(max(0, index))
+	column := max(0, min(body.W, x-body.X)) + st.ScrollX
+	line := p.doc.lines[row.Line]
+	if line.shaped != nil {
+		return core.TextPos{Line: row.Line, Col: line.shaped.geometry.ClusterAt(row.Span, column)}
+	}
+	return core.TextPos{Line: row.Line, Col: min(row.Span.End, row.Span.Start+column)}
+}
+
+func (p *ViewportProjection) CopyText(r core.TextRange) string {
+	start, end := r.Normalized()
+	from, to := p.byteOffset(start), p.byteOffset(end)
+	if to <= from {
+		return ""
+	}
+	return strings.ReplaceAll(p.doc.source[from:to], "\r\n", "\n")
+}
+
+func (p *ViewportProjection) byteOffset(pos core.TextPos) int {
+	line := p.doc.lines[min(len(p.doc.lines)-1, max(0, pos.Line))]
+	col := min(line.count(), max(0, pos.Col))
+	if line.shaped == nil {
+		return line.start + col
+	}
+	offset := line.start
+	for _, cluster := range line.shaped.clusters[:col] {
+		offset += len(cluster)
+	}
+	return offset
+}

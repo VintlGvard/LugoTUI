@@ -114,6 +114,10 @@ func ChildViewport(n *Node) core.Rect {
 	return rect
 }
 
+func ScrollTarget(n *Node) bool {
+	return n != nil && (n.Type == "scroll" || n.Type == "viewport")
+}
+
 func (n *Node) StickyBottom(v bool) *Node  { return n.Prop("sticky_bottom", v) }
 func (n *Node) ShowScrollbar(v bool) *Node { return n.Prop("show_scrollbar", v) }
 func (n *Node) ScrollX(x int) *Node        { return n.Prop("scroll_x", x) }

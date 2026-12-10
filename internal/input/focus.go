@@ -328,6 +328,7 @@ func ReconcileTextSelection(ctx *widgets.Context, st *State) {
 	if ctx.ValidTextSelection(n) {
 		overlays := widgets.ResolveOverlayIndex(ctx)
 		if overlays.InScope(n) && overlays.IsMouseReachable(n) {
+			ctx.AdvanceTextSelectionSource(n)
 			return
 		}
 	}

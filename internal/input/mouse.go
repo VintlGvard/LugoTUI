@@ -279,10 +279,7 @@ func ensureClipboard(ctx *widgets.Context) terminal.Clipboard {
 }
 
 func copySelectedNodeText(ctx *widgets.Context, n *widgets.Node) error {
-	if ctx.Selection.Empty() || !ctx.ValidTextSelection(n) {
-		return nil
-	}
-	txt := widgets.ExtractSelectedText(n, ctx.Text(n), layout.ContentRect(n), ctx.Selection.Range)
+	txt := ctx.SelectedNodeText(n)
 	if txt == "" {
 		return nil
 	}
@@ -352,7 +349,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			return hoverErr
 		}
 		if ev.Button == core.MouseLeft {
-			ctx.Selection.Range.Focus = widgets.TextPositionAt(dragNode, ctx.Text(dragNode), layout.ContentRect(dragNode), x, y)
+			ctx.Selection.Range.Focus = ctx.TextSelectionPosition(dragNode, x, y)
 		}
 		if ev.Action == core.MouseRelease {
 			st.Selecting = false
@@ -441,14 +438,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 
 	if leftPressed {
 		ctx.ClearTextSelection()
-		if allowFocus && hit.Type == "text" && widgets.Flag(hit, "selectable") && !widgets.Flag(hit, "disabled") && !widgets.IsSensitiveNode(hit) && hit.ID != "" {
-			pos := widgets.TextPositionAt(hit, ctx.Text(hit), layout.ContentRect(hit), x, y)
-			ctx.Selection = core.SelectionState{
-				NodeID:   hit.ID,
-				Revision: ctx.Revision,
-				Range:    core.TextRange{Anchor: pos, Focus: pos},
-				Active:   true,
-			}
+		if allowFocus && ctx.StartTextSelectionAt(hit, x, y) {
 			if st != nil {
 				st.DragID = hit.ID
 				st.Selecting = true

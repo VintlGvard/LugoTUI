@@ -296,7 +296,15 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).
 - **`ui.list`:** Plain or grouped list with [rich items, fuzzy filtering and status messages](#rich-list).
-- **`ui.viewport`:** Scrollable text view with Vim bindings (`j` / `k`, `d` / `u`, `g` / `G`, `h` / `l`). Supports `soft_wrap` and `show_line_numbers`.
+- **`ui.viewport`:** Scrollable text view with Vim bindings (`j` / `k`, `d` / `u`, `g` / `G`, `h` / `l`). Supports `soft_wrap`, `show_line_numbers`, and `highlights`.
+
+### Viewport
+
+`Viewport(text, highlights...)` and `ui.viewport` share the same behavior. Bind `text` to a model string to stream content. `HighlightSpan{Start, End}` (Lua `{start=..., ["end"]=...}`) is a one-based, inclusive range of grapheme clusters, counting hard newlines as one cluster. Highlights reverse the inherited widget style. Line numbers count hard lines, not wrapped rows.
+
+`StickyBottom(true)` / `sticky_bottom=true` starts at the end and follows appends while at the end. Scrolling up pauses following; reaching the end resumes it. Reflow preserves the logical line and grapheme at the top, to the nearest wrapped row, while reading above the end. `ShowScrollbar(true)` / `show_scrollbar=true` reserves a vertical rail; Lua or `.Prop("show_scrollbar", "auto")` reserves it only when needed. Main-body scroll works with keyboard and mouse; clicking the rail jumps to a relative position. `ScrollX(n)` / `scroll_x=n` sets the initial horizontal offset in cells when unwrapped. The existing `ScrollTo`, `ScrollToBottom`, and `IsAtBottom` methods (Lua `ui.scroll_to`, `ui.scroll_to_bottom`, `ui.is_at_bottom`) accept a Viewport ID.
+
+Mouse drag selects text by default; use `Selectable(false)` / `selectable=false` to opt out. `CopyOnSelect(true)` / `copy_on_select=true` copies on release; `Ctrl+C` copies through the configured clipboard when not reserved by the application. Copies preserve graphemes and hard line breaks (CRLF becomes LF), not soft wraps. Resize keeps the logical selection. Replacing content clears it; appends keep ranges on unchanged lines. Plain `Text` still requires opt-in selection.
 
 #### Rich List
 

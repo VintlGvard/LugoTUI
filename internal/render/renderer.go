@@ -223,8 +223,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			return
 		}
 		def, _ := widgets.DefaultRegistry().Lookup(n.Type)
-		handled := def.Paint != nil
-		if handled {
+		handled := n.Type == "viewport" || def.Paint != nil
+		if n.Type == "viewport" {
+			paintViewport(ctx, cb, n, ws, st, clip)
+		} else if handled {
 			if !ctx.Selection.Empty() && ctx.ValidTextSelection(n) {
 				widgets.PaintTextWithSelection(target, n, ctx.Text(n), st, resolveSelectionStyle(st, ctx.Theme, cap), ctx.Selection.Range, cr, clip)
 			} else {

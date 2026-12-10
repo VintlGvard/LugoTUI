@@ -506,8 +506,8 @@ func (r *Runtime) CopySelection() (string, error) {
 		return "", nil
 	}
 	n := r.Nodes[r.selection.NodeID]
-	ctx := widgets.Context{Data: r.Data}
-	txt := widgets.ExtractSelectedText(n, ctx.Text(n), layout.ContentRect(n), r.selection.Range)
+	ctx := r.visualContext()
+	txt := ctx.SelectedNodeText(n)
 	if txt == "" {
 		return "", nil
 	}

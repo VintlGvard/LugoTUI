@@ -31,9 +31,28 @@ func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {
 			}
 		}
 	}
+	if n.Type == "viewport" && states[n.ID] != nil {
+		applyViewportScroll(n, states[n.ID])
+	}
 	for _, c := range n.Children {
 		ApplyScroll(c, states)
 	}
+}
+
+func applyViewportScroll(n *widgets.Node, st *state.WidgetState) {
+	cr := widgets.ContentRect(n)
+	old := widgets.CachedViewport(st)
+	p := widgets.PrepareViewport(n, st, cr.W, cr.H)
+	n.Cache.ScrollExtent, n.Cache.ScrollExtentX = p.Len(), p.Width()
+	if box := st.ScrollBox; box != nil && box.Measured && box.Pending == nil && !followsBottom(n, st) {
+		st.Scroll = p.RetainAnchor(old, st.Scroll)
+	}
+	applyScrollOffset(n, st, widgets.ViewportBody(n, p))
+}
+
+func followsBottom(n *widgets.Node, st *state.WidgetState) bool {
+	box := st.ScrollBox
+	return widgets.Flag(n, "sticky_bottom") && (!box.Measured || box.Following && st.Scroll == box.MaxY)
 }
 
 func translateScroll(n *widgets.Node, parentClip core.Rect, x, y int) {
@@ -69,7 +88,7 @@ func applyScrollOffset(n *widgets.Node, st *state.WidgetState, viewport core.Rec
 			st.Scroll = maxY
 		}
 		box.Pending = nil
-	} else if widgets.Flag(n, "sticky_bottom") && (!box.Measured || box.Following && st.Scroll == box.MaxY) {
+	} else if followsBottom(n, st) {
 		st.Scroll = maxY
 	}
 	st.Scroll = min(maxY, max(0, st.Scroll))
@@ -82,6 +101,7 @@ func MoveScroll(st *state.WidgetState, x, y int) bool {
 	oldX, oldY := st.ScrollX, st.Scroll
 	switch box := st.ScrollBox; {
 	case box == nil || !box.Measured:
+		st.ScrollX = max(0, x)
 		st.Scroll = max(0, y)
 	default:
 		st.ScrollX = min(box.MaxX, max(0, x))
@@ -89,4 +109,14 @@ func MoveScroll(st *state.WidgetState, x, y int) bool {
 		box.Following = st.Scroll == box.MaxY
 	}
 	return oldX != st.ScrollX || oldY != st.Scroll
+}
+
+func JumpScrollbar(n *widgets.Node, st *state.WidgetState, x, y int) bool {
+	cr := widgets.ContentRect(n)
+	if !n.Cache.Scrollbar || cr.W < 1 || x != cr.X+cr.W-1 || y < cr.Y || y >= cr.Y+cr.H || st.ScrollBox == nil {
+		return false
+	}
+	offset := int(int64(y-cr.Y) * int64(st.ScrollBox.MaxY) / int64(max(1, cr.H-1)))
+	MoveScroll(st, st.ScrollX, offset)
+	return true
 }

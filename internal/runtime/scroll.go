@@ -6,6 +6,7 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
+	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
 type scrollRequest struct {
@@ -59,7 +60,7 @@ func (r *Runtime) requestScroll(id string, intent state.ScrollIntent) error {
 
 func (r *Runtime) applyScrollRequest(request scrollRequest) error {
 	node, st := r.Nodes[request.id], r.State[request.id]
-	if node == nil || node.Type != "scroll" || st == nil {
+	if !widgets.ScrollTarget(node) || st == nil {
 		return fmt.Errorf("scroll target %q is not a scroll container", request.id)
 	}
 	if r.inAction {

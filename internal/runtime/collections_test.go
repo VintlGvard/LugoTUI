@@ -335,12 +335,14 @@ func BenchmarkCollectionItemsCached(b *testing.B) {
 }
 
 func BenchmarkViewportCachedLines(b *testing.B) {
-	c := &state.CollectionState{}
-	text := strings.Repeat("hello world line\n", 200)
+	n := widgets.Viewport("").SoftWrap(true)
+	n.Cache.LastPropText = strings.Repeat("hello world line\n", 200)
+	s := &state.WidgetState{}
+	widgets.PrepareViewport(n, s, 40, 24)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_ = collections.CachedViewportLines(c, text, 40, true)
+		_ = widgets.PrepareViewport(n, s, 40, 24)
 	}
 }
 

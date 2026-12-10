@@ -25,6 +25,8 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		return handleTableKey(ctx, n, s, c, e)
 	case "tree":
 		return handleTreeKey(ctx, n, s, c, e)
+	case "viewport":
+		return handleViewportKey(n, s, e), nil
 	}
 	items := Items(ctx, n, c)
 	body := Body(n, widgets.ContentRect(n))
@@ -58,64 +60,6 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	}
 	if n.Type == "filepicker" && e.Key() == tcell.KeyRune && e.Rune() == '/' {
 		c.Editing = true
-		return true, nil
-	}
-	if n.Type == "viewport" {
-		txt := ctx.Text(n)
-		_, contentW := ViewportGutter(txt, body.W, widgets.Flag(n, "show_line_numbers"))
-		lines := CachedViewportLines(c, txt, contentW, widgets.Flag(n, "soft_wrap"))
-		switch e.Key() {
-		case tcell.KeyUp:
-			s.Scroll--
-		case tcell.KeyDown:
-			s.Scroll++
-		case tcell.KeyPgUp:
-			s.Scroll -= page
-		case tcell.KeyPgDn:
-			s.Scroll += page
-		case tcell.KeyHome:
-			s.Scroll = 0
-			c.X = 0
-		case tcell.KeyEnd:
-			s.Scroll = len(lines) - body.H
-		case tcell.KeyLeft:
-			c.X = max(0, c.X-1)
-		case tcell.KeyRight:
-			if !widgets.Flag(n, "soft_wrap") {
-				c.X++
-			}
-		case tcell.KeyCtrlD:
-			s.Scroll += max(1, page/2)
-		case tcell.KeyCtrlU:
-			s.Scroll -= max(1, page/2)
-		case tcell.KeyRune:
-			switch e.Rune() {
-			case 'k':
-				s.Scroll--
-			case 'j':
-				s.Scroll++
-			case 'h':
-				c.X = max(0, c.X-1)
-			case 'l':
-				if !widgets.Flag(n, "soft_wrap") {
-					c.X++
-				}
-			case 'g':
-				s.Scroll = 0
-				c.X = 0
-			case 'G':
-				s.Scroll = len(lines) - body.H
-			case 'd':
-				s.Scroll += max(1, page/2)
-			case 'u':
-				s.Scroll -= max(1, page/2)
-			default:
-				return false, nil
-			}
-		default:
-			return false, nil
-		}
-		s.Scroll = max(0, min(s.Scroll, max(0, len(lines)-body.H)))
 		return true, nil
 	}
 	Clamp(s, len(items))
@@ -201,6 +145,9 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 		return handleTableMouse(ctx, n, s, c, e)
 	case "tree":
 		return handleTreeMouse(ctx, n, s, c, e)
+	case "viewport":
+		handleViewportMouse(n, s, e)
+		return true, nil
 	}
 	x, y := e.Position()
 	body := Body(n, widgets.ContentRect(n))
@@ -221,9 +168,6 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 		return true, nil
 	}
 	if x < body.X || x >= body.X+body.W || y < body.Y || y >= body.Y+body.H {
-		return true, nil
-	}
-	if n.Type == "viewport" {
 		return true, nil
 	}
 	items := Items(ctx, n, c)

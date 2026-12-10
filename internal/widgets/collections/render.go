@@ -5,133 +5,14 @@ import (
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
-	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
 
-type ViewportLine struct {
-	Glyphs      []string
-	LogicalLine int
-}
-
-func ViewportGutter(txt string, width int, showLineNumbers bool) (int, int) {
-	if !showLineNumbers {
-		return 0, width
-	}
-	linesTotal := strings.Count(txt, "\n") + 1
-	gutterW := len(fmt.Sprintf("%d", linesTotal)) + 2
-	return gutterW, max(1, width-gutterW)
-}
-
-type viewportLinesCache struct {
-	text  string
-	width int
-	wrap  bool
-	lines []ViewportLine
-}
-
-func CachedViewportLines(c *state.CollectionState, txt string, width int, wrap bool) []ViewportLine {
-	if c != nil {
-		if cache, ok := c.ViewportCache.(*viewportLinesCache); ok && cache.text == txt && cache.width == width && cache.wrap == wrap {
-			return cache.lines
-		}
-	}
-	lines := ViewportLines(txt, width, wrap)
-	if c != nil {
-		c.ViewportCache = &viewportLinesCache{text: txt, width: width, wrap: wrap, lines: lines}
-	}
-	return lines
-}
-
-func ViewportLines(txt string, width int, wrap bool) []ViewportLine {
-	lines := []ViewportLine{{LogicalLine: 1}}
-	logical := 1
-	x := 0
-	for _, g := range text.Graphemes(txt) {
-		if g == "\n" || g == "\r\n" {
-			logical++
-			lines = append(lines, ViewportLine{LogicalLine: logical})
-			x = 0
-			continue
-		}
-		w := text.TextWidth(g)
-		if wrap && x > 0 && x+w > max(1, width) {
-			lines = append(lines, ViewportLine{})
-			x = 0
-		}
-		lines[len(lines)-1].Glyphs = append(lines[len(lines)-1].Glyphs, g)
-		x += w
-	}
-	return lines
-}
-
-func paintViewport(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, s *state.WidgetState, c *state.CollectionState, st tcell.Style, cr, clip core.Rect) {
-	txt := ctx.Text(n)
-	gutterW, contentW := ViewportGutter(txt, cr.W, widgets.Flag(n, "show_line_numbers"))
-	lines := CachedViewportLines(c, txt, contentW, widgets.Flag(n, "soft_wrap"))
-	s.Scroll = max(0, min(s.Scroll, max(0, len(lines)-cr.H)))
-	maxWidth := 0
-	for _, line := range lines {
-		maxWidth = max(maxWidth, text.TextWidth(strings.Join(line.Glyphs, "")))
-	}
-	if widgets.Flag(n, "soft_wrap") {
-		c.X = 0
-	} else {
-		c.X = max(0, min(c.X, max(0, maxWidth-contentW)))
-	}
-	if gutterW > 0 {
-		gutterClip := clip.Intersect(core.Rect{X: cr.X, Y: cr.Y, W: min(cr.W, gutterW), H: cr.H})
-		for row := 0; row < cr.H && s.Scroll+row < len(lines); row++ {
-			ln := lines[s.Scroll+row].LogicalLine
-			if ln > 0 {
-				numStr := fmt.Sprintf("%*d ", gutterW-1, ln)
-				terminal.Put(screen, cr.X, cr.Y+row, numStr, st.Dim(true), gutterClip)
-			}
-		}
-	}
-	textClip := clip.Intersect(core.Rect{X: cr.X + gutterW, Y: cr.Y, W: max(0, cr.W-gutterW), H: cr.H})
-	highlights, _ := Array(n.Props["highlights"])
-	gs := text.Graphemes(txt)
-	x, y := 0, 0
-	for i, g := range gs {
-		if g == "\n" || g == "\r\n" {
-			x = 0
-			y++
-			continue
-		}
-		w := text.TextWidth(g)
-		if widgets.Flag(n, "soft_wrap") && x > 0 && x+w > max(1, contentW) {
-			x = 0
-			y++
-		}
-		if y >= s.Scroll+cr.H {
-			break
-		}
-		if y >= s.Scroll {
-			style := st
-			for _, v := range highlights {
-				m, ok := v.(map[string]any)
-				if !ok {
-					continue
-				}
-				a, ok := Number(m["start"])
-				b, ok2 := Number(m["end"])
-				if ok && ok2 && i+1 >= a && i+1 <= b {
-					style = style.Reverse(true)
-					break
-				}
-			}
-			terminal.Put(screen, cr.X+gutterW+x-c.X, cr.Y+y-s.Scroll, g, style, textClip)
-		}
-		x += w
-	}
-}
-
 func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.Style, cr, clip core.Rect) bool {
-	if !IsCollection(n) {
+	if !IsCollection(n) || n.Type == "viewport" {
 		return false
 	}
 	s, c := State(ctx, n)
@@ -144,9 +25,6 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 		return true
 	case "tree":
 		paintTree(ctx, screen, n, s, c, st, cr, clip)
-		return true
-	case "viewport":
-		paintViewport(ctx, screen, n, s, c, st, cr, clip)
 		return true
 	}
 	items := Items(ctx, n, c)

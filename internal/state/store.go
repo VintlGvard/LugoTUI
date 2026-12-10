@@ -61,7 +61,6 @@ func CloneCollectionState(s *CollectionState) *CollectionState {
 	}
 	c := *s
 	c.ItemsCache = nil
-	c.ViewportCache = nil
 	c.Expanded = make(map[string]bool, len(s.Expanded))
 	for k, v := range s.Expanded {
 		c.Expanded[k] = v

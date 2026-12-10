@@ -94,6 +94,13 @@ func (l *EditorLines) Column(start, index int) int {
 	return int(l.cells[index] - l.cells[start])
 }
 
+func (l *EditorLines) WrapSingleLine(dst []EditorRow, clusters []string, width int) []EditorRow {
+	line := *l
+	line.Rows = dst
+	line.appendRows(clusters, 0, len(clusters), max(1, width), CharEditorWrap)
+	return line.Rows
+}
+
 func (l *EditorLines) RowRange(scroll, height int) (int, int) {
 	start := min(len(l.Rows), max(0, scroll))
 	return start, min(len(l.Rows), max(start, scroll+height))
@@ -157,10 +164,14 @@ func (l *EditorLines) nearestColumn(start, end, x int) int {
 	return index
 }
 
-func (l *EditorLines) VisibleColumns(row EditorRow, left, right int) (int, int) {
-	start := row.Start + sort.Search(row.End-row.Start, func(i int) bool {
-		return l.Column(row.Start, row.Start+i+1) > left
+func (l *EditorLines) ClusterAt(row EditorRow, column int) int {
+	return row.Start + sort.Search(row.End-row.Start, func(i int) bool {
+		return l.Column(row.Start, row.Start+i+1) > column
 	})
+}
+
+func (l *EditorLines) VisibleColumns(row EditorRow, left, right int) (int, int) {
+	start := l.ClusterAt(row, left)
 	end := start + sort.Search(row.End-start, func(i int) bool {
 		return l.Column(row.Start, start+i) >= right
 	})

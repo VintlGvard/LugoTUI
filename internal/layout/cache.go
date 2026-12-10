@@ -21,7 +21,7 @@ func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*
 		}
 		var bound string
 		var isBound bool
-		if n.Type == "text" || n.Type == "button" {
+		if n.Type == "text" || n.Type == "button" || n.Type == "viewport" {
 			if key := widgets.Str(n, "bind", ""); key != "" {
 				bound, isBound = data[key].(string)
 			}

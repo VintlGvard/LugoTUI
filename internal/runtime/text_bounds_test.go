@@ -8,7 +8,6 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
-	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 )
 
@@ -96,11 +95,15 @@ func TestLimitedLinesLeadingAndTrailingSpacesAndPasteSanitization(t *testing.T) 
 }
 
 func TestViewportLinesPreservesCRLF(t *testing.T) {
-	lines := collections.ViewportLines("a\r\nb", 10, false)
-	if len(lines) != 2 {
-		t.Fatalf("expected 2 lines for CRLF, got %d", len(lines))
+	n := widgets.Viewport("")
+	n.Cache.LastPropText = "a\r\nb"
+	lines := widgets.PrepareViewport(n, &state.WidgetState{}, 10, 2)
+	if lines.Len() != 2 {
+		t.Fatalf("expected 2 lines for CRLF, got %d", lines.Len())
 	}
-	if lines[0].LogicalLine != 1 || lines[1].LogicalLine != 2 {
+	first, _ := lines.ASCII(lines.Row(0))
+	second, _ := lines.ASCII(lines.Row(1))
+	if lines.Row(0).Line != 0 || lines.Row(1).Line != 1 || first != "a" || second != "b" {
 		t.Fatalf("unexpected logical lines: %+v", lines)
 	}
 }
