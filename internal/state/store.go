@@ -91,6 +91,18 @@ type PrimitiveState struct {
 	editorMarks                    *EditorMarks
 	Control                        *ControlValue
 	PopupOpen                      bool
+	Split                          *SplitState
+}
+
+type SplitSpec struct {
+	Vertical, Fixed bool
+	Initial         float64
+}
+
+type SplitState struct {
+	Spec            SplitSpec
+	Position, Start float64
+	Dragging        bool
 }
 
 type ControlValue struct {
@@ -103,6 +115,10 @@ func ClonePrimitiveState(s *PrimitiveState) *PrimitiveState {
 		return nil
 	}
 	cp := *s
+	if s.Split != nil {
+		split := *s.Split
+		cp.Split = &split
+	}
 	return &cp
 }
 

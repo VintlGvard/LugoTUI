@@ -113,6 +113,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
 	{Type: "select", Category: "composite", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"bind", "options", "value", "placeholder", "filterable", "on_change"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
+	{Type: "split", Category: "container", Focusable: true, RequiresID: true, Props: []string{"axis", "ratio", "split_size", "min_size"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "switch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change"}},
 	{Type: "tabs", Category: "container", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "active", "bind", "on_change"}},
@@ -240,6 +241,14 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 	case "axis":
 		if v != "horizontal" && v != "vertical" {
 			return errors.New("axis must be horizontal or vertical")
+		}
+	case "ratio":
+		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1 {
+			return errors.New("ratio must be between 0 and 1")
+		}
+	case "split_size", "min_size":
+		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1e6 || math.Trunc(f) != f {
+			return fmt.Errorf("invalid %s", k)
 		}
 	case "options":
 		if _, err := ParseChoiceOptions(v); err != nil {

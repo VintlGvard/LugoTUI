@@ -311,6 +311,12 @@ Space, Enter and a primary click toggle the value. Disabled controls do not acce
 
 Use `Tabs(Tab("notes", "Notes", ...), Tab("status", "Status", ...)).Active("notes")`. In Lua, use `ui.tabs {id="tabs", active="notes", ui.box {id="notes", label="Notes", ...}, ui.box {id="status", label="Status", ...}}`. A pane's ID is its stable value, and `label` defaults to the ID. Left/Right changes the active pane; use Up/Down with `Axis("vertical")` / `axis="vertical"`. The header follows the selected tab when it overflows. Clicks, Home and End are supported; disabled panes cannot be opened. Missing or disabled values fall back to the first enabled pane without changing the model. `Bind` / `bind` optionally keeps the active ID in the model. User changes send `{id, value}` to `on_change` transactionally. Inactive panes retain widget state but do not paint, receive input or own overlays. Tab from the header enters the active panel; when a model update hides the focused content, focus falls back within the visible scope.
 
+### Split
+
+`Split(left, right).Ratio(0.6).MinSize(4)` makes a horizontal split with a one-cell divider. For stacked panes use `.Axis("vertical")`; `.SplitSize(10)` chooses the first pane's size in cells instead of a ratio. Lua: `ui.split {id="panes", axis="vertical", split_size=10, min_size=4, top, bottom}`. Provide exactly two panes and use either `ratio` or `split_size`. Pane proportions or fixed cell counts survive terminal resize, subject to the available space and the minimum for both panes. If space runs out, the effective minimum drops to half of the remaining cells, rounded down.
+
+Focus the divider with Tab or a primary click, then resize with Left/Right or Up/Down for the corresponding axis. Dragging the divider captures the pointer until release, including outside the pane. Escape or loss of the window/modal scope during a drag restores the starting position; disabled dividers do not resize. Divider state is retained with the Split ID until its axis or sizing declaration changes.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

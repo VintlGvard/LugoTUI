@@ -242,6 +242,9 @@ func (e *treeEdit) assignReplacementIDs(root *widgets.Node, loc nodeLocation, la
 }
 
 func validateEditedNode(n *widgets.Node) (int, bool) {
+	if n.Type == "split" && widgets.ValidateSplit(n) != nil {
+		return 0, false
+	}
 	if len(n.ID) > core.MaxIDBytes || !core.IsKnownComponentType(n.Type) {
 		return 0, false
 	}
@@ -391,6 +394,9 @@ func (r *Runtime) restoreEditedWidget(previous *Runtime, n *widgets.Node, edited
 	}
 	if editors.ReconcileMarks(n, old, current) != nil {
 		return false
+	}
+	if n.Type == "split" {
+		current = widgets.ReconcileSplit(n, current)
 	}
 	r.State[n.ID] = current
 	return true

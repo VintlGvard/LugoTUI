@@ -28,6 +28,7 @@ func RadioGroup(bind string, options ...ChoiceOption) *Node {
 }
 func Select(bind string, options ...ChoiceOption) *Node { return widgets.Select(bind, options...) }
 func Tabs(panes ...*Node) *Node                         { return widgets.Tabs(panes...) }
+func Split(first, second *Node) *Node                   { return widgets.Split(first, second) }
 func Tab(id, label string, children ...*Node) *Node     { return widgets.Tab(id, label, children...) }
 
 type BorderGlyphs = core.BorderGlyphs

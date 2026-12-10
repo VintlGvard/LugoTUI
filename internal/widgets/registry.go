@@ -140,6 +140,10 @@ var defaultRegistry = func() *Registry {
 			def.PaintState = paintTabs
 			def.Handle = handleTabs
 			def.Pointer = pointerTabs
+		case "split":
+			def.PaintState = paintSplit
+			def.Handle = handleSplit
+			def.Pointer = pointerSplit
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"

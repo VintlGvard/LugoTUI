@@ -489,6 +489,13 @@ func (r *Runtime) SetWindowFocused(focused bool) {
 		r.ResetChord()
 		r.hoveredID = ""
 		r.clearTextSelection()
+		if n := r.Nodes[r.dragID]; n != nil && n.Type == "split" {
+			ctx := r.visualContext()
+			st := r.inputState()
+			input.CancelSplitCapture(&ctx, st)
+			r.syncWidgetContext(&ctx)
+			r.syncInputState(st)
+		}
 		if n := r.Nodes[r.dragID]; n != nil && (n.Type == "input" || n.Type == "textarea") {
 			r.dragID = ""
 		}

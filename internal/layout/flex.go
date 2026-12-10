@@ -94,6 +94,18 @@ func (m measurePass) placeWithViewport(n *widgets.Node, r, clip, viewport core.R
 		m.placeTabs(n, inner, childClip, viewport)
 		return
 	}
+	if n.Type == "split" && len(n.Children) == 2 {
+		first, _, second := widgets.SplitRects(n, m.editors[n.ID], inner)
+		for i, bounds := range [2]core.Rect{first, second} {
+			child := n.Children[i]
+			if widgets.HasAnchor(child) {
+				hideAnchor(child)
+			} else {
+				m.placeWithViewport(child, bounds, childClip, viewport)
+			}
+		}
+		return
+	}
 	row := widgets.Str(n, "direction", n.Type) == "row"
 	main, cross := inner.H, inner.W
 	if row {

@@ -71,6 +71,15 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		w, h := m.measureTabs(n, intrinsicWidth)
 		return w + float64(insets.Horizontal()), h + float64(insets.Vertical())
 	}
+	if n.Type == "split" && len(n.Children) == 2 {
+		aw, ah := m.intrinsic(n.Children[0])
+		bw, bh := m.intrinsic(n.Children[1])
+		w, h := aw+bw+1, max(ah, bh)
+		if widgets.Str(n, "axis", "") == "vertical" {
+			w, h = max(aw, bw), ah+bh+1
+		}
+		return w + float64(insets.Horizontal()), h + float64(insets.Vertical())
+	}
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	if def.Measure != nil {
 		w, h := def.Measure(n)
@@ -177,7 +186,7 @@ func (m measurePass) calculateHeight(n *widgets.Node, width int) float64 {
 	if def.WrapHeight && widgets.Str(n, "wrap", "") != "none" && inner > 0 {
 		return float64(len(text.Lines(measureText(n, def), inner, true)) + insets.Vertical())
 	}
-	if len(n.Children) == 0 || def.Measure != nil {
+	if len(n.Children) == 0 || def.Measure != nil || n.Type == "split" {
 		return h
 	}
 	row := widgets.Str(n, "direction", n.Type) == "row"

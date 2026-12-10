@@ -128,6 +128,9 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 
 func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	ReconcileFocus(ctx, opts.Focus)
+	if e.Key() == tcell.KeyEscape && CancelSplitCapture(ctx, opts.Focus) {
+		return nil
+	}
 	n := ctx.Nodes[ctx.Focus]
 	if (e.Key() == tcell.KeyEnter || e.Key() == tcell.KeyCtrlV || e.Key() == tcell.KeyRune && e.Rune() == ' ' || n != nil && editors.SubmitsOnEnter(n) && e.Key() == tcell.KeyCtrlJ) && ActivationBlocked(ctx, opts.Focus) {
 		return nil

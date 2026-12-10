@@ -452,6 +452,7 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 			}
 			ctx.ClearTextSelection()
 			st.cancelTextDrag()
+			CancelSplitCapture(ctx, st)
 			if n := ctx.Nodes[st.DragID]; editorNode(n) {
 				st.DragID = ""
 			}

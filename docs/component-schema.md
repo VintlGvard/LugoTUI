@@ -24,6 +24,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
 | `select` | composite | true | true | bind, options, value, placeholder, filterable, on_change | on_change |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
+| `split` | container | true | true | axis, ratio, split_size, min_size |  |
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |
 | `switch` | primitive | true | true | label, bind, checked, on_change | on_change |
 | `tabs` | container | true | true | axis, active, bind, on_change | on_change |

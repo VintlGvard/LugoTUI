@@ -327,6 +327,11 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 	if n.Type == "select" && (len(n.Children) != 1 || !IsSelectPopup(n.Children[0])) {
 		return errors.New("select does not accept authored children")
 	}
+	if n.Type == "split" {
+		if err := ValidateSplit(n); err != nil {
+			return err
+		}
+	}
 	if len(n.ID) > core.MaxIDBytes {
 		return errors.New("id exceeds 128 bytes")
 	}

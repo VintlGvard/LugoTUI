@@ -210,7 +210,11 @@ func dispatchMouseToNode(ctx *widgets.Context, st *State, node *widgets.Node, ev
 		return true, ctx.Dispatch(core.OriginWidget, node.ID, act, localEv.Payload(node.ID))
 	}
 	if def, ok := widgets.DefaultRegistry().Lookup(node.Type); ok && def.Pointer != nil && InScopeFromContext(ctx, node) {
-		return def.Pointer(ctx, node, localEv)
+		handled, err := def.Pointer(ctx, node, localEv)
+		if handled && node.Type == "split" && ev.Action == core.MousePress && st != nil {
+			st.DragID = node.ID
+		}
+		return handled, err
 	}
 	return false, nil
 }
@@ -312,6 +316,34 @@ func backdropMouse(st *State, modal *widgets.Node, hit *widgets.Node, ev core.Mo
 	return false, false
 }
 
+func CancelSplitCapture(ctx *widgets.Context, st *State) bool {
+	if st == nil || st.DragID == "" || !widgets.CancelSplitDrag(ctx, ctx.Nodes[st.DragID]) {
+		return false
+	}
+	st.DragID = ""
+	return true
+}
+
+func dragSplit(ctx *widgets.Context, st *State, overlays *widgets.OverlayIndex, ev core.MouseEvent) (bool, error) {
+	if st == nil || st.DragID == "" || ev.Action != core.MouseDrag && ev.Action != core.MouseRelease {
+		return false, nil
+	}
+	n := ctx.Nodes[st.DragID]
+	if !widgets.SplitDragging(n, ctx.State[st.DragID]) {
+		return false, nil
+	}
+	if ctx.Focus != n.ID || !widgets.Focusable(n) || !overlays.IsMouseReachable(n) {
+		CancelSplitCapture(ctx, st)
+		return true, nil
+	}
+	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
+	_, err := def.Pointer(ctx, n, withLocalCoords(ev, n))
+	if ev.Action == core.MouseRelease {
+		st.DragID = ""
+	}
+	return true, err
+}
+
 func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	if e == nil {
 		return nil
@@ -320,6 +352,9 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	overlays := widgets.ResolveOverlayIndex(ctx)
 	scope := ScopeFromContext(ctx)
 	ev := classifyMouseEvent(ctx, st, e)
+	if handled, err := dragSplit(ctx, st, overlays, ev); handled || err != nil {
+		return err
+	}
 	x, y := ev.X, ev.Y
 	hit, hitScroll, hitRoot, allowFocus := hitTestOverlays(overlays, scope, x, y)
 	modal := overlays.ActiveModal()

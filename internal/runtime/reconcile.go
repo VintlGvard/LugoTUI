@@ -490,6 +490,9 @@ func (r *Runtime) restoreState(old *Runtime, reuse bool) error {
 		if err := editors.ReconcileMarks(n, before, s); err != nil {
 			return err
 		}
+		if n.Type == "split" {
+			s = widgets.ReconcileSplit(n, s)
+		}
 		r.State[id] = s
 	}
 	if old != nil {

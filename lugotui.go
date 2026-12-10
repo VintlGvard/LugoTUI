@@ -265,6 +265,7 @@ var (
 	Select           = tui.Select
 	Tabs             = tui.Tabs
 	Tab              = tui.Tab
+	Split            = tui.Split
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List

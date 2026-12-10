@@ -522,6 +522,9 @@ func (r *Runtime) ReconcileFocus() {
 	input.ReconcileFocus(&ctx, st)
 	r.Focus = ctx.Focus
 	r.hoveredID = st.HoveredID
+	if ctx.LayoutDirty {
+		r.layoutValid = false
+	}
 	r.syncTextSelection(&ctx)
 	r.syncInputState(st)
 	r.syncCloseLatch()
