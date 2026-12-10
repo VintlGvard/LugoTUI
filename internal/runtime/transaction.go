@@ -80,6 +80,8 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	liveCloseLatch := r.closeLatch
 	liveLastTxnHadEffects := r.lastTxnHadEffects
 	liveDevDiagnostic := r.devDiagnostic
+	liveAnchorDiagnostic := r.anchorDiagnostic
+	liveLayoutSizeKnown := r.layoutSizeKnown
 	liveAllowHostActions := r.AllowHostActions
 	liveViewFunc := r.ViewFunc
 	liveRequestPasteFn := r.RequestPasteFn
@@ -109,6 +111,8 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	r.closeLatch = liveCloseLatch
 	r.lastTxnHadEffects = liveLastTxnHadEffects
 	r.devDiagnostic = liveDevDiagnostic
+	r.anchorDiagnostic = liveAnchorDiagnostic
+	r.layoutSizeKnown = liveLayoutSizeKnown
 	r.AllowHostActions = liveAllowHostActions
 	r.ViewFunc = liveViewFunc
 	r.RequestPasteFn = liveRequestPasteFn
@@ -573,7 +577,7 @@ func (r *Runtime) commit() error {
 		candidate.ReconcileFocus()
 		candidate.Revision++
 	}
-	postErr, rollbackErr := candidate.applyFocusIntent(intent)
+	postErr, rollbackErr := candidate.finalizeFocus(intent, nil)
 	if rollbackErr != nil {
 		return rollbackErr
 	}
@@ -837,19 +841,20 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 			return err
 		}
 	}
-	if r.Root != snap.rt.Root {
-		r.reconcileFocusMounts(&snap.rt)
-	}
-	focusErr, focusRollbackErr := r.applyFocusIntent(intent)
-	if focusRollbackErr != nil {
-		return focusRollbackErr
-	}
 	for _, request := range r.stagedScroll {
 		if err := r.applyScrollRequest(request); err != nil {
 			return err
 		}
 	}
 	r.stagedScroll = nil
+	var previousTree *Runtime
+	if r.Root != snap.rt.Root {
+		previousTree = &snap.rt
+	}
+	focusErr, focusRollbackErr := r.finalizeFocus(intent, previousTree)
+	if focusRollbackErr != nil {
+		return focusRollbackErr
+	}
 	r.Revision = snap.rt.Revision + 1
 	r.modelRev = snap.rt.modelRev + 1
 	r.layoutValid = false
@@ -861,6 +866,12 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil
+	if r.hasAnchors && r.layoutSizeKnown {
+		r.refreshAnchors()
+		if previousTree != nil && intent == nil {
+			r.reconcileFocusMounts(previousTree)
+		}
+	}
 	r.syncCloseLatch()
 	effectErr := focusErr
 	if clipboardText != nil {

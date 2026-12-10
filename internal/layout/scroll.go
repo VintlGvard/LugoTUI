@@ -7,13 +7,10 @@ import (
 )
 
 func scrollScrollbar(n *widgets.Node, inner core.Rect) bool {
-	if inner.W < 2 {
-		return false
-	}
 	if widgets.Flag(n, "show_scrollbar") {
-		return true
+		return inner.W > 0
 	}
-	if widgets.Str(n, "show_scrollbar", "") != "auto" {
+	if inner.W < 2 || widgets.Str(n, "show_scrollbar", "") != "auto" {
 		return false
 	}
 	insets := Insets(n)
@@ -21,7 +18,7 @@ func scrollScrollbar(n *widgets.Node, inner core.Rect) bool {
 }
 
 func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {
-	if n == nil || widgets.Flag(n, "hidden") {
+	if n == nil || widgets.Hidden(n) {
 		return
 	}
 	if n.Type == "scroll" && states[n.ID] != nil {

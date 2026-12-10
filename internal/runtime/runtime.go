@@ -130,6 +130,9 @@ type Runtime struct {
 	closeLatch                                closeLatch
 	lastTxnHadEffects                         bool
 	devDiagnostic                             string
+	anchorDiagnostic                          string
+	hasAnchors, hasCursorAnchors              bool
+	layoutSizeKnown                           bool
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
 	inlineActionKeys                          map[string]struct{}
 	AllowHostActions                          bool
@@ -669,20 +672,44 @@ func (r *Runtime) Layout(w, h int) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender || r.inAction {
+		return errors.New("layout is unavailable during a transaction or view render")
+	}
+	r.placeLayout(w, h)
+	if r.hasAnchors {
+		r.ReconcileFocus()
+	}
+	return nil
+}
+
+func (r *Runtime) placeLayout(w, h int) {
 	w, h = max(0, w), max(0, h)
 	r.syncLayoutText()
 	layout.Layout(r.Root, w, h)
 	layout.ApplyScroll(r.Root, r.State)
+	r.anchorDiagnostic = ""
+	if r.hasAnchors {
+		if err := layout.ResolveAnchors(r.Root, r.State, core.Rect{W: w, H: h}); err != nil {
+			r.anchorDiagnostic = err.Error()
+		}
+	}
 	r.layoutValid = true
+	r.layoutSizeKnown = true
 	r.lastLayoutW = w
 	r.lastLayoutH = h
 	r.lastLayoutRev = r.Revision
 	r.lastScrollDigest = r.scrollDigest()
 	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, r.lastScrollDigest)
-	return nil
 }
 
 func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
+	if r.isClosed() || r.inAction || r.inRender {
+		return
+	}
+	var before focusTracker
+	if r.hasAnchors {
+		before = r.currentFocus()
+	}
 	w, h := s.Size()
 	if r.Inline && r.InlineHeight > 0 && r.InlineHeight < h {
 		h = r.InlineHeight
@@ -690,15 +717,28 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	sd := r.scrollDigest()
 	textChanged := r.syncLayoutText()
 	if textChanged || !r.layoutValid || r.lastLayoutW != w || r.lastLayoutH != h || r.lastLayoutRev != r.Revision || r.lastScrollDigest != sd {
-		_ = r.Layout(w, h)
+		r.placeLayout(w, h)
 	}
 	r.ReconcileFocus()
 	if r.cellBuf == nil {
 		r.cellBuf = &render.CellBuffer{}
 	}
 	ctx := r.visualContext()
-	if render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic) && len(r.focusStack) > 1 {
+	if diagnostic == "" {
+		diagnostic = r.anchorDiagnostic
+	}
+	paintedModal := render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
+	if r.hasCursorAnchors && r.cellBuf.CustomCursorChanged {
+		r.placeLayout(w, h)
+		r.ReconcileFocus()
+		ctx = r.visualContext()
+		paintedModal = render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
+	}
+	if paintedModal && len(r.focusStack) > 1 {
 		r.focusStack[len(r.focusStack)-1].GuardPainted = true
+	}
+	if r.hasAnchors && r.focusLifecycle.observed == before && r.focusLifecycle.unmounted.action == "" {
+		r.focusLifecycle.observed = r.currentFocus()
 	}
 }
 
@@ -893,6 +933,9 @@ func (r *Runtime) TaskResults() <-chan TaskResult {
 func (r *Runtime) DevDiagnostic() string {
 	if r == nil {
 		return ""
+	}
+	if r.anchorDiagnostic != "" {
+		return r.anchorDiagnostic
 	}
 	return r.devDiagnostic
 }

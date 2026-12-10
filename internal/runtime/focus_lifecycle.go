@@ -29,6 +29,13 @@ type focusBlur struct {
 }
 
 func (r *Runtime) reconcileTreeFocus(prev *Runtime) {
+	if r.hasAnchors && r.layoutSizeKnown {
+		if !r.inAction {
+			r.placeLayout(r.lastLayoutW, r.lastLayoutH)
+		} else {
+			return
+		}
+	}
 	r.ReconcileFocus()
 	if !r.inAction {
 		r.reconcileFocusMounts(prev)
@@ -87,9 +94,14 @@ func (r *Runtime) focusEvent(fn func() error) error {
 	r.focusEventDepth++
 	defer func() { r.focusEventDepth-- }()
 	before := r.currentFocus()
+	revision := r.Revision
 	err := fn()
 	if r.focusEventDepth != 1 || r.isClosed() || errors.Is(err, ErrQuit) ||
-		(err != nil && before == r.currentFocus()) {
+		(err != nil && before == r.currentFocus() && revision == r.Revision) {
+		return err
+	}
+	r.refreshAnchors()
+	if err != nil && before == r.currentFocus() {
 		return err
 	}
 	focusErr := r.flushFocusEvents()
@@ -138,12 +150,14 @@ func (r *Runtime) flushFocusEvents() error {
 		if errors.Is(eventErr, ErrQuit) {
 			return eventErr
 		}
+		r.refreshAnchors()
 		next := r.currentFocus()
 		r.focusLifecycle.observed = next
 		eventErr = errors.Join(eventErr, r.dispatchFocusEvent(next.id, "on_focus"))
 		if errors.Is(eventErr, ErrQuit) {
 			return eventErr
 		}
+		r.refreshAnchors()
 	}
 	if r.focusLifecycle.observed != r.currentFocus() {
 		r.focusLifecycle.observed = r.currentFocus()

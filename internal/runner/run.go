@@ -512,6 +512,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		session.SetTitle(screen, clean)
 	}
 	session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
+	r.LayoutAnchors(screen.Size())
 	if options.OnReady != nil {
 		options.OnReady(r)
 	}
@@ -617,6 +618,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	doReload := func() {
 		defer func() {
 			if err == nil {
+				r.LayoutAnchors(screen.Size())
 				err = r.FlushFocusEvents()
 			}
 		}()
@@ -1366,6 +1368,9 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				case *tcell.EventResize:
 					r.InvalidateScreen()
 					screen.Sync()
+					if r.LayoutAnchors(screen.Size()) {
+						err = r.FlushFocusEvents()
+					}
 				case *tcell.EventFocus:
 					focused := e.Focused
 					r.SetWindowFocused(focused)

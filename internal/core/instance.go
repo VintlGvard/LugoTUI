@@ -12,6 +12,10 @@ type Instance struct {
 	ScrollExtent        int
 	ScrollExtentX       int
 	Scrollbar           bool
+	AnchorUnresolved    bool
+	CustomCursorX       int
+	CustomCursorY       int
+	CustomCursorSet     bool
 	LinesCacheText      string
 	LinesCacheWidth     int
 	LinesCacheLimit     int

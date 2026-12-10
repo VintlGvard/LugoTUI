@@ -295,6 +295,8 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"CommandGuard":      true,
 		"stagedEffects":     true,
 		"layoutValid":       true,
+		"hasAnchors":        true,
+		"hasCursorAnchors":  true,
 		"modelRev":          true,
 		"structureRev":      true,
 	}
@@ -313,6 +315,8 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"closeLatch":        true,
 		"lastTxnHadEffects": true,
 		"devDiagnostic":     true,
+		"anchorDiagnostic":  true,
+		"layoutSizeKnown":   true,
 		"AllowHostActions":  true,
 		"ViewFunc":          true,
 		"RequestPasteFn":    true,

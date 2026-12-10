@@ -83,6 +83,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	}
 	cb.SetCapabilities(cap)
 	cb.Begin(s, w, h)
+	cb.CustomCursorChanged = false
 	target := tcell.Screen(cb)
 	overlays := ctx.Overlays
 	if overlays == nil || overlays.Root != ctx.Root || overlays.Rev != ctx.Revision {
@@ -100,7 +101,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	cursorStyle := tcell.CursorStyleDefault
 	var paint func(*widgets.Node, tcell.Style, *widgets.Node)
 	paint = func(n *widgets.Node, bgStyle tcell.Style, entryRoot *widgets.Node) {
-		if n == nil || widgets.Flag(n, "hidden") || n.Clip.W == 0 || n.Clip.H == 0 {
+		if n == nil || widgets.Hidden(n) || n.Clip.W == 0 || n.Clip.H == 0 {
 			return
 		}
 		if n != entryRoot && overlays.IsPortal(n) {
@@ -208,6 +209,13 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				baseSt:  st,
 			}
 			n.CustomPaint(&cb.canvas)
+			cursorSet := cb.canvas.cursorSet && !cb.canvas.cursorHidden
+			if cursorSet != n.Cache.CustomCursorSet || cursorSet &&
+				(cb.canvas.cursorX != n.Cache.CustomCursorX || cb.canvas.cursorY != n.Cache.CustomCursorY) {
+				cb.CustomCursorChanged = true
+				n.Cache.CustomCursorSet = cursorSet
+				n.Cache.CustomCursorX, n.Cache.CustomCursorY = cb.canvas.cursorX, cb.canvas.cursorY
+			}
 			if cb.canvas.cursorSet && !cb.canvas.cursorHidden && ctx.Focus == n.ID && n.ID != "" && widgets.NodeInSubtree(modalScope, n) {
 				gx, gy := cr.X+cb.canvas.cursorX, cr.Y+cb.canvas.cursorY
 				if gx >= clip.X && gx < clip.X+clip.W && gy >= clip.Y && gy < clip.Y+clip.H {
@@ -311,21 +319,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				gs, positions := editors.Index(n, ws, cr.W)
 				ws.Cursor = max(0, min(ws.Cursor, len(gs)))
 				pos := positions[ws.Cursor]
-				if n.Type == "input" {
-					if pos[0] < ws.Scroll {
-						ws.Scroll = pos[0]
-					}
-					if pos[0] >= ws.Scroll+cr.W {
-						ws.Scroll = max(0, pos[0]-cr.W+1)
-					}
-				} else {
-					if pos[1] < ws.Scroll {
-						ws.Scroll = pos[1]
-					}
-					if pos[1] >= ws.Scroll+cr.H {
-						ws.Scroll = max(0, pos[1]-cr.H+1)
-					}
-				}
+				ws.Scroll = editors.CursorScroll(n, cr, pos, ws.Scroll)
 				prefixClip := outer.Intersect(n.Clip)
 				line, previousRow := 1, -1
 				for i, p := range positions {

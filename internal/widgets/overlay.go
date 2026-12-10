@@ -43,7 +43,11 @@ func NodeLayer(n *Node) (core.Layer, int, bool) {
 		return "", 0, false
 	}
 	raw, ok := n.Props["layer"]
-	if !ok || raw == nil {
+	if !ok || raw == nil || raw == "" {
+		if HasAnchor(n) {
+			rank, _ := core.LayerRank(string(core.LayerPopup))
+			return core.LayerPopup, rank, true
+		}
 		return "", 0, false
 	}
 	var s string
@@ -98,7 +102,7 @@ func FillOverlayIndex(idx *OverlayIndex, root *Node, rev, scrollDigest uint64) {
 	}
 	idx.activeModalIdx = -1
 	idx.activeModalNode = nil
-	if root == nil || Flag(root, "hidden") {
+	if root == nil || Hidden(root) {
 		return
 	}
 	rootLayer := 0
@@ -116,7 +120,7 @@ func FillOverlayIndex(idx *OverlayIndex, root *Node, rev, scrollDigest uint64) {
 	preorder := 0
 	var walk func(n *Node, curEntryRoot *Node, curLayer int, curZ float64, inPortal bool)
 	walk = func(n *Node, curEntryRoot *Node, curLayer int, curZ float64, inPortal bool) {
-		if n == nil || Flag(n, "hidden") {
+		if n == nil || Hidden(n) {
 			return
 		}
 		myPreorder := preorder
@@ -314,7 +318,7 @@ func (idx *OverlayIndex) IsMouseReachable(target *Node) bool {
 func (idx *OverlayIndex) nodeInEntry(entryRoot, target *Node) bool {
 	var walk func(*Node) bool
 	walk = func(n *Node) bool {
-		if n == nil || Flag(n, "hidden") {
+		if n == nil || Hidden(n) {
 			return false
 		}
 		if n != entryRoot && idx.IsPortal(n) {

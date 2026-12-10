@@ -47,6 +47,7 @@ func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
 func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	n.Rect = r
 	n.Clip = r.Intersect(clip)
+	n.Cache.AnchorUnresolved = false
 	n.Cache.Scrollbar = false
 	if widgets.Flag(n, "hidden") {
 		n.Rect.W = 0
@@ -93,6 +94,10 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	}
 	children := []*widgets.Node{}
 	for _, c := range n.Children {
+		if widgets.HasAnchor(c) {
+			hideAnchor(c)
+			continue
+		}
 		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
 			placeWithViewport(c, core.Rect{}, core.Rect{}, viewport)
 			continue
@@ -225,7 +230,7 @@ func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 		cursor += vals[i] + float64(trailM) + gap
 	}
 	for _, c := range n.Children {
-		if widgets.Flag(c, "hidden") {
+		if widgets.Flag(c, "hidden") || widgets.HasAnchor(c) {
 			continue
 		}
 		if widgets.IsPortalNode(c) {

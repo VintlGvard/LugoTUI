@@ -12,6 +12,7 @@ import (
 )
 
 type CellBuffer struct {
+	CustomCursorChanged bool
 	tcell.Screen
 	w, h            int
 	front           []DiffCell

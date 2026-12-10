@@ -28,7 +28,7 @@ return {
 }
 
 func TestPilotStickyScrollDoesNotFollowUntilUserReturnsToBottom(t *testing.T) {
-	p := New(t, WithSize(16, 5), WithViewFunc(func(rt *tui.Runtime) *tui.Node {
+	p := New(t, WithSize(16, 3), WithViewFunc(func(rt *tui.Runtime) *tui.Node {
 		rows := []string{"row1", "row2", "row3", "row4", "row5"}
 		if rt.Bool("append1") {
 			rows = append(rows, "row6")
@@ -40,7 +40,7 @@ func TestPilotStickyScrollDoesNotFollowUntilUserReturnsToBottom(t *testing.T) {
 		for _, row := range rows {
 			children = append(children, tui.Text(row).Height(1))
 		}
-		return tui.Box(tui.Scroll(children...).SetID("sc").Height(3).StickyBottom(true))
+		return tui.Scroll(children...).SetID("sc").StickyBottom(true)
 	}))
 	p.AssertContains("row5")
 	p.Scroll("sc", -1)
@@ -57,4 +57,30 @@ func TestPilotStickyScrollDoesNotFollowUntilUserReturnsToBottom(t *testing.T) {
 	}
 	p.Drain()
 	p.AssertContains("row7")
+	p.Resize(16, 2)
+	p.AssertContains("row7")
+	p.AssertNotContains("row5")
+	p.Resize(16, 4)
+	p.AssertContains("row4")
+	p.AssertContains("row7")
+}
+
+func TestPilotNestedScrollBubblesWheelAtBoundaryAndKeepsFocus(t *testing.T) {
+	p := New(t, WithSize(20, 6), WithView(tui.Box(
+		tui.Scroll(
+			tui.Scroll(
+				tui.Text("inner a").Height(1), tui.Text("inner b").Height(1), tui.Text("inner c").Height(1),
+			).SetID("inner").Height(2).ShowScrollbar(true),
+			tui.Text("outer a").Height(1), tui.Text("outer b").Height(1),
+			tui.Text("outer c").Height(1), tui.Text("outer d").Height(1),
+		).SetID("outer").Height(4),
+	)))
+	p.ClickAt(19, 0)
+	p.AssertFocus("inner")
+	p.Press("end")
+	p.AssertContains("inner c")
+	p.AssertNotContains("outer d")
+	p.ScrollAt(0, 0, 1)
+	p.AssertContains("outer d")
+	p.AssertFocus("inner")
 }

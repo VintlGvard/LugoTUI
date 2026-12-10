@@ -28,6 +28,15 @@ var (
 type Node = widgets.Node
 
 type Rect = core.Rect
+type AnchorSpec = core.AnchorSpec
+
+const (
+	AnchorAbove  = core.AnchorAbove
+	AnchorBelow  = core.AnchorBelow
+	AnchorLeft   = core.AnchorLeft
+	AnchorRight  = core.AnchorRight
+	AnchorCursor = core.AnchorCursor
+)
 
 type TextPos = core.TextPos
 

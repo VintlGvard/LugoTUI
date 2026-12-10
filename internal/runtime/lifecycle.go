@@ -545,6 +545,7 @@ func (r *Runtime) setFocus(id string) error {
 		r.Focus = ""
 		return nil
 	}
+	r.refreshAnchors()
 	n := r.Nodes[id]
 	if n == nil || !widgets.Focusable(n) {
 		return fmt.Errorf("invalid focus: %s (expected visible, enabled focusable node)", id)
@@ -635,6 +636,9 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
+	if !r.inAction {
+		r.refreshAnchors()
+	}
 	r.ClipboardAdapter()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
@@ -660,6 +664,9 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 	err := input.HandleKey(ctx, opts, e)
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)
+	if r.hasCursorAnchors {
+		r.layoutValid = false
+	}
 	return err
 }
 
@@ -674,6 +681,9 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
+	if !r.inAction {
+		r.refreshAnchors()
+	}
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
 	ctx.BackdropClick = func(id string) error {
@@ -687,6 +697,9 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 	err := input.HandleMouse(ctx, st, e)
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)
+	if r.hasCursorAnchors {
+		r.layoutValid = false
+	}
 	return err
 }
 
@@ -701,10 +714,16 @@ func (r *Runtime) paste(raw string) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
+	if !r.inAction {
+		r.refreshAnchors()
+	}
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
 	err := input.Paste(ctx, st, raw)
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)
+	if r.hasCursorAnchors {
+		r.layoutValid = false
+	}
 	return err
 }

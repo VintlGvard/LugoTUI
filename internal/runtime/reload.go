@@ -187,7 +187,7 @@ func (r *Runtime) Snapshot() ([]byte, error) {
 		if n == nil {
 			return
 		}
-		hidden := ancestorHidden || widgets.Flag(n, "hidden")
+		hidden := ancestorHidden || widgets.Hidden(n)
 		vis := !hidden && (!layoutValid || (n.Clip.W > 0 && n.Clip.H > 0))
 		i := protocol.SnapshotItem{
 			ID:        n.ID,

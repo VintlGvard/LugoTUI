@@ -136,7 +136,7 @@ func withLocalCoords(ev core.MouseEvent, n *widgets.Node) core.MouseEvent {
 func hitTestSubtree(overlays *widgets.OverlayIndex, entryRoot *widgets.Node, x, y int) (hit *widgets.Node, hitScroll *widgets.Node) {
 	var walk func(*widgets.Node, *widgets.Node)
 	walk = func(n, curScroll *widgets.Node) {
-		if n == nil || widgets.Flag(n, "hidden") || x < n.Clip.X || x >= n.Clip.X+n.Clip.W || y < n.Clip.Y || y >= n.Clip.Y+n.Clip.H {
+		if n == nil || widgets.Hidden(n) || x < n.Clip.X || x >= n.Clip.X+n.Clip.W || y < n.Clip.Y || y >= n.Clip.Y+n.Clip.H {
 			return
 		}
 		if n != entryRoot && overlays.IsPortal(n) {

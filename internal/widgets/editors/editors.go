@@ -440,3 +440,17 @@ func Index(n *widgets.Node, s *state.WidgetState, width int) ([]string, [][2]int
 	g := Graphemes(n, s)
 	return g, state.EditorPositions(g, max(1, width), n.Type == "textarea")
 }
+
+func CursorScroll(n *widgets.Node, viewport core.Rect, pos [2]int, scroll int) int {
+	cursor, size := pos[1], viewport.H
+	if n.Type == "input" {
+		cursor, size = pos[0], viewport.W
+	}
+	if cursor < scroll {
+		return cursor
+	}
+	if cursor >= scroll+size {
+		return max(0, cursor-size+1)
+	}
+	return scroll
+}

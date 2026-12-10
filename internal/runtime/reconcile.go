@@ -16,7 +16,14 @@ import (
 )
 
 func validateTree(root *widgets.Node) (map[string]*widgets.Node, error) {
-	return widgets.ValidateTree(root, collections.Validate, primitives.Validate, editors.Validate)
+	nodes, err := widgets.ValidateTree(root, collections.Validate, primitives.Validate, editors.Validate)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := widgets.AnchorLinks(root); err != nil {
+		return nil, err
+	}
+	return nodes, nil
 }
 
 func sanitizeGoTreeProps(root *widgets.Node) error {
@@ -146,7 +153,15 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 func (r *Runtime) validateActions() error {
 	r.focusLifecycle.hasAuto = false
 	r.focusLifecycle.hasEvents = false
+	r.hasAnchors, r.hasCursorAnchors = false, false
 	for n := range widgets.Ordered(r.Root) {
+		if widgets.HasAnchor(n) {
+			r.hasAnchors = true
+			spec, _ := n.Props["anchor"].(map[string]any)
+			r.hasCursorAnchors = r.hasCursorAnchors || spec["placement"] == core.AnchorCursor
+		} else {
+			n.Cache.AnchorUnresolved = false
+		}
 		r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || widgets.Flag(n, "auto_focus")
 		for _, key := range []string{"on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_select", "on_submit", "on_change", "on_navigate", "on_timeout", "on_key", "on_mouse", "on_hover", "on_leave"} {
 			if action := widgets.Str(n, key, ""); action != "" {
@@ -307,6 +322,11 @@ func (r *Runtime) restore(old *Runtime) {
 		}
 		if old != nil && old.Nodes[id] != nil && old.Nodes[id].Type == n.Type && old.State[id] != nil {
 			s = state.CloneWidgetState(old.State[id])
+			if n.Type == "custom" {
+				cache := &old.Nodes[id].Cache
+				n.Cache.CustomCursorX, n.Cache.CustomCursorY = cache.CustomCursorX, cache.CustomCursorY
+				n.Cache.CustomCursorSet = cache.CustomCursorSet
+			}
 		}
 		r.State[id] = s
 		if b := widgets.Str(n, "bind", ""); b != "" {

@@ -40,6 +40,7 @@ type (
 	OSC52Clipboard            = tui.OSC52Clipboard
 	Node                      = tui.Node
 	Rect                      = tui.Rect
+	AnchorSpec                = tui.AnchorSpec
 	TextPos                   = tui.TextPos
 	TextRange                 = tui.TextRange
 	SelectionState            = tui.SelectionState
@@ -121,6 +122,11 @@ const (
 	LayerDialog   = tui.LayerDialog
 	LayerToast    = tui.LayerToast
 	LayerCritical = tui.LayerCritical
+	AnchorAbove   = tui.AnchorAbove
+	AnchorBelow   = tui.AnchorBelow
+	AnchorLeft    = tui.AnchorLeft
+	AnchorRight   = tui.AnchorRight
+	AnchorCursor  = tui.AnchorCursor
 
 	CursorDefault           = tui.CursorDefault
 	CursorBlock             = tui.CursorBlock

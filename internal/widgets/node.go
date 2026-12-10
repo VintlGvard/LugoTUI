@@ -78,7 +78,7 @@ func Flag(n *Node, key string) bool {
 }
 
 func Focusable(n *Node) bool {
-	if n == nil {
+	if n == nil || n.Cache.AnchorUnresolved {
 		return false
 	}
 	return core.IsFocusableKind(n.Type, n.Props, n.RawKey != nil, n.PasteFn != nil)
@@ -215,7 +215,7 @@ func VisibleNodes(n *Node) iter.Seq[*Node] {
 		}
 		var walk func(*Node) bool
 		walk = func(n *Node) bool {
-			if n == nil || Flag(n, "hidden") {
+			if n == nil || Hidden(n) {
 				return true
 			}
 			if !yield(n) {

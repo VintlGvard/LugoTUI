@@ -168,6 +168,10 @@ func IsKnownComponentType(nodeType string) bool {
 
 func ValidateProp(nodeID, k string, v any, total *int) error {
 	switch k {
+	case "anchor":
+		if _, err := ParseAnchor(v); err != nil {
+			return err
+		}
 	case "width", "height", "basis", "min_width", "max_width", "min_height", "max_height", "top", "right", "bottom", "left":
 		if s, ok := v.(string); ok {
 			if s != "auto" {
