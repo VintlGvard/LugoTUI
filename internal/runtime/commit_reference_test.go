@@ -112,7 +112,9 @@ func commitReference(r *Runtime, staged []widgets.Operation) error {
 	candidate.Nodes = ids
 	candidate.State = map[string]*state.WidgetState{}
 	candidate.Data = state.CloneData(r.Data)
-	candidate.restore(r)
+	if err := candidate.restore(r); err != nil {
+		return operationError(err)
+	}
 	if err := core.ValidateModel(candidate.Data); err != nil {
 		return err
 	}

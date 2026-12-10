@@ -23,6 +23,7 @@ type Host struct {
 	ScrollTo       func(id string, offset ...int) error
 	ScrollToBottom func(id string) error
 	IsAtBottom     func(id string) bool
+	EditorSpans    func(id string) []core.EditorSpan
 	Dispatch       func(action string, payload any, replace bool) error
 	GetData        func(key string) any
 	SetData        func(key string, val any)
@@ -39,7 +40,7 @@ func WidgetConstructors() []string {
 }
 
 var arrayPropKeys = []string{
-	"items", "spans", "columns", "rows", "frames", "keys",
+	"items", "spans", "editor_spans", "columns", "rows", "frames", "keys",
 	"highlights", "suggestions", "allowed_extensions", "grid_columns", "grid_rows",
 }
 
@@ -160,6 +161,15 @@ func RegisterBindings(L *glua.LState, host Host) {
 	})
 	L.SetField(ui, "patch", patchFn)
 	L.SetField(ui, "patch_all", patchFn)
+	L.SetField(ui, "editor_spans", L.NewFunction(func(L *glua.LState) int {
+		id := L.CheckString(1)
+		var spans []core.EditorSpan
+		if host.EditorSpans != nil {
+			spans = host.EditorSpans(id)
+		}
+		L.Push(editorSpansToLua(L, spans))
+		return 1
+	}))
 	L.SetField(ui, "scroll_to", L.NewFunction(func(L *glua.LState) int {
 		id := L.CheckString(1)
 		if host.ScrollTo == nil {

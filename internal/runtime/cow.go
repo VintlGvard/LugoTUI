@@ -377,9 +377,12 @@ func (r *Runtime) restoreEditedWidget(previous *Runtime, n *widgets.Node, edited
 				if current == previous.State[n.ID] {
 					current = state.CloneWidgetState(current)
 				}
-				current.Value, current.Cursor, current.Anchor = "", 0, -1
+				setBoundValue(current, "")
 			}
 		}
+	}
+	if editors.ReconcileMarks(n, old, current) != nil {
+		return false
 	}
 	r.State[n.ID] = current
 	return true

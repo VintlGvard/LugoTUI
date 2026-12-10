@@ -294,6 +294,10 @@ func (r *Runtime) State(id string) WidgetState {
 	}
 }
 
+func (r *Runtime) EditorSpans(id string) []EditorSpan {
+	return r.runtime.EditorSpans(id)
+}
+
 func (r *Runtime) ScrollTo(id string, offset ...int) error {
 	return r.runtime.ScrollTo(id, offset...)
 }

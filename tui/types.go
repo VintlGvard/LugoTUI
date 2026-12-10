@@ -46,6 +46,8 @@ type SelectionState = core.SelectionState
 
 type WidgetState = state.WidgetState
 
+type EditorSpan = core.EditorSpan
+
 type HostEvent = runtime.HostEvent
 
 type Effect = runtime.Effect

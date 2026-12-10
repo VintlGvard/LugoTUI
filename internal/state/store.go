@@ -62,6 +62,7 @@ type PrimitiveState struct {
 	Full, FullProp                 bool
 	CursorBlinked                  bool
 	CursorElapsed                  time.Duration
+	editorMarks                    *EditorMarks
 }
 
 func ClonePrimitiveState(s *PrimitiveState) *PrimitiveState {

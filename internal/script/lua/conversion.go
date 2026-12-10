@@ -287,7 +287,26 @@ func toLuaDepth(L *glua.LState, v any, path string, depth int) (glua.LValue, err
 			t.RawSetInt(i+1, glua.LString(val))
 		}
 		return t, nil
+	case []core.EditorSpan:
+		return editorSpansToLua(L, x), nil
 	default:
 		return nil, fmt.Errorf("%s: unsupported Go type %T", path, v)
 	}
+}
+
+func editorSpansToLua(L *glua.LState, spans []core.EditorSpan) *glua.LTable {
+	list := L.NewTable()
+	for i, span := range spans {
+		entry := L.NewTable()
+		entry.RawSetString("start", glua.LNumber(span.Start))
+		entry.RawSetString("end", glua.LNumber(span.End))
+		entry.RawSetString("fg", glua.LString(span.FG))
+		entry.RawSetString("bg", glua.LString(span.BG))
+		entry.RawSetString("bold", glua.LBool(span.Bold))
+		entry.RawSetString("italic", glua.LBool(span.Italic))
+		entry.RawSetString("atomic", glua.LBool(span.Atomic))
+		entry.RawSetString("tag", glua.LString(span.Tag))
+		list.RawSetInt(i+1, entry)
+	}
+	return list
 }

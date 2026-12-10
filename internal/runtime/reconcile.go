@@ -9,7 +9,6 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
-	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
@@ -307,7 +306,9 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 
 func (r *Runtime) commitReconciled(candidate Runtime, prev *Runtime, reuse bool) error {
 	candidate.Data = state.CloneData(r.Data)
-	candidate.restoreState(prev, reuse)
+	if err := candidate.restoreState(prev, reuse); err != nil {
+		return err
+	}
 	if err := core.ValidateModel(candidate.Data); err != nil {
 		return err
 	}
@@ -339,9 +340,7 @@ func (r *Runtime) syncBoundWidgets() {
 				if !exists || raw == nil {
 					if s.Value != "" {
 						s = state.CloneWidgetState(s)
-						s.Value = ""
-						s.Cursor = 0
-						s.Anchor = -1
+						setBoundValue(s, "")
 						r.State[id] = s
 					}
 				} else if v, ok := raw.(string); ok && v != s.Value {
@@ -356,8 +355,20 @@ func (r *Runtime) syncBoundWidgets() {
 
 func setBoundValue(s *state.WidgetState, value string) {
 	s.Value = value
-	s.Cursor = max(0, min(s.Cursor, len(text.Graphemes(value))))
+	s.Cursor = max(0, min(s.Cursor, len(s.EditorClusters())))
 	s.Anchor = -1
+	s.ClearLiveMarks()
+}
+
+func (r *Runtime) EditorSpans(id string) []core.EditorSpan {
+	n, s := r.Nodes[id], r.State[id]
+	if n == nil || s == nil || widgets.IsSensitiveNode(n) {
+		return nil
+	}
+	if live := s.LiveMarks(); live != nil {
+		return slices.Clone(live.Spans)
+	}
+	return nil
 }
 
 func initialWidgetState(n *widgets.Node) *state.WidgetState {
@@ -408,11 +419,11 @@ func (r *Runtime) restoreBoundStates(snap map[string]*state.WidgetState) {
 	}
 }
 
-func (r *Runtime) restore(old *Runtime) {
-	r.restoreState(old, false)
+func (r *Runtime) restore(old *Runtime) error {
+	return r.restoreState(old, false)
 }
 
-func (r *Runtime) restoreState(old *Runtime, reuse bool) {
+func (r *Runtime) restoreState(old *Runtime, reuse bool) error {
 	r.State = make(map[string]*state.WidgetState, len(r.Nodes))
 	for id, n := range r.Nodes {
 		var before *widgets.Node
@@ -447,18 +458,21 @@ func (r *Runtime) restoreState(old *Runtime, reuse bool) {
 						if shared {
 							s = state.CloneWidgetState(s)
 						}
-						s.Value, s.Cursor, s.Anchor = "", 0, -1
+						setBoundValue(s, "")
 					}
 				} else {
 					r.Data[b] = s.Value
 				}
 			}
 		}
+		if err := editors.ReconcileMarks(n, before, s); err != nil {
+			return err
+		}
 		r.State[id] = s
 	}
 	if old != nil {
 		r.Focus = old.Focus
-		return
+		return nil
 	}
 	r.Focus = ""
 	for n := range widgets.VisibleNodes(r.Root) {
@@ -468,6 +482,7 @@ func (r *Runtime) restoreState(old *Runtime, reuse bool) {
 		r.Focus = n.ID
 		break
 	}
+	return nil
 }
 
 func inheritCustomCursor(node, before *widgets.Node) {

@@ -101,7 +101,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "filepicker", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_navigate"}, Props: []string{"items", "source", "current_dir", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "show_size", "show_permissions", "selected", "on_select", "on_change", "on_navigate"}},
 	{Type: "grid", Category: "container", Props: []string{"grid_columns", "grid_rows", "gap", "align", "padding", "margin", "keymap", "on_key"}},
 	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
-	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "auto_height", "echo", "echo_character", "char_limit", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
+	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "auto_height", "echo", "echo_character", "char_limit", "editor_spans", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "query", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change"}},
 	{Type: "overlay", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
@@ -113,7 +113,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
 	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
-	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
+	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "editor_spans", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "branch_indent", "show_icons", "spatial_nav", "on_select", "on_change"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "spatial_nav", "on_change"}},
@@ -339,6 +339,16 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 	case "z_index":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || math.Abs(f) > 1e6 {
 			return errors.New("invalid z_index")
+		}
+	case "editor_spans":
+		spans, err := ParseEditorSpans(v)
+		if err != nil {
+			return err
+		}
+		if total != nil {
+			for _, span := range spans {
+				*total += 32 + len(span.FG) + len(span.BG) + len(span.Tag)
+			}
 		}
 	case "spans":
 		a, ok := v.([]any)

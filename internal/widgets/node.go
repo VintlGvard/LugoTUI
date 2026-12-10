@@ -410,6 +410,10 @@ func (n *Node) GridColumns(tracks ...any) *Node     { return n.Prop("grid_column
 func (n *Node) GridRows(tracks ...any) *Node        { return n.Prop("grid_rows", tracks) }
 func (n *Node) FlexWrap(enable bool) *Node          { return n.Prop("flex_wrap", enable) }
 
+func (n *Node) EditorSpans(spans ...core.EditorSpan) *Node {
+	return n.Prop("editor_spans", spans)
+}
+
 func (n *Node) Border(v ...any) *Node {
 	if len(v) == 0 {
 		return n.Prop("border", true)

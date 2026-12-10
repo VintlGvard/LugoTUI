@@ -1,8 +1,6 @@
 package state
 
 import (
-	"strings"
-
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 )
@@ -18,12 +16,14 @@ func EditorPositions(g []string, width int, multiline bool) [][2]int {
 
 func (s *WidgetState) EditorClusters() []string {
 	if !s.Indexed || s.IndexedValue != s.Value {
-		s.Clusters = text.Graphemes(s.Value)
-		s.Positions = nil
-		s.IndexedValue = s.Value
-		s.Indexed = true
+		s.SetEditorValue(s.Value, text.Graphemes(s.Value))
 	}
 	return s.Clusters
+}
+
+func (s *WidgetState) SetEditorValue(value string, clusters []string) {
+	s.Value, s.IndexedValue, s.Clusters = value, value, clusters
+	s.Indexed, s.Positions = true, nil
 }
 
 func (s *WidgetState) EditorIndex(width int, multiline bool) ([]string, [][2]int) {
@@ -48,17 +48,4 @@ func SaveEdit(s *WidgetState) {
 		s.Undo = s.Undo[1:]
 	}
 	s.Redo = nil
-}
-
-func ReplaceSelection(s *WidgetState, replacement string) {
-	g := text.Graphemes(s.Value)
-	a, b := s.Cursor, s.Cursor
-	if s.Anchor >= 0 {
-		a, b = min(a, s.Anchor), max(b, s.Anchor)
-	}
-	a = max(0, min(a, len(g)))
-	b = max(a, min(b, len(g)))
-	s.Value = strings.Join(g[:a], "") + replacement + strings.Join(g[b:], "")
-	s.Cursor = a + len(text.Graphemes(replacement))
-	s.Anchor = -1
 }

@@ -19,6 +19,10 @@ func paintEditor(ctx *widgets.Context, target tcell.Screen, n *widgets.Node, ws 
 	pos, dx, dy := lines.CursorView(cr, ws)
 	lines.StoreOrigin(ws, dx, dy)
 	a, b := min(ws.Anchor, ws.Cursor), max(ws.Anchor, ws.Cursor)
+	var spans []state.EditorPaintRange
+	if marks := ws.LiveMarks(); marks != nil && !widgets.IsSensitiveNode(n) {
+		spans = marks.Paint
+	}
 	first, last := lines.RowRange(prefixClip.Y-cr.Y+dy, prefixClip.H)
 	for row := first; row < last; row++ {
 		line := lines.Rows[row]
@@ -29,6 +33,11 @@ func paintEditor(ctx *widgets.Context, target tcell.Screen, n *widgets.Node, ws 
 		start, end := lines.VisibleColumns(line, clip.X-cr.X+dx, clip.X+clip.W-cr.X+dx)
 		for i := start; i < end; i++ {
 			style := st
+			for _, span := range spans {
+				if i >= span.Start && i < span.End {
+					style = terminal.ApplyStyle(style, span.Style, ctx.Capabilities)
+				}
+			}
 			if a >= 0 && i >= a && i < b {
 				style = style.Reverse(true)
 			}

@@ -24,7 +24,7 @@ func MouseCursor(n *widgets.Node, s *state.WidgetState, x, y int) {
 	if !editors.VisualRows(n) {
 		row = 0
 	}
-	s.Cursor = lines.NearestPosition(x-cr.X+dx, row)
+	s.Cursor = s.LiveMarks().Snap(lines.NearestPosition(x-cr.X+dx, row), 0)
 }
 
 func primaryMouseButton(btns tcell.ButtonMask) core.MouseButton {

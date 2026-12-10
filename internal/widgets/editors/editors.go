@@ -20,7 +20,7 @@ var ErrInputLimit = errors.New("input exceeds 1 MiB")
 
 func Validate(n *widgets.Node) error {
 	if n.Type != "input" && n.Type != "textarea" {
-		for _, key := range []string{"placeholder", "prompt", "echo", "echo_character", "validation_pattern", "validation_error", "char_limit", "suggestions", "show_suggestions", "line_numbers", "cursor_mode", "cursor_char", "cursor_blink_speed"} {
+		for _, key := range []string{"placeholder", "prompt", "echo", "echo_character", "validation_pattern", "validation_error", "char_limit", "suggestions", "show_suggestions", "line_numbers", "cursor_mode", "cursor_char", "cursor_blink_speed", "editor_spans"} {
 			if _, ok := n.Props[key]; ok {
 				return fmt.Errorf("%s requires input or textarea", key)
 			}
@@ -233,40 +233,6 @@ func Suggestion(n *widgets.Node, s *state.WidgetState) string {
 	return strings.TrimPrefix(matches[index], s.Value)
 }
 
-func Insert(n *widgets.Node, s *state.WidgetState, val string) (bool, error) {
-	g := text.Graphemes(s.Value)
-	a, b := max(0, min(s.Cursor, len(g))), max(0, min(s.Cursor, len(g)))
-	if s.Anchor >= 0 {
-		a = min(a, min(s.Anchor, len(g)))
-		b = max(b, min(s.Anchor, len(g)))
-	}
-	candidate := strings.Join(g[:a], "") + val + strings.Join(g[b:], "")
-	if limit := int(widgets.Num(n, "char_limit", 0)); limit > 0 && len(text.Graphemes(candidate)) > limit {
-		remaining := max(0, limit-(len(g)-(b-a)))
-		insert := text.Graphemes(val)
-		if len(insert) > remaining {
-			val = strings.Join(insert[:remaining], "")
-		}
-		if val == "" {
-			return false, nil
-		}
-	}
-	value := strings.Join(g[:a], "") + val + strings.Join(g[b:], "")
-	if len(value) > core.MaxText {
-		return false, ErrInputLimit
-	}
-	if value == s.Value {
-		return false, nil
-	}
-	state.SaveEdit(s)
-	s.Cursor = a
-	s.Anchor = b
-	state.ReplaceSelection(s, val)
-	s.Cursor = min(len(text.Graphemes(strings.Join(g[:a], "")+val)), len(text.Graphemes(s.Value)))
-	s.Selected = 0
-	return true, nil
-}
-
 func Word(g []string, cursor, direction int) int {
 	if direction < 0 {
 		for cursor > 0 && text.IsWordSpace(g[cursor-1]) {
@@ -320,11 +286,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	r := unicode.ToLower(e.Rune())
 	if (key == tcell.KeyTab && !ctrl && !alt && !meta) || (key == tcell.KeyRight && !ctrl && !alt && !shift && !meta) {
 		if suggestion := Suggestion(n, s); suggestion != "" {
-			changed, err := Insert(n, s, suggestion)
-			if err != nil || !changed {
-				return true, err
-			}
-			return true, ctx.Changed(n, s)
+			return true, InsertInto(ctx, n, s, suggestion)
 		}
 	}
 	if key == tcell.KeyCtrlN || key == tcell.KeyCtrlP {
@@ -387,40 +349,15 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		if unicode.IsControl(e.Rune()) {
 			return true, nil
 		}
-		changed, err := Insert(n, s, string(e.Rune()))
-		if err != nil || !changed {
-			return true, err
-		}
-		return true, ctx.Changed(n, s)
+		return true, InsertInto(ctx, n, s, string(e.Rune()))
 	case insertsNewline(n, e):
-		changed, err := Insert(n, s, "\n")
-		if err != nil || !changed {
-			return true, err
-		}
-		return true, ctx.Changed(n, s)
+		return true, InsertInto(ctx, n, s, "\n")
 	default:
 		return false, nil
 	}
 	if deleting {
-		if s.Anchor < 0 || s.Anchor == old {
-			s.Anchor = target
-		}
-		if s.Anchor == old {
-			s.Anchor = -1
-			return true, nil
-		}
-		state.SaveEdit(s)
-		state.ReplaceSelection(s, "")
-		s.Selected = 0
-		return true, ctx.Changed(n, s)
+		return true, DeleteTo(ctx, n, s, target)
 	}
-	s.Cursor = target
-	if shift {
-		if s.Anchor < 0 {
-			s.Anchor = old
-		}
-	} else {
-		s.Anchor = -1
-	}
+	s.MoveEditorCursor(target, shift)
 	return true, nil
 }

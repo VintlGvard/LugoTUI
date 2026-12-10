@@ -70,7 +70,9 @@ func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func
 	if err := r.validateActions(); err != nil {
 		return nil, err
 	}
-	r.restore(nil)
+	if err := r.restore(nil); err != nil {
+		return nil, err
+	}
 	if err := core.ValidateModel(r.Data); err != nil {
 		return nil, err
 	}
@@ -131,8 +133,9 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			}
 			return r.ScrollToBottom(id)
 		},
-		IsAtBottom: r.IsAtBottom,
-		SetFocus:   func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
+		IsAtBottom:  r.IsAtBottom,
+		EditorSpans: r.EditorSpans,
+		SetFocus:    func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
 		Focused: func() string {
 			if r.stagedFocus != nil {
 				return r.stagedFocus.id
@@ -324,7 +327,9 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 	} else {
 		r.Events = nil
 	}
-	r.restore(old)
+	if err := r.restore(old); err != nil {
+		return nil, err
+	}
 	if err = core.ValidateModel(r.Data); err != nil {
 		return nil, err
 	}

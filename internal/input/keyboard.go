@@ -6,7 +6,6 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/layout"
-	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
@@ -37,29 +36,28 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		return false, nil
 	}
 	g := text.Graphemes(s.Value)
-	s.Cursor = max(0, min(s.Cursor, len(g)))
-	old := s.Cursor
+	old := max(0, min(s.Cursor, len(g)))
+	target := old
 	shift := e.Modifiers()&tcell.ModShift != 0
-	clipboard := ensureClipboard(ctx)
 	switch e.Key() {
 	case tcell.KeyLeft:
-		s.Cursor = max(0, s.Cursor-1)
+		target = max(0, old-1)
 	case tcell.KeyRight:
-		s.Cursor = min(len(g), s.Cursor+1)
+		target = min(len(g), old+1)
 	case tcell.KeyHome:
-		s.Cursor = 0
+		target = 0
 		if n.Type == "textarea" {
-			s.Cursor = old
-			for s.Cursor > 0 && !text.IsLineBreak(g[s.Cursor-1]) {
-				s.Cursor--
+			target = old
+			for target > 0 && !text.IsLineBreak(g[target-1]) {
+				target--
 			}
 		}
 	case tcell.KeyEnd:
-		s.Cursor = len(g)
+		target = len(g)
 		if n.Type == "textarea" {
-			s.Cursor = old
-			for s.Cursor < len(g) && !text.IsLineBreak(g[s.Cursor]) {
-				s.Cursor++
+			target = old
+			for target < len(g) && !text.IsLineBreak(g[target]) {
+				target++
 			}
 		}
 	case tcell.KeyUp, tcell.KeyDown:
@@ -68,7 +66,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 			step = 1
 		}
 		lines := editors.Visual(n, s, editors.Rect(n, s).W, false)
-		s.Cursor = lines.MoveVertical(old, step, n.Type == "textarea" && e.Modifiers()&tcell.ModAlt != 0)
+		target = lines.MoveVertical(old, step, n.Type == "textarea" && e.Modifiers()&tcell.ModAlt != 0)
 	case tcell.KeyCtrlA:
 		s.Anchor = 0
 		s.Cursor = len(g)
@@ -77,75 +75,37 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		if widgets.IsSensitiveNode(n) {
 			return true, nil
 		}
-		selected := s.Value
-		if s.Anchor >= 0 && s.Anchor != s.Cursor {
-			a, b := max(0, min(s.Anchor, s.Cursor)), min(len(g), max(s.Anchor, s.Cursor))
-			selected = strings.Join(g[a:b], "")
+		selected, ok := editors.SelectedText(s)
+		if !ok {
+			selected = s.Value
 		}
-		return true, clipboard.Write(selected)
+		return true, ensureClipboard(ctx).Write(selected)
 	case tcell.KeyCtrlX:
 		if widgets.IsSensitiveNode(n) {
 			return true, nil
 		}
-		if s.Anchor >= 0 && s.Anchor != s.Cursor {
-			a, b := max(0, min(s.Anchor, s.Cursor)), min(len(g), max(s.Anchor, s.Cursor))
-			if err := clipboard.Write(strings.Join(g[a:b], "")); err != nil {
+		if selected, ok := editors.SelectedText(s); ok {
+			if err := ensureClipboard(ctx).Write(selected); err != nil {
 				return true, err
 			}
-			state.SaveEdit(s)
-			state.ReplaceSelection(s, "")
-			return true, ctx.Changed(n, s)
+			return true, editors.DeleteTo(ctx, n, s, old)
 		}
 		return true, nil
 	case tcell.KeyCtrlV:
 		if ctx.RequestPaste != nil {
 			return true, ctx.RequestPaste(n.ID)
 		}
-		clipText, err := clipboard.Read()
+		clipText, err := ensureClipboard(ctx).Read()
 		if err != nil || clipText == "" {
 			return true, err
 		}
 		return true, Paste(ctx, st, clipText)
-	case tcell.KeyCtrlZ:
-		if len(s.Undo) > 0 {
-			s.Redo = append(s.Redo, s.Value)
-			s.Value = s.Undo[len(s.Undo)-1]
-			s.Undo = s.Undo[:len(s.Undo)-1]
-			s.Cursor = len(text.Graphemes(s.Value))
-			s.Anchor = -1
-			return true, ctx.Changed(n, s)
-		}
-		return true, nil
-	case tcell.KeyCtrlY:
-		if len(s.Redo) > 0 {
-			s.Undo = append(s.Undo, s.Value)
-			s.Value = s.Redo[len(s.Redo)-1]
-			s.Redo = s.Redo[:len(s.Redo)-1]
-			s.Cursor = len(text.Graphemes(s.Value))
-			s.Anchor = -1
-			return true, ctx.Changed(n, s)
-		}
-		return true, nil
+	case tcell.KeyCtrlZ, tcell.KeyCtrlY:
+		return true, editors.RestoreEdit(ctx, n, s, e.Key() == tcell.KeyCtrlY)
 	case tcell.KeyBackspace, tcell.KeyBackspace2:
-		if s.Anchor < 0 || s.Anchor == s.Cursor {
-			if s.Cursor == 0 {
-				return true, nil
-			}
-			s.Anchor = s.Cursor - 1
-		}
-		state.SaveEdit(s)
-		state.ReplaceSelection(s, "")
-		return true, ctx.Changed(n, s)
+		return true, editors.DeleteTo(ctx, n, s, old-1)
 	case tcell.KeyDelete:
-		if s.Anchor < 0 || s.Anchor == s.Cursor {
-			if s.Cursor == len(g) {
-				return true, nil
-			}
-			s.Anchor = s.Cursor + 1
-		}
-		state.SaveEdit(s)
-		state.ReplaceSelection(s, "")
-		return true, ctx.Changed(n, s)
+		return true, editors.DeleteTo(ctx, n, s, old+1)
 	case tcell.KeyEnter:
 		if n.Type == "input" || e.Modifiers()&tcell.ModCtrl != 0 || editors.SubmitsOnEnter(n) && e.Modifiers() == 0 {
 			return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_submit", ""), map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)})
@@ -154,12 +114,8 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 	default:
 		return false, nil
 	}
-	if s.Cursor != old {
-		if shift && s.Anchor < 0 {
-			s.Anchor = old
-		} else if !shift {
-			s.Anchor = -1
-		}
+	if target != old {
+		s.MoveEditorCursor(target, shift)
 		return true, nil
 	}
 	return e.Key() == tcell.KeyLeft || e.Key() == tcell.KeyRight || e.Key() == tcell.KeyHome || e.Key() == tcell.KeyEnd, nil
@@ -451,9 +407,8 @@ func Paste(ctx *widgets.Context, st *State, raw string) error {
 		}
 	}
 	s := ctx.State[n.ID]
-	changed, err := editors.Insert(n, s, clean.String())
-	if err != nil || !changed {
-		return err
+	if s == nil || clean.Len() == 0 {
+		return nil
 	}
-	return ctx.Changed(n, s)
+	return editors.InsertInto(ctx, n, s, clean.String())
 }

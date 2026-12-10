@@ -78,7 +78,7 @@ func writeDigestValue(h *maphash.Hash, value any, depth int) bool {
 	}
 	switch v := value.(type) {
 	case nil, string, bool, int, int64, float32, float64, core.BorderGlyphs, core.Sides, core.BorderSides,
-		core.Rect, core.Theme, core.Style, core.UnderlineStyle, core.CursorStyle, core.Layer:
+		core.Rect, core.Theme, core.Style, core.UnderlineStyle, core.CursorStyle, core.Layer, core.EditorSpan:
 		h.WriteByte(0)
 		writeDigestWord(h, maphash.Comparable(measureSeed, value))
 	case map[string]any:
@@ -104,6 +104,8 @@ func writeDigestValue(h *maphash.Hash, value any, depth int) bool {
 		return writeDigestSlice(h, v, 4, depth)
 	case []string:
 		return writeDigestSlice(h, v, 5, depth)
+	case []core.EditorSpan:
+		return writeDigestSlice(h, v, 6, depth)
 	default:
 		return false
 	}

@@ -572,7 +572,9 @@ func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 	candidate.Nodes = ids
 	candidate.State = map[string]*state.WidgetState{}
 	candidate.Data = state.CloneData(r.Data)
-	candidate.restore(r)
+	if e := candidate.restore(r); e != nil {
+		return operationError(e)
+	}
 	if e := core.ValidateModel(candidate.Data); e != nil {
 		return e
 	}
@@ -969,6 +971,9 @@ func (r *Runtime) runAction(name string, event map[string]any) error {
 }
 
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
+	current := r.State[n.ID]
+	before := *current
+	*current = *s
 	var oldBound any
 	var hadBound bool
 	boundKey := widgets.Str(n, "bind", "")
@@ -976,19 +981,19 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 		oldBound, hadBound = r.Data[boundKey]
 		r.Data[boundKey] = s.Value
 	}
-	restoreBound := func() {
+	restoreEdit := func() {
+		*current = before
 		if boundKey != "" {
 			if hadBound {
 				r.Data[boundKey] = oldBound
 			} else {
 				delete(r.Data, boundKey)
 			}
-			r.syncBoundWidgets()
 		}
 	}
 	if boundKey != "" {
 		if err := core.ValidateModel(r.Data); err != nil {
-			restoreBound()
+			restoreEdit()
 			return err
 		}
 	}
@@ -1002,7 +1007,7 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 			committed := false
 			defer func() {
 				if !committed {
-					restoreBound()
+					restoreEdit()
 				}
 			}()
 			if err := r.commitView(r); err != nil {

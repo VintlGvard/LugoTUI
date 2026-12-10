@@ -108,6 +108,26 @@ Lua uses `local w,h = ui.viewport_size()`, `ui.breakpoint()`, `max_width`, `alig
 
 Alt+Up / Alt+Down move between hard lines, skipping their visual continuations and aiming at the same column. Ctrl+Left / Ctrl+Right or Alt+B / Alt+F move by words; Ctrl+W / Alt+Backspace delete to the previous word boundary. Ctrl+U / Ctrl+K delete to the edge of the hard line. Explicit focused bindings still have first priority. Alt+Up / Alt+Down, and the submit, newline and listed word/line commands in `SubmitOnEnter` mode, also give configured scoped shortcuts, chords, Help and ancestor bindings precedence. Ordinary typing and unmodified Backspace retain their editing priority.
 
+### Styled and atomic editor spans
+
+```go
+tui.Textarea("").SetID("edit").Text("a界éz").EditorSpans(
+    tui.EditorSpan{Start: 1, End: 7, FG: "red", Bold: true, Atomic: true, Tag: "chip"},
+)
+```
+
+```lua
+ui.textarea { id = "edit", text = "a界éz", editor_spans = {
+    { start = 1, ["end"] = 7, fg = "red", bold = true, atomic = true, tag = "chip" },
+} }
+```
+
+`Input` and `Textarea` accept up to 256 spans. `Start` and `End` are **zero-based UTF-8 byte offsets**, half-open (`[Start, End)`) into the live editor value, not terminal columns or Go `WidgetState.Cursor` indices. Both must be grapheme boundaries. `FG`, `BG`, `Bold` and `Italic` use normal terminal style capabilities; overlapping styles apply in declaration order. `Tag` is application metadata, with no special syntax or behavior.
+
+Atomic spans cannot overlap each other. Keyboard movement skips their interiors, clicks snap to an edge, and selecting or deleting any part acts on the whole span. Edits cannot merge an outside grapheme into an atom. Insertion at either edge is outside the span, insertion inside a regular span extends it, and deleting all of a span removes it. Edits, including paste, move the live byte ranges with the text; undo and redo restore both state and spans.
+
+Use `rt.EditorSpans("edit")` in Go or `ui.editor_spans("edit")` in Lua for a copy of the live spans. Patch `editor_spans` to replace the declaration; use an empty array to clear it. An identical declaration on a retained editor leaves its live spans alone. Replacing bound text externally clears live spans and their history rather than assigning stale ranges to new text. Apply a new declaration to style the replacement. Invalid declarations fail transactionally. Spans on password or hidden-echo editors are not exposed by the accessor or painted.
+
 ### Memoizing a subtree in a Go `ViewFunc`
 
 Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.

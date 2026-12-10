@@ -45,6 +45,7 @@ type (
 	TextRange                 = tui.TextRange
 	SelectionState            = tui.SelectionState
 	WidgetState               = tui.WidgetState
+	EditorSpan                = tui.EditorSpan
 	TaskResult                = tui.TaskResult
 	Theme                     = tui.Theme
 	MouseAction               = tui.MouseAction
