@@ -268,28 +268,37 @@ func Insert(n *widgets.Node, s *state.WidgetState, val string) (bool, error) {
 }
 
 func Word(g []string, cursor, direction int) int {
-	space := func(i int) bool {
-		for _, r := range g[i] {
-			return unicode.IsSpace(r)
-		}
-		return false
-	}
 	if direction < 0 {
-		for cursor > 0 && space(cursor-1) {
+		for cursor > 0 && text.IsWordSpace(g[cursor-1]) {
 			cursor--
 		}
-		for cursor > 0 && !space(cursor-1) {
+		for cursor > 0 && !text.IsWordSpace(g[cursor-1]) {
 			cursor--
 		}
 	} else {
-		for cursor < len(g) && space(cursor) {
+		for cursor < len(g) && text.IsWordSpace(g[cursor]) {
 			cursor++
 		}
-		for cursor < len(g) && !space(cursor) {
+		for cursor < len(g) && !text.IsWordSpace(g[cursor]) {
 			cursor++
 		}
 	}
 	return cursor
+}
+
+func SubmitsOnEnter(n *widgets.Node) bool {
+	return n.Type == "textarea" && widgets.Flag(n, "submit_on_enter")
+}
+
+func insertsNewline(n *widgets.Node, e *tcell.EventKey) bool {
+	if n.Type != "textarea" {
+		return false
+	}
+	mods := e.Modifiers()
+	if e.Key() == tcell.KeyCtrlJ {
+		return SubmitsOnEnter(n) && mods & ^tcell.ModCtrl == 0
+	}
+	return e.Key() == tcell.KeyEnter && mods&(tcell.ModCtrl|tcell.ModMeta|tcell.ModHyper) == 0 && (!SubmitsOnEnter(n) || mods&(tcell.ModShift|tcell.ModAlt) != 0)
 }
 
 func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, error) {
@@ -308,6 +317,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	shift := e.Modifiers()&tcell.ModShift != 0
 	meta := e.Modifiers()&(tcell.ModMeta|tcell.ModHyper) != 0
 	key := e.Key()
+	r := unicode.ToLower(e.Rune())
 	if (key == tcell.KeyTab && !ctrl && !alt && !meta) || (key == tcell.KeyRight && !ctrl && !alt && !shift && !meta) {
 		if suggestion := Suggestion(n, s); suggestion != "" {
 			changed, err := Insert(n, s, suggestion)
@@ -332,9 +342,9 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	target := -1
 	deleting := false
 	switch {
-	case (key == tcell.KeyLeft && (ctrl || alt)) || (key == tcell.KeyRune && alt && e.Rune() == 'b'):
+	case (key == tcell.KeyLeft && (ctrl || alt)) || (key == tcell.KeyRune && alt && r == 'b'):
 		target = Word(g, old, -1)
-	case (key == tcell.KeyRight && (ctrl || alt)) || (key == tcell.KeyRune && alt && e.Rune() == 'f'):
+	case (key == tcell.KeyRight && (ctrl || alt)) || (key == tcell.KeyRune && alt && r == 'f'):
 		target = Word(g, old, 1)
 	case key == tcell.KeyCtrlB:
 		target = max(0, old-1)
@@ -345,7 +355,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		deleting = true
 	case key == tcell.KeyCtrlE:
 		target = old
-		for target < len(g) && g[target] != "\n" {
+		for target < len(g) && !text.IsLineBreak(g[target]) {
 			target++
 		}
 	case key == tcell.KeyHome && ctrl:
@@ -355,18 +365,18 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	case key == tcell.KeyCtrlW || ((key == tcell.KeyBackspace || key == tcell.KeyBackspace2) && (alt || ctrl)):
 		target = Word(g, old, -1)
 		deleting = true
-	case (key == tcell.KeyDelete && (alt || ctrl)) || (key == tcell.KeyRune && alt && e.Rune() == 'd'):
+	case (key == tcell.KeyDelete && (alt || ctrl)) || (key == tcell.KeyRune && alt && r == 'd'):
 		target = Word(g, old, 1)
 		deleting = true
 	case key == tcell.KeyCtrlU:
 		target = old
-		for target > 0 && g[target-1] != "\n" {
+		for target > 0 && !text.IsLineBreak(g[target-1]) {
 			target--
 		}
 		deleting = true
 	case key == tcell.KeyCtrlK:
 		target = old
-		for target < len(g) && g[target] != "\n" {
+		for target < len(g) && !text.IsLineBreak(g[target]) {
 			target++
 		}
 		if target == old && target < len(g) {
@@ -382,7 +392,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			return true, err
 		}
 		return true, ctx.Changed(n, s)
-	case key == tcell.KeyEnter && n.Type == "textarea" && !ctrl && !meta:
+	case insertsNewline(n, e):
 		changed, err := Insert(n, s, "\n")
 		if err != nil || !changed {
 			return true, err

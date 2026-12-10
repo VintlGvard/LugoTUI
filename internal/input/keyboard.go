@@ -2,6 +2,7 @@ package input
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/layout"
@@ -67,10 +68,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 			step = 1
 		}
 		lines := editors.Visual(n, s, editors.Rect(n, s).W, false)
-		p := lines.Position(old)
-		if p[1]+step >= 0 && p[1]+step < len(lines.Rows) {
-			s.Cursor = lines.NearestPosition(p[0], p[1]+step)
-		}
+		s.Cursor = lines.MoveVertical(old, step, n.Type == "textarea" && e.Modifiers()&tcell.ModAlt != 0)
 	case tcell.KeyCtrlA:
 		s.Anchor = 0
 		s.Cursor = len(g)
@@ -149,7 +147,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		state.ReplaceSelection(s, "")
 		return true, ctx.Changed(n, s)
 	case tcell.KeyEnter:
-		if n.Type == "input" || e.Modifiers()&tcell.ModCtrl != 0 {
+		if n.Type == "input" || e.Modifiers()&tcell.ModCtrl != 0 || editors.SubmitsOnEnter(n) && e.Modifiers() == 0 {
 			return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_submit", ""), map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)})
 		}
 		return false, nil
@@ -169,11 +167,12 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 
 func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	ReconcileFocus(ctx, opts.Focus)
-	if (e.Key() == tcell.KeyEnter || e.Key() == tcell.KeyCtrlV || e.Key() == tcell.KeyRune && e.Rune() == ' ') && ActivationBlocked(ctx, opts.Focus) {
+	n := ctx.Nodes[ctx.Focus]
+	if (e.Key() == tcell.KeyEnter || e.Key() == tcell.KeyCtrlV || e.Key() == tcell.KeyRune && e.Rune() == ' ' || n != nil && editors.SubmitsOnEnter(n) && e.Key() == tcell.KeyCtrlJ) && ActivationBlocked(ctx, opts.Focus) {
 		return nil
 	}
 	scope := ScopeFromContext(ctx)
-	n := ctx.Nodes[ctx.Focus]
+	preferBindings := false
 	if ctx.Selection.Active {
 		if e.Key() == tcell.KeyEscape {
 			ctx.Selection.Clear()
@@ -252,6 +251,15 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 				return Paste(ctx, opts.Focus, clipText)
 			}
 			if n.Type == "input" || n.Type == "textarea" {
+				preferBindings = prefersEditorBindings(n, e)
+				if preferBindings {
+					if handled, err := dispatchScopeKey(ctx, opts, scope, chord, e); handled || err != nil {
+						return err
+					}
+					if handled, err := dispatchAncestorKey(ctx, scope, n, e); handled || err != nil {
+						return err
+					}
+				}
 				if handled, err := editors.HandleKey(ctx, n, e); handled || err != nil {
 					return err
 				}
@@ -261,29 +269,10 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			}
 		}
 	}
-	if chord != nil {
-		needChord := opts.CompiledKeymap.HasChords() || chord.Active()
-		if !needChord && scope != nil {
-			if km, ok := scope.Props["keymap"].(map[string]any); ok && mapHasChords(km) {
-				needChord = true
-			}
+	if !preferBindings {
+		if handled, err := dispatchScopeKey(ctx, opts, scope, chord, e); handled || err != nil {
+			return err
 		}
-		if needChord {
-			ck := scopeKeymapForChord(ctx.Root, scope, opts)
-			action, status := ck.MatchChord(chord, e)
-			if status == ChordMatched {
-				return ctx.Dispatch(core.OriginKeymap, scope.ID, action, keyEventPayload(scope.ID, ctx.Focus, e))
-			}
-			if status == ChordPending || status == ChordCancelled || status == ChordMismatch {
-				return nil
-			}
-		}
-	}
-	if action := scopeKeymapAction(ctx.Root, scope, opts.Keymap, opts.CompiledKeymap, e); action != "" {
-		return ctx.Dispatch(core.OriginKeymap, scope.ID, action, map[string]any{"key": e.Name(), "focus": ctx.Focus})
-	}
-	if handled, err := primitives.HandleBindingKey(ctx, scope, e); handled || err != nil {
-		return err
 	}
 	if e.Key() == tcell.KeyTab || e.Key() == tcell.KeyBacktab {
 		FocusStep(ctx, opts.Focus, e.Key() == tcell.KeyBacktab)
@@ -387,6 +376,48 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	return BubbleAncestorKey(ctx, scope, n, e)
 }
 
+func prefersEditorBindings(n *widgets.Node, e *tcell.EventKey) bool {
+	alt := e.Modifiers()&tcell.ModAlt != 0
+	if n.Type == "textarea" && alt && (e.Key() == tcell.KeyUp || e.Key() == tcell.KeyDown) {
+		return true
+	}
+	if !editors.SubmitsOnEnter(n) {
+		return false
+	}
+	switch e.Key() {
+	case tcell.KeyEnter, tcell.KeyCtrlJ, tcell.KeyCtrlW, tcell.KeyCtrlU, tcell.KeyCtrlK:
+		return true
+	case tcell.KeyLeft, tcell.KeyRight:
+		return e.Modifiers()&(tcell.ModCtrl|tcell.ModAlt) != 0
+	case tcell.KeyBackspace, tcell.KeyBackspace2:
+		return alt
+	case tcell.KeyRune:
+		r := unicode.ToLower(e.Rune())
+		return alt && (r == 'b' || r == 'f')
+	}
+	return false
+}
+
+func dispatchScopeKey(ctx *widgets.Context, opts Options, scope *widgets.Node, chord *ChordState, e *tcell.EventKey) (bool, error) {
+	if chord != nil && scope != nil {
+		km, _ := scope.Props["keymap"].(map[string]any)
+		if opts.CompiledKeymap.HasChords() || chord.Active() || mapHasChords(km) {
+			ck := scopeKeymapForChord(ctx.Root, scope, opts)
+			action, status := ck.MatchChord(chord, e)
+			switch status {
+			case ChordMatched:
+				return true, ctx.Dispatch(core.OriginKeymap, scope.ID, action, keyEventPayload(scope.ID, ctx.Focus, e))
+			case ChordPending, ChordCancelled, ChordMismatch:
+				return true, nil
+			}
+		}
+	}
+	if action := scopeKeymapAction(ctx.Root, scope, opts.Keymap, opts.CompiledKeymap, e); action != "" {
+		return true, ctx.Dispatch(core.OriginKeymap, scope.ID, action, map[string]any{"key": e.Name(), "focus": ctx.Focus})
+	}
+	return primitives.HandleBindingKey(ctx, scope, e)
+}
+
 func Paste(ctx *widgets.Context, st *State, raw string) error {
 	ReconcileFocus(ctx, st)
 	if ActivationBlocked(ctx, st) {
@@ -396,7 +427,7 @@ func Paste(ctx *widgets.Context, st *State, raw string) error {
 	if n != nil && !widgets.Flag(n, "disabled") && n.PasteFn != nil && n.PasteFn(raw) {
 		return nil
 	}
-	if n == nil || (n.Type != "input" && n.Type != "textarea") {
+	if n == nil || widgets.Flag(n, "disabled") || (n.Type != "input" && n.Type != "textarea") {
 		return nil
 	}
 	var clean strings.Builder

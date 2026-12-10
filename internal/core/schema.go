@@ -113,7 +113,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "on_select", "on_change"}},
 	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
-	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "line_numbers", "auto_height", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
+	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"items", "source", "selected", "branch_indent", "show_icons", "spatial_nav", "on_select", "on_change"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "spatial_nav", "on_change"}},
@@ -297,7 +297,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
-		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x", "flex_wrap", "auto_height":
+		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x", "flex_wrap", "auto_height", "submit_on_enter":
 		if _, ok := v.(bool); !ok {
 			return fmt.Errorf("%s must be boolean", k)
 		}

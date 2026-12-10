@@ -57,6 +57,11 @@ func FindAncestors(root, target *widgets.Node) []*widgets.Node {
 }
 
 func BubbleAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tcell.EventKey) error {
+	_, err := dispatchAncestorKey(ctx, scope, target, e)
+	return err
+}
+
+func dispatchAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tcell.EventKey) (bool, error) {
 	candidates := FindAncestors(scope, target)
 	if target == nil {
 		for node := range widgets.VisibleNodes(scope) {
@@ -71,11 +76,11 @@ func BubbleAncestorKey(ctx *widgets.Context, scope, target *widgets.Node, e *tce
 		}
 		if km, ok := ancestor.Props["keymap"].(map[string]any); ok {
 			if act := MatchKeymapAny(km, e); act != "" {
-				return ctx.Dispatch(core.OriginKeymap, ancestor.ID, act, keyEventPayload(ancestor.ID, ctx.Focus, e))
+				return true, ctx.Dispatch(core.OriginKeymap, ancestor.ID, act, keyEventPayload(ancestor.ID, ctx.Focus, e))
 			}
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func mapHasChords(km map[string]any) bool {

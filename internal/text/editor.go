@@ -23,6 +23,7 @@ type EditorLines struct {
 	Rows         []EditorRow
 	LogicalLines int
 	cells        []int32
+	hardBreaks   []int
 }
 
 func IsLineBreak(cluster string) bool {
@@ -49,6 +50,7 @@ func WrapEditorLines(clusters []string, width int, multiline bool, wrap EditorWr
 		l.cells[i+1] = l.cells[i]
 		if multiline && IsLineBreak(cluster) {
 			l.appendRows(clusters, start, i, width, wrap)
+			l.hardBreaks = append(l.hardBreaks, i)
 			l.LogicalLines++
 			start = i + 1
 		} else if mask != nil {
@@ -108,10 +110,48 @@ func (l *EditorLines) NearestPosition(x, y int) int {
 		return len(l.cells) - 1
 	}
 	row := l.Rows[max(0, y)]
-	index := row.Start + sort.Search(row.End-row.Start, func(i int) bool {
-		return l.Column(row.Start, row.Start+i) >= x
+	return l.nearestColumn(row.Start, row.End, x)
+}
+
+func (l *EditorLines) MoveVertical(index, step int, hardLine bool) int {
+	if hardLine {
+		row := sort.SearchInts(l.hardBreaks, index)
+		if next := row + step; next >= 0 && next < l.LogicalLines {
+			start, end := l.logicalRange(next)
+			from, _ := l.logicalRange(row)
+			return l.nearestColumn(start, end, l.Column(from, index))
+		}
+		return index
+	}
+	position := l.Position(index)
+	x, y := position[0], position[1]+step
+	if y < 0 || y >= len(l.Rows) {
+		return index
+	}
+	row := l.Rows[y]
+	end := row.End
+	if y+1 < len(l.Rows) && end == l.Rows[y+1].Start {
+		end--
+	}
+	return l.nearestColumn(row.Start, end, x)
+}
+
+func (l *EditorLines) logicalRange(row int) (start, end int) {
+	if row > 0 {
+		start = l.hardBreaks[row-1] + 1
+	}
+	end = len(l.cells) - 1
+	if row < len(l.hardBreaks) {
+		end = l.hardBreaks[row]
+	}
+	return start, end
+}
+
+func (l *EditorLines) nearestColumn(start, end, x int) int {
+	index := start + sort.Search(end-start, func(i int) bool {
+		return l.Column(start, start+i) >= x
 	})
-	if index > row.Start && x-l.Column(row.Start, index-1) <= l.Column(row.Start, index)-x {
+	if index > start && x-l.Column(start, index-1) <= l.Column(start, index)-x {
 		return index - 1
 	}
 	return index

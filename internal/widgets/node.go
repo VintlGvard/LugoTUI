@@ -399,6 +399,7 @@ func (n *Node) MaxWidth(w int) *Node                { return n.Prop("max_width",
 func (n *Node) MaxHeight(h int) *Node               { return n.Prop("max_height", h) }
 func (n *Node) AlignSelf(align string) *Node        { return n.Prop("align_self", align) }
 func (n *Node) AutoHeight(enable bool) *Node        { return n.Prop("auto_height", enable) }
+func (n *Node) SubmitOnEnter(enable bool) *Node     { return n.Prop("submit_on_enter", enable) }
 func (n *Node) Grow(g float64) *Node                { return n.Prop("grow", g) }
 func (n *Node) Shrink(s float64) *Node              { return n.Prop("shrink", s) }
 func (n *Node) Flex(g float64) *Node                { return n.Prop("grow", g) }

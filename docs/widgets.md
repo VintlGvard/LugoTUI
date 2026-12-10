@@ -104,6 +104,10 @@ Lua uses `local w,h = ui.viewport_size()`, `ui.breakpoint()`, `max_width`, `alig
 
 `Input` remains single-line and scrolls horizontally by default. Opt in with `WrapMode("word")` or `WrapMode("char")` to show visual continuation rows, then give it a larger `Height` or enable `AutoHeight`. This does not change its data or Enter behavior. In both widgets, soft wrapping never inserts a newline, drops whitespace from the value, or splits a grapheme. Spaces at the end of a whole-word row can be clipped. A glyph wider than the content area is not partially painted. Up/Down and mouse positions use the visual rows; Textarea Home/End still go to the beginning/end of the hard line. Line numbers are shown only at the start of each hard line.
 
+`Textarea(...).SubmitOnEnter(true)` (`submit_on_enter = true` in Lua) changes plain Enter from newline to `on_submit`. Shift+Enter, Alt+Enter and Ctrl+J insert a newline when the terminal reports those as distinct key events. Ctrl+Enter still submits in either mode. A terminal that reports a modified key as plain Enter cannot distinguish the two commands.
+
+Alt+Up / Alt+Down move between hard lines, skipping their visual continuations and aiming at the same column. Ctrl+Left / Ctrl+Right or Alt+B / Alt+F move by words; Ctrl+W / Alt+Backspace delete to the previous word boundary. Ctrl+U / Ctrl+K delete to the edge of the hard line. Explicit focused bindings still have first priority. Alt+Up / Alt+Down, and the submit, newline and listed word/line commands in `SubmitOnEnter` mode, also give configured scoped shortcuts, chords, Help and ancestor bindings precedence. Ordinary typing and unmodified Backspace retain their editing priority.
+
 ### Memoizing a subtree in a Go `ViewFunc`
 
 Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.
