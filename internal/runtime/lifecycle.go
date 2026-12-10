@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -288,6 +289,8 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 	if old != nil {
 		r.modalID = old.modalID
 		r.PreviousFocus = old.PreviousFocus
+		r.focusStack = slices.Clone(old.focusStack)
+		r.focusEpoch = old.focusEpoch
 		r.spatialNav = old.spatialNav
 	}
 	if loaded.SpatialNav != nil {
@@ -337,6 +340,8 @@ func (r *Runtime) inputState() *input.State {
 	return &input.State{
 		ModalID:         r.modalID,
 		PreviousFocus:   r.PreviousFocus,
+		FocusStack:      r.focusStack,
+		FocusEpoch:      r.focusEpoch,
 		StagedFocus:     sf,
 		DragID:          r.dragID,
 		Selecting:       r.selecting,
@@ -358,6 +363,8 @@ func (r *Runtime) syncInputState(st *input.State) {
 	}
 	r.modalID = st.ModalID
 	r.PreviousFocus = st.PreviousFocus
+	r.focusStack = st.FocusStack
+	r.focusEpoch = st.FocusEpoch
 	r.dragID = st.DragID
 	r.selecting = st.Selecting
 	r.hoveredID = st.HoveredID
@@ -378,6 +385,8 @@ func (r *Runtime) navRuntime() *Runtime {
 			Focus:         r.Focus,
 			PreviousFocus: r.PreviousFocus,
 			modalID:       r.modalID,
+			focusStack:    slices.Clone(r.focusStack),
+			focusEpoch:    r.focusEpoch,
 			stagedFocus:   r.stagedFocus,
 			State:         r.State,
 			Data:          r.Data,
@@ -519,14 +528,48 @@ func (r *Runtime) SetFocus(id string) error {
 		return fmt.Errorf("invalid focus: %s (outside active modal)", id)
 	}
 	r.Focus = id
+	r.syncFocusStackEntry(r.modalID, id)
 	return nil
+}
+
+func (r *Runtime) syncFocusStackEntry(scopeID, focusID string) {
+	if len(r.focusStack) == 0 {
+		r.ReconcileFocus()
+	}
+	for i := len(r.focusStack) - 1; i >= 0; i-- {
+		if r.focusStack[i].ScopeID != scopeID {
+			continue
+		}
+		scopeNode := r.Root
+		if scopeID != "" {
+			scopeNode = r.Nodes[scopeID]
+		}
+		focusables := input.ScopeFocusables(r.Root, scopeNode)
+		idx := 0
+		for j, fn := range focusables {
+			if fn.ID == focusID {
+				idx = j
+				break
+			}
+		}
+		r.focusStack[i].LastFocus = focusID
+		r.focusStack[i].LastIndex = idx
+		if i < len(r.focusStack)-1 && i == len(r.focusStack)-2 {
+			r.PreviousFocus = focusID
+		}
+		return
+	}
 }
 
 func (r *Runtime) FocusDirection(dir string) bool {
 	if r.inRender {
 		return false
 	}
-	return r.focusDirection(dir)
+	ok := r.focusDirection(dir)
+	if ok && r.Focus != "" {
+		r.syncFocusStackEntry(r.modalID, r.Focus)
+	}
+	return ok
 }
 
 func (r *Runtime) FocusNext() string {
@@ -536,6 +579,7 @@ func (r *Runtime) FocusNext() string {
 	next := r.nextFocusable(false)
 	if next != "" {
 		r.Focus = next
+		r.syncFocusStackEntry(r.modalID, next)
 	}
 	return next
 }
@@ -547,6 +591,7 @@ func (r *Runtime) FocusPrev() string {
 	prev := r.nextFocusable(true)
 	if prev != "" {
 		r.Focus = prev
+		r.syncFocusStackEntry(r.modalID, prev)
 	}
 	return prev
 }

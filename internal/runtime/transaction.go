@@ -53,6 +53,7 @@ func (r *Runtime) takeSnapshot() (runtimeSnapshot, error) {
 	snap.chord = r.chord.Clone()
 	snap.Staged = slices.Clone(r.Staged)
 	snap.Events = cloneEvents(r.Events)
+	snap.focusStack = slices.Clone(r.focusStack)
 	snap.stagedFocus = cloneFocusIntent(r.stagedFocus)
 	snap.stagedClipboard = cloneStringPtr(r.stagedClipboard)
 	snap.StateObservers = slices.Clone(r.StateObservers)
@@ -391,20 +392,26 @@ func (r *Runtime) applyFocusIntent(intent *focusIntent) (postErr error, rollback
 	if r.modalID != "" {
 		insideModal := false
 		if modal := r.Nodes[r.modalID]; modal != nil {
-			for node := range widgets.Ordered(modal) {
-				if node == n {
-					insideModal = true
+			insideModal = widgets.NodeInSubtree(modal, n)
+		}
+		if !insideModal {
+			targetScopeID := ""
+			for i := len(r.focusStack) - 2; i >= 1; i-- {
+				if frameNode := r.Nodes[r.focusStack[i].ScopeID]; frameNode != nil && widgets.NodeInSubtree(frameNode, n) {
+					targetScopeID = r.focusStack[i].ScopeID
 					break
 				}
 			}
-		}
-		if !insideModal {
-			r.PreviousFocus = id
+			r.syncFocusStackEntry(targetScopeID, id)
+			if targetScopeID == "" {
+				r.PreviousFocus = id
+			}
 			r.ReconcileFocus()
 			return nil, nil
 		}
 	}
 	r.Focus = id
+	r.syncFocusStackEntry(r.modalID, id)
 	return nil, nil
 }
 
@@ -494,6 +501,7 @@ func (r *Runtime) commitStagedOps() error {
 	}
 	candidate := *r
 	candidate.GoActions = cloneGoActions(r.GoActions)
+	candidate.focusStack = slices.Clone(r.focusStack)
 	if e := candidate.bindInlineActions(root); e != nil {
 		return operationError(e)
 	}

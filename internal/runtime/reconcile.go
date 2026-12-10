@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -200,6 +201,7 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 	widgets.AutoAssignIDs(cloned)
 	candidate := *r
 	candidate.GoActions = cloneGoActions(r.GoActions)
+	candidate.focusStack = slices.Clone(r.focusStack)
 	if err := candidate.bindInlineActions(cloned); err != nil {
 		return err
 	}
@@ -321,17 +323,16 @@ func (r *Runtime) restore(old *Runtime) {
 			}
 		}
 	}
+	if old != nil {
+		r.Focus = old.Focus
+		return
+	}
 	r.Focus = ""
 	for n := range widgets.VisibleNodes(r.Root) {
 		if !widgets.Focusable(n) {
 			continue
 		}
-		if r.Focus == "" {
-			r.Focus = n.ID
-		}
-		if old != nil && n.ID == old.Focus {
-			r.Focus = n.ID
-			break
-		}
+		r.Focus = n.ID
+		break
 	}
 }

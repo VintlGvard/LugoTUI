@@ -89,6 +89,8 @@ type Runtime struct {
 	Staged                                    []widgets.Operation
 	Events                                    []HostEvent
 	modalID, PreviousFocus, dragID, hoveredID string
+	focusStack                                []input.FocusFrame
+	focusEpoch                                uint64
 	selecting                                 bool
 	selection                                 core.SelectionState
 	copyOnSelect                              bool

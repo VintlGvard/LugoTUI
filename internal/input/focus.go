@@ -10,9 +10,21 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
+type FocusFrame struct {
+	ScopeID   string
+	Layer     int
+	ZIndex    float64
+	Preorder  int
+	Epoch     uint64
+	LastFocus string
+	LastIndex int
+}
+
 type State struct {
 	ModalID         string
 	PreviousFocus   string
+	FocusStack      []FocusFrame
+	FocusEpoch      uint64
 	StagedFocus     *string
 	DragID          string
 	Selecting       bool
@@ -221,6 +233,22 @@ func NextFocusable(ctx *widgets.Context, st *State, back bool) string {
 func FocusStep(ctx *widgets.Context, st *State, back bool) {
 	if next := NextFocusable(ctx, st, back); next != "" {
 		ctx.Focus = next
+		RecordTopFocus(ctx, st, next)
+	}
+}
+
+func RecordTopFocus(ctx *widgets.Context, st *State, focusID string) {
+	if ctx == nil || st == nil || len(st.FocusStack) == 0 {
+		return
+	}
+	top := &st.FocusStack[len(st.FocusStack)-1]
+	scope := ctx.Root
+	if top.ScopeID != "" && ctx.Nodes != nil {
+		scope = ctx.Nodes[top.ScopeID]
+	}
+	if idx := indexOfNodeID(ScopeFocusables(ctx.Root, scope), focusID); idx >= 0 {
+		top.LastFocus = focusID
+		top.LastIndex = idx
 	}
 }
 
@@ -260,30 +288,179 @@ func reconcileSelection(ctx *widgets.Context, st *State, scope *widgets.Node) {
 	}
 }
 
+func ScopeFocusables(root, scope *widgets.Node) []*widgets.Node {
+	if root == nil || scope == nil {
+		return nil
+	}
+	var out []*widgets.Node
+	for n := range widgets.VisibleNodes(scope) {
+		if widgets.Focusable(n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func indexOfNodeID(nodes []*widgets.Node, id string) int {
+	if id == "" {
+		return -1
+	}
+	for i, n := range nodes {
+		if n.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
 func ReconcileFocus(ctx *widgets.Context, st *State) {
+	overlays := widgets.ResolveOverlayIndex(ctx)
 	scope := ScopeFromContext(ctx)
 	activeModalID := ""
-	if scope != nil && scope != ctx.Root {
+	if overlays != nil {
+		activeModalID = overlays.ActiveModalID()
+	} else if scope != nil && scope != ctx.Root {
 		activeModalID = scope.ID
 	}
-	if st != nil && activeModalID != st.ModalID {
-		if st.Chord != nil {
-			st.Chord.Reset()
+
+	focusables := ScopeFocusables(ctx.Root, scope)
+
+	if st != nil {
+		oldByScope := make(map[string]FocusFrame, len(st.FocusStack)+1)
+		for _, f := range st.FocusStack {
+			oldByScope[f.ScopeID] = f
 		}
-		ctx.Selection.Clear()
-		st.Selecting = false
-		if st.ModalID == "" && activeModalID != "" {
-			st.PreviousFocus = ctx.Focus
+		prevTopScopeID := st.ModalID
+		if len(st.FocusStack) > 0 {
+			prevTopScopeID = st.FocusStack[len(st.FocusStack)-1].ScopeID
 		}
-		if activeModalID == "" && st.PreviousFocus != "" {
-			ctx.Focus = st.PreviousFocus
+		if prevTopFrame, ok := oldByScope[prevTopScopeID]; ok {
+			if ctx.Focus != "" {
+				var prevScopeNode *widgets.Node
+				if prevTopScopeID == "" {
+					prevScopeNode = ctx.Root
+				} else if ctx.Nodes != nil {
+					prevScopeNode = ctx.Nodes[prevTopScopeID]
+				}
+				if prevScopeNode != nil && !widgets.Flag(prevScopeNode, "hidden") {
+					if idx := indexOfNodeID(ScopeFocusables(ctx.Root, prevScopeNode), ctx.Focus); idx >= 0 {
+						prevTopFrame.LastFocus = ctx.Focus
+						prevTopFrame.LastIndex = idx
+						oldByScope[prevTopScopeID] = prevTopFrame
+					}
+				}
+			}
+		} else if prevTopScopeID == "" && ctx.Focus != "" {
+			idx := indexOfNodeID(ScopeFocusables(ctx.Root, ctx.Root), ctx.Focus)
+			if idx < 0 {
+				idx = 0
+			}
+			oldByScope[""] = FocusFrame{
+				ScopeID:   "",
+				LastFocus: ctx.Focus,
+				LastIndex: idx,
+			}
+		}
+		if len(st.FocusStack) == 0 && prevTopScopeID != "" && st.PreviousFocus != "" {
+			base := oldByScope[""]
+			if base.LastFocus == "" {
+				base.ScopeID = ""
+				base.LastFocus = st.PreviousFocus
+				if idx := indexOfNodeID(ScopeFocusables(ctx.Root, ctx.Root), st.PreviousFocus); idx >= 0 {
+					base.LastIndex = idx
+				}
+				oldByScope[""] = base
+			}
+		}
+
+		var modals []widgets.OverlayEntry
+		if overlays != nil {
+			modals = overlays.Modals
+		}
+		nextStack := make([]FocusFrame, 0, 1+len(modals))
+		baseFrame := oldByScope[""]
+		baseFrame.ScopeID = ""
+		nextStack = append(nextStack, baseFrame)
+		for _, m := range modals {
+			if prev, ok := oldByScope[m.Node.ID]; ok {
+				prev.Layer = m.Layer
+				prev.ZIndex = m.ZIndex
+				prev.Preorder = m.Preorder
+				nextStack = append(nextStack, prev)
+			} else {
+				st.FocusEpoch++
+				nextStack = append(nextStack, FocusFrame{
+					ScopeID:  m.Node.ID,
+					Layer:    m.Layer,
+					ZIndex:   m.ZIndex,
+					Preorder: m.Preorder,
+					Epoch:    st.FocusEpoch,
+				})
+			}
+		}
+
+		top := &nextStack[len(nextStack)-1]
+		topChanged := activeModalID != prevTopScopeID
+		if topChanged {
+			if st.Chord != nil {
+				st.Chord.Reset()
+			}
+			ctx.Selection.Clear()
+			st.Selecting = false
+			if top.LastFocus != "" {
+				if idx := indexOfNodeID(focusables, top.LastFocus); idx >= 0 {
+					ctx.Focus = top.LastFocus
+				} else if len(focusables) > 0 {
+					fallbackIdx := min(max(0, top.LastIndex), len(focusables)-1)
+					ctx.Focus = focusables[fallbackIdx].ID
+				} else {
+					ctx.Focus = ""
+				}
+			} else if len(focusables) > 0 {
+				ctx.Focus = focusables[0].ID
+			} else {
+				ctx.Focus = ""
+			}
+		} else {
+			if indexOfNodeID(focusables, ctx.Focus) < 0 {
+				if top.LastFocus != "" && len(focusables) > 0 {
+					fallbackIdx := min(max(0, top.LastIndex), len(focusables)-1)
+					ctx.Focus = focusables[fallbackIdx].ID
+				} else if len(focusables) > 0 {
+					ctx.Focus = focusables[0].ID
+				} else {
+					ctx.Focus = ""
+				}
+			}
+		}
+
+		if idx := indexOfNodeID(focusables, ctx.Focus); idx >= 0 {
+			top.LastFocus = ctx.Focus
+			top.LastIndex = idx
+		} else {
+			top.LastFocus = ""
+			top.LastIndex = 0
+		}
+
+		st.FocusStack = nextStack
+		st.ModalID = activeModalID
+		if len(nextStack) > 1 {
+			st.PreviousFocus = nextStack[len(nextStack)-2].LastFocus
+		} else {
 			st.PreviousFocus = ""
 		}
-		st.ModalID = activeModalID
+	} else {
+		if indexOfNodeID(focusables, ctx.Focus) < 0 {
+			if len(focusables) > 0 {
+				ctx.Focus = focusables[0].ID
+			} else {
+				ctx.Focus = ""
+			}
+		}
 	}
+
 	reconcileSelection(ctx, st, scope)
 	if st != nil && st.HoveredID != "" {
-		overlays := widgets.ResolveOverlayIndex(ctx)
 		hoverOK := false
 		if hn := ctx.Nodes[st.HoveredID]; hn != nil && !widgets.Flag(hn, "disabled") && !widgets.Flag(hn, "hidden") && overlays.IsMouseReachable(hn) {
 			hoverOK = true
@@ -296,18 +473,6 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 		}
 	} else if st != nil {
 		ctx.Hovered = ""
-	}
-	for n := range widgets.VisibleNodes(scope) {
-		if n.ID == ctx.Focus && widgets.Focusable(n) {
-			return
-		}
-	}
-	ctx.Focus = ""
-	for n := range widgets.VisibleNodes(scope) {
-		if widgets.Focusable(n) {
-			ctx.Focus = n.ID
-			return
-		}
 	}
 }
 

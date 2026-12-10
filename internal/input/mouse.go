@@ -380,6 +380,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 
 	if leftPressed && allowFocus && widgets.Focusable(hit) {
 		ctx.Focus = hit.ID
+		RecordTopFocus(ctx, st, hit.ID)
 	}
 
 	if handled, err := dispatchMouseToNode(ctx, st, hit, ev); handled || err != nil {

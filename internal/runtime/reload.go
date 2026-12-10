@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/input"
@@ -41,6 +42,8 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		Events:           cloneEvents(r.Events),
 		modalID:          r.modalID,
 		PreviousFocus:    r.PreviousFocus,
+		focusStack:       slices.Clone(r.focusStack),
+		focusEpoch:       r.focusEpoch,
 		ChunkName:        chunkName,
 		Clipboard:        r.Clipboard,
 		StateObservers:   append([]state.Observer(nil), r.StateObservers...),
