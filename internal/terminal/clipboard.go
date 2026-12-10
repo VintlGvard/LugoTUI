@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/gdamore/tcell/v2"
 )
 
 const DefaultClipboardTimeout = 500 * time.Millisecond
@@ -302,4 +303,179 @@ func runClipboardCommand(ctx context.Context, name string, args []string, stdin 
 		return "", waitErr
 	}
 	return string(data), nil
+}
+
+type CompositeWritePolicy int
+
+const (
+	WritePrimaryThenFallback CompositeWritePolicy = iota
+	WriteBoth
+	WritePrimaryOnly
+)
+
+type CompositeClipboardOptions struct {
+	Primary          Clipboard
+	Fallback         Clipboard
+	WritePolicy      CompositeWritePolicy
+	Screen           tcell.Screen
+	AllowScreenOSC52 bool
+}
+
+type CompositeClipboard struct {
+	primary          Clipboard
+	fallback         Clipboard
+	writePolicy      CompositeWritePolicy
+	screen           tcell.Screen
+	allowScreenOSC52 bool
+}
+
+func NewCompositeClipboard(opts CompositeClipboardOptions) *CompositeClipboard {
+	return &CompositeClipboard{
+		primary:          opts.Primary,
+		fallback:         opts.Fallback,
+		writePolicy:      opts.WritePolicy,
+		screen:           opts.Screen,
+		allowScreenOSC52: opts.AllowScreenOSC52,
+	}
+}
+
+func readClipboardWithContext(ctx context.Context, c Clipboard) (string, error) {
+	if c == nil {
+		return "", ErrClipboardUnavailable
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if cc, ok := c.(ContextClipboard); ok {
+		return cc.ReadContext(ctx)
+	}
+	return c.Read()
+}
+
+func writeClipboardWithContext(ctx context.Context, c Clipboard, text string) error {
+	if c == nil {
+		return ErrClipboardUnavailable
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if cc, ok := c.(ContextClipboard); ok {
+		return cc.WriteContext(ctx, text)
+	}
+	return c.Write(text)
+}
+
+func (c *CompositeClipboard) Read() (string, error) {
+	return c.ReadContext(context.Background())
+}
+
+func (c *CompositeClipboard) ReadContext(ctx context.Context) (string, error) {
+	if c == nil {
+		return "", ErrClipboardUnavailable
+	}
+	var primaryErr error
+	if c.primary != nil {
+		text, err := readClipboardWithContext(ctx, c.primary)
+		if err == nil {
+			return text, nil
+		}
+		primaryErr = err
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if c.fallback != nil {
+		return readClipboardWithContext(ctx, c.fallback)
+	}
+	if primaryErr != nil {
+		return "", primaryErr
+	}
+	return "", ErrClipboardUnavailable
+}
+
+func (c *CompositeClipboard) Write(text string) error {
+	return c.WriteContext(context.Background(), text)
+}
+
+func (c *CompositeClipboard) WriteContext(ctx context.Context, text string) error {
+	if c == nil {
+		return ErrClipboardUnavailable
+	}
+	if len(text) > core.MaxText {
+		return fmt.Errorf("clipboard: %w", ErrClipboardOversize)
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	var wrote bool
+	var primaryErr, fallbackErr error
+
+	switch c.writePolicy {
+	case WriteBoth:
+		if c.primary != nil {
+			if err := writeClipboardWithContext(ctx, c.primary, text); err == nil {
+				wrote = true
+			} else {
+				primaryErr = err
+			}
+		}
+		if c.fallback != nil && ctx.Err() == nil {
+			if err := writeClipboardWithContext(ctx, c.fallback, text); err == nil {
+				wrote = true
+			} else {
+				fallbackErr = err
+			}
+		}
+	case WritePrimaryOnly:
+		if c.primary != nil {
+			if err := writeClipboardWithContext(ctx, c.primary, text); err == nil {
+				wrote = true
+			} else {
+				primaryErr = err
+			}
+		}
+	default:
+		if c.primary != nil {
+			if err := writeClipboardWithContext(ctx, c.primary, text); err == nil {
+				wrote = true
+			} else {
+				primaryErr = err
+			}
+		}
+		if !wrote && c.fallback != nil && ctx.Err() == nil {
+			if err := writeClipboardWithContext(ctx, c.fallback, text); err == nil {
+				wrote = true
+			} else {
+				fallbackErr = err
+			}
+		}
+	}
+
+	if c.allowScreenOSC52 && c.screen != nil && DetectCapabilities(c.screen).OSC52 && ctx.Err() == nil {
+		c.screen.SetClipboard([]byte(text))
+		wrote = true
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if wrote {
+		return nil
+	}
+	if primaryErr != nil {
+		return primaryErr
+	}
+	if fallbackErr != nil {
+		return fallbackErr
+	}
+	return ErrClipboardUnavailable
 }

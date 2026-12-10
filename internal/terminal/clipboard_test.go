@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gdamore/tcell/v2"
 )
 
 func TestSystemClipboardBackendSelectionAndOperations(t *testing.T) {
@@ -181,5 +183,101 @@ func TestSystemClipboardSandboxUnavailableAndRealProcessLimits(t *testing.T) {
 			t.Fatalf("expected ErrClipboardOversize from real stdout bound, got (%q, %v)", out, err)
 		}
 		_ = filepath.Base(shPath)
+	}
+}
+
+type stubClipboard struct {
+	readVal   string
+	readErr   error
+	writeErr  error
+	written   []string
+	readCalls int
+}
+
+func (s *stubClipboard) Read() (string, error) {
+	s.readCalls++
+	return s.readVal, s.readErr
+}
+
+func (s *stubClipboard) Write(text string) error {
+	s.written = append(s.written, text)
+	return s.writeErr
+}
+
+type spyClipboardScreen struct {
+	tcell.SimulationScreen
+	osc []string
+}
+
+func (s *spyClipboardScreen) SetClipboard(data []byte) {
+	s.osc = append(s.osc, string(data))
+}
+
+func TestCompositeClipboardFallbackAndOSC52Policy(t *testing.T) {
+	primaryEmpty := &stubClipboard{readVal: ""}
+	fallbackFilled := &stubClipboard{readVal: "stale-fallback"}
+	ccEmpty := NewCompositeClipboard(CompositeClipboardOptions{
+		Primary:  primaryEmpty,
+		Fallback: fallbackFilled,
+	})
+	got, err := ccEmpty.Read()
+	if err != nil || got != "" || fallbackFilled.readCalls != 0 {
+		t.Fatalf("empty primary read must succeed without hitting fallback: got=(%q,%v) fbCalls=%d", got, err, fallbackFilled.readCalls)
+	}
+
+	primaryFail := &stubClipboard{readErr: ErrClipboardUnavailable, writeErr: ErrClipboardUnavailable}
+	fallbackOK := &stubClipboard{readVal: "from-fallback"}
+	scr := &spyClipboardScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
+	_ = scr.Init()
+	defer scr.Fini()
+
+	ccFallback := NewCompositeClipboard(CompositeClipboardOptions{
+		Primary:          primaryFail,
+		Fallback:         fallbackOK,
+		WritePolicy:      WritePrimaryThenFallback,
+		Screen:           scr,
+		AllowScreenOSC52: false,
+	})
+	got, err = ccFallback.Read()
+	if err != nil || got != "from-fallback" {
+		t.Fatalf("expected fallback read 'from-fallback', got (%q, %v)", got, err)
+	}
+	if err := ccFallback.Write("secret-write"); err != nil {
+		t.Fatalf("expected WritePrimaryThenFallback to succeed via fallback: %v", err)
+	}
+	if len(scr.osc) != 0 || len(fallbackOK.written) != 1 || fallbackOK.written[0] != "secret-write" {
+		t.Fatalf("unexpected write results: osc=%v fb=%v", scr.osc, fallbackOK.written)
+	}
+
+	pOK := &stubClipboard{}
+	fOK := &stubClipboard{}
+	ccBoth := NewCompositeClipboard(CompositeClipboardOptions{
+		Primary:          pOK,
+		Fallback:         fOK,
+		WritePolicy:      WriteBoth,
+		Screen:           scr,
+		AllowScreenOSC52: true,
+	})
+	if err := ccBoth.Write("both-payload"); err != nil {
+		t.Fatalf("WriteBoth failed: %v", err)
+	}
+	if len(pOK.written) != 1 || len(fOK.written) != 1 || len(scr.osc) != 1 || scr.osc[0] != "both-payload" {
+		t.Fatalf("WriteBoth + AllowScreenOSC52 mismatch: p=%v f=%v osc=%v", pOK.written, fOK.written, scr.osc)
+	}
+
+	if _, err := ccBoth.Read(); err != nil {
+		t.Fatal(err)
+	}
+	if len(scr.osc) != 1 {
+		t.Fatalf("Read must never emit OSC52 SetClipboard: %v", scr.osc)
+	}
+
+	ccPrimaryOnly := NewCompositeClipboard(CompositeClipboardOptions{
+		Primary:     &stubClipboard{writeErr: ErrClipboardUnavailable},
+		Fallback:    fOK,
+		WritePolicy: WritePrimaryOnly,
+	})
+	if err := ccPrimaryOnly.Write("no-fallback"); !errors.Is(err, ErrClipboardUnavailable) {
+		t.Fatalf("WritePrimaryOnly must fail when primary fails, got %v", err)
 	}
 }

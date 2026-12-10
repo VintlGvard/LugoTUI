@@ -111,6 +111,18 @@ type SystemClipboardOptions = terminal.SystemClipboardOptions
 
 type OSC52Clipboard = terminal.OSC52Clipboard
 
+type CompositeClipboard = terminal.CompositeClipboard
+
+type CompositeClipboardOptions = terminal.CompositeClipboardOptions
+
+type CompositeWritePolicy = terminal.CompositeWritePolicy
+
+const (
+	WritePrimaryThenFallback = terminal.WritePrimaryThenFallback
+	WriteBoth                = terminal.WriteBoth
+	WritePrimaryOnly         = terminal.WritePrimaryOnly
+)
+
 var (
 	ErrClipboardSandboxDisabled = terminal.ErrClipboardSandboxDisabled
 	ErrClipboardUnavailable     = terminal.ErrClipboardUnavailable
@@ -168,6 +180,10 @@ func NewSystemClipboard() *SystemClipboard {
 
 func NewSystemClipboardWithOptions(opts SystemClipboardOptions) *SystemClipboard {
 	return terminal.NewSystemClipboardWithOptions(opts)
+}
+
+func NewCompositeClipboard(opts CompositeClipboardOptions) *CompositeClipboard {
+	return terminal.NewCompositeClipboard(opts)
 }
 
 func DefaultTheme() Theme    { return core.DefaultTheme() }
