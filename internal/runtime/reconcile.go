@@ -453,7 +453,14 @@ func (r *Runtime) restoreState(old *Runtime, reuse bool) error {
 		} else {
 			s = initialWidgetState(n)
 		}
-		if b := widgets.Str(n, "bind", ""); b != "" {
+		if prop := widgets.ControlProperty(n); prop != "" {
+			s = widgets.ReconcileControl(n, prop, s)
+			if key := widgets.Str(n, "bind", ""); key != "" && widgets.Str(before, "bind", "") != key {
+				if _, exists := r.Data[key]; !exists {
+					r.Data[key] = widgets.ControlDefault(n, prop)
+				}
+			}
+		} else if b := widgets.Str(n, "bind", ""); b != "" {
 			if v, ok := r.Data[b].(string); ok {
 				if v != s.Value {
 					if shared {

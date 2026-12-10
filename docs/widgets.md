@@ -293,6 +293,12 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 - `ui.scroll`: Scrollable container.
 - `ui.overlay`: Floating container placed above standard layout flow.
 
+### Checkbox and Switch
+
+`Checkbox("enabled", "Enable feature")` and `Switch("online", "Online")` bind a boolean to the model. Use `.Checked(true)` to supply the initial value when the key does not exist. Pass an empty bind key for local state. Lua uses `ui.checkbox` and `ui.switch` with `bind`, `label`, `checked` and `on_change`.
+
+Space, Enter and a primary click toggle the value. Disabled controls do not accept focus or toggle. The callback receives `{id, value}` (`value` is a boolean); Go also offers `.OnChangeBool` and `.OnChangeBoolErr`. The update and callback commit together: an error rolls back the value, callback mutations and queued events. External model updates repaint without firing `on_change`.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

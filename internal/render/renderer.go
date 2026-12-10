@@ -242,9 +242,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			return
 		}
 		def, _ := widgets.DefaultRegistry().Lookup(n.Type)
-		handled := n.Type == "viewport" || def.Paint != nil
+		handled := n.Type == "viewport" || def.Paint != nil || def.PaintState != nil
 		if n.Type == "viewport" {
 			paintViewport(ctx, cb, n, ws, st, clip)
+		} else if def.PaintState != nil {
+			def.PaintState(ctx, target, n, st, cr, clip)
 		} else if handled {
 			if virtualRow && n.Type == "text" {
 				widgets.PaintPlacedText(target, n, ctx.Text(n), st, cr, clip)

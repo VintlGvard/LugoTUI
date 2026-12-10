@@ -6,6 +6,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | --- | --- | --- | --- | --- | --- |
 | `box` | container | false | false | border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, focusable, keymap, on_key, flex_wrap | on_close, on_backdrop_click |
 | `button` | primitive | true | true | text, bind, button_style, prefix, suffix, on_click, keymap, on_key | on_click, on_key |
+| `checkbox` | primitive | true | true | label, bind, checked, on_change | on_change |
 | `column` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `cursor` | primitive | true | true | mode, char, blink_speed, cursor_style |  |
 | `custom` | primitive | false | false | focusable, keymap, on_key |  |
@@ -22,6 +23,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |
+| `switch` | primitive | true | true | label, bind, checked, on_change | on_change |
 | `table` | collection | true | true | columns, rows, source, show_header, selected, spatial_nav, sortable, sort_column, sort_desc, multi_select, empty_text, on_select, on_change | on_select, on_change |
 | `text` | primitive | false | false | text, bind, spans, wrap, selectable, copy_on_select, style, bold, dim, italic, underline, underline_style, underline_color, strikethrough, reverse, url, fg, bg |  |
 | `textarea` | editor | true | true | text, bind, placeholder, prompt, wrap, char_limit, editor_spans, line_numbers, auto_height, submit_on_enter, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |

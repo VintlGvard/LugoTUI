@@ -89,6 +89,12 @@ type PrimitiveState struct {
 	CursorBlinked                  bool
 	CursorElapsed                  time.Duration
 	editorMarks                    *EditorMarks
+	Control                        *ControlValue
+}
+
+type ControlValue struct {
+	Property        string
+	Declared, Value any
 }
 
 func ClonePrimitiveState(s *PrimitiveState) *PrimitiveState {

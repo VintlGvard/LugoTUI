@@ -361,7 +361,14 @@ func (r *Runtime) restoreEditedWidget(previous *Runtime, n *widgets.Node, edited
 		current = state.CloneWidgetState(current)
 	}
 	before := current.Value
-	if key := widgets.Str(n, "bind", ""); key != "" {
+	if prop := widgets.ControlProperty(n); prop != "" {
+		current = widgets.ReconcileControl(n, prop, current)
+		if key := widgets.Str(n, "bind", ""); key != "" && widgets.Str(old, "bind", "") != key {
+			if _, exists := r.Data[key]; !exists {
+				return false
+			}
+		}
+	} else if key := widgets.Str(n, "bind", ""); key != "" {
 		if value, ok := r.Data[key].(string); ok {
 			if value != before {
 				if current == previous.State[n.ID] {

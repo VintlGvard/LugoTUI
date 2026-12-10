@@ -39,6 +39,7 @@ type Context struct {
 	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error
+	ChangeControl     func(n *Node, prop string, value any) error
 	PrimitiveFlags    PrimitiveFlagWriter
 }
 
@@ -86,6 +87,7 @@ type Definition struct {
 	SingleLine   bool
 	WrapHeight   bool
 	Paint        func(screen tcell.Screen, n *Node, label string, st tcell.Style, cr, clip core.Rect)
+	PaintState   func(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect)
 	Handle       func(ctx *Context, n *Node, e *tcell.EventKey) (bool, error)
 	Activate     func(ctx *Context, n *Node) error
 	InitialValue func(n *Node) string
@@ -111,6 +113,12 @@ var defaultRegistry = func() *Registry {
 			def.SingleLine = true
 			def.Activate = activateButton
 			def.Handle = handleButton
+		case "checkbox", "switch":
+			def.SingleLine = true
+			def.MeasureLabel = measureToggleLabel
+			def.PaintState = paintToggle
+			def.Handle = handleToggle
+			def.Activate = activateToggle
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"

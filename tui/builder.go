@@ -20,6 +20,9 @@ type HelpBinding = widgets.HelpBinding
 
 type HighlightSpan = widgets.HighlightSpan
 
+func Checkbox(bind string, label ...string) *Node { return widgets.Checkbox(bind, label...) }
+func Switch(bind string, label ...string) *Node   { return widgets.Switch(bind, label...) }
+
 type BorderGlyphs = core.BorderGlyphs
 
 type BorderSides = core.BorderSides

@@ -258,6 +258,8 @@ var (
 	Text             = tui.Text
 	Textf            = tui.Textf
 	Button           = tui.Button
+	Checkbox         = tui.Checkbox
+	Switch           = tui.Switch
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List

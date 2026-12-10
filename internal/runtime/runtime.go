@@ -393,6 +393,12 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 		syncIn()
 		return err
 	}
+	ctx.ChangeControl = func(n *widgets.Node, prop string, value any) error {
+		syncOut()
+		err := r.changeControl(n, prop, value)
+		syncIn()
+		return err
+	}
 	ctx.PrimitiveFlags = r
 	return ctx
 }

@@ -746,6 +746,10 @@ func (r *Runtime) DispatchCommand(cmd core.Command) error {
 }
 
 func (r *Runtime) dispatchCommand(cmd core.Command) error {
+	return r.dispatchPreparedCommand(cmd, nil)
+}
+
+func (r *Runtime) dispatchPreparedCommand(cmd core.Command, prepare func() error) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -755,7 +759,7 @@ func (r *Runtime) dispatchCommand(cmd core.Command) error {
 	if r.inAction {
 		return errors.New("nested action is not allowed")
 	}
-	if cmd.ID == "" {
+	if cmd.ID == "" && prepare == nil {
 		return nil
 	}
 	var privateEditor *widgets.Node
@@ -764,10 +768,22 @@ func (r *Runtime) dispatchCommand(cmd core.Command) error {
 			privateEditor = r.Nodes[cmd.NodeID]
 		}
 	}
-	if err := r.authorizeCommand(cmd); err != nil {
-		return maskEditorError(privateEditor, err)
+	if cmd.ID != "" {
+		if err := r.authorizeCommand(cmd); err != nil {
+			return maskEditorError(privateEditor, err)
+		}
 	}
-	return maskEditorError(privateEditor, r.executeAction(cmd.ID, cmd.Payload))
+	return maskEditorError(privateEditor, r.transact(func() error {
+		if prepare != nil {
+			if err := prepare(); err != nil {
+				return err
+			}
+		}
+		if cmd.ID == "" {
+			return nil
+		}
+		return r.runAction(cmd.ID, cmd.Payload)
+	}, nil))
 }
 
 func (r *Runtime) authorizeCommand(cmd core.Command) error {
@@ -940,27 +956,6 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 		return ErrQuit
 	}
 	return effectErr
-}
-
-func (r *Runtime) executeAction(name string, event map[string]any) error {
-	if r.isClosed() {
-		return errors.New("runtime closed")
-	}
-	if r.inRender {
-		return ErrMutationDuringRender
-	}
-	if r.inAction {
-		return errors.New("nested action is not allowed")
-	}
-	if name == "" {
-		return nil
-	}
-	if !r.hasAction(name) {
-		return fmt.Errorf("unknown action %s", name)
-	}
-	return r.transact(func() error {
-		return r.runAction(name, event)
-	}, nil)
 }
 
 func (r *Runtime) runAction(name string, event map[string]any) error {
