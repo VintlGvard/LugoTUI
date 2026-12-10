@@ -722,6 +722,14 @@ func cloneValue(v any, depth int) (any, error) {
 		return append([]string(nil), value...), nil
 	case []EditorSpan:
 		return append([]EditorSpan(nil), value...), nil
+	case ChoiceOption:
+		return cloneValue(value.fields(), depth)
+	case []ChoiceOption:
+		options := make([]any, len(value))
+		for i, option := range value {
+			options[i] = option.fields()
+		}
+		return options, nil
 	case ListItem:
 		return cloneValue(value.fields(), depth)
 	case []ListItem:

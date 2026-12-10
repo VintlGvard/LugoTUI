@@ -19,6 +19,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `paginator` | primitive | true | true | page, per_page, total, mode, active_dot, inactive_dot, on_change | on_change |
 | `panel` | container | false | false | title, title_fg, border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |
 | `progress` | primitive | false | true | percent, animated, duration, gradient, show_percentage, percent_format, fill, empty |  |
+| `radio_group` | primitive | true | true | axis, bind, options, value, on_change | on_change |
 | `row` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |

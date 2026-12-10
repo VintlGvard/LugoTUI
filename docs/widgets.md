@@ -299,6 +299,10 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 
 Space, Enter and a primary click toggle the value. Disabled controls do not accept focus or toggle. The callback receives `{id, value}` (`value` is a boolean); Go also offers `.OnChangeBool` and `.OnChangeBoolErr`. The update and callback commit together: an error rolls back the value, callback mutations and queued events. External model updates repaint without firing `on_change`.
 
+### RadioGroup
+
+`RadioGroup("plan", ChoiceOption{Value: "basic", Label: "Basic"}, ...)` and `ui.radio_group {bind="plan", options={"basic", {value="pro", label="Professional", disabled=true}}}` use stable, unique string values. `label` defaults to `value`. Use `.Axis("vertical")` / `axis="vertical"` for Up/Down; the default horizontal layout uses Left/Right. Home/End and a primary click select an enabled option. A missing, invalid or disabled current value displays no selection and does not rewrite the model. Choose an option to update it and invoke `on_change` once with `{id, value}`; external updates do not invoke it.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

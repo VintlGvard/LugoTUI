@@ -42,6 +42,7 @@ func WidgetConstructors() []string {
 }
 
 var arrayPropKeys = []string{
+	"options",
 	"items", "spans", "editor_spans", "columns", "rows", "frames", "keys",
 	"highlights", "suggestions", "allowed_extensions", "grid_columns", "grid_rows",
 }

@@ -68,6 +68,10 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		return float64(grid.width + insets.Horizontal()), float64(grid.height + insets.Vertical())
 	}
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
+	if def.Measure != nil {
+		w, h := def.Measure(n)
+		return float64(w + insets.Horizontal()), float64(h + insets.Vertical())
+	}
 	txt := measureText(n, def)
 	if primitive := primitives.Text(n); primitive != "" {
 		txt = primitive

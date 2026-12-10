@@ -19,9 +19,13 @@ type FileEntry = widgets.FileEntry
 type HelpBinding = widgets.HelpBinding
 
 type HighlightSpan = widgets.HighlightSpan
+type ChoiceOption = core.ChoiceOption
 
 func Checkbox(bind string, label ...string) *Node { return widgets.Checkbox(bind, label...) }
 func Switch(bind string, label ...string) *Node   { return widgets.Switch(bind, label...) }
+func RadioGroup(bind string, options ...ChoiceOption) *Node {
+	return widgets.RadioGroup(bind, options...)
+}
 
 type BorderGlyphs = core.BorderGlyphs
 

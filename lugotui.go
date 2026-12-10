@@ -8,6 +8,7 @@ import (
 )
 
 type (
+	ChoiceOption              = tui.ChoiceOption
 	Program                   = tui.Program
 	Option                    = tui.Option
 	Options                   = tui.Options
@@ -260,6 +261,7 @@ var (
 	Button           = tui.Button
 	Checkbox         = tui.Checkbox
 	Switch           = tui.Switch
+	RadioGroup       = tui.RadioGroup
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List

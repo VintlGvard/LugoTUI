@@ -209,6 +209,9 @@ func dispatchMouseToNode(ctx *widgets.Context, st *State, node *widgets.Node, ev
 		}
 		return true, ctx.Dispatch(core.OriginWidget, node.ID, act, localEv.Payload(node.ID))
 	}
+	if def, ok := widgets.DefaultRegistry().Lookup(node.Type); ok && def.Pointer != nil && InScopeFromContext(ctx, node) {
+		return def.Pointer(ctx, node, localEv)
+	}
 	return false, nil
 }
 

@@ -11,6 +11,8 @@ func ControlProperty(n *Node) string {
 	switch n.Type {
 	case "checkbox", "switch":
 		return "checked"
+	case "radio_group":
+		return "value"
 	default:
 		return ""
 	}
@@ -49,7 +51,7 @@ func (c *Context) ControlValue(n *Node, prop string) any {
 			return v.Value
 		}
 	}
-	return n.Props[prop]
+	return ControlDefault(n, prop)
 }
 
 func toggleValue(c *Context, n *Node) bool {

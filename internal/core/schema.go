@@ -108,6 +108,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
 	{Type: "panel", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "progress", Category: "primitive", RequiresID: true, Props: []string{"percent", "animated", "duration", "gradient", "show_percentage", "percent_format", "fill", "empty"}},
+	{Type: "radio_group", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "bind", "options", "value", "on_change"}},
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
@@ -234,7 +235,15 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if total != nil {
 			*total += len(ls)
 		}
-	case "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
+	case "axis":
+		if v != "horizontal" && v != "vertical" {
+			return errors.New("axis must be horizontal or vertical")
+		}
+	case "options":
+		if _, err := ParseChoiceOptions(v); err != nil {
+			return err
+		}
+	case "value", "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
 		s, ok := v.(string)
 		if !ok {
 			return fmt.Errorf("%s must be string", k)

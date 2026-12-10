@@ -83,12 +83,14 @@ func (c *Context) Dispatch(origin, nodeID, action string, payload map[string]any
 
 type Definition struct {
 	kind         string
+	Measure      func(n *Node) (width, height int)
 	MeasureLabel func(n *Node, label string) string
 	SingleLine   bool
 	WrapHeight   bool
 	Paint        func(screen tcell.Screen, n *Node, label string, st tcell.Style, cr, clip core.Rect)
 	PaintState   func(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect)
 	Handle       func(ctx *Context, n *Node, e *tcell.EventKey) (bool, error)
+	Pointer      func(ctx *Context, n *Node, ev core.MouseEvent) (bool, error)
 	Activate     func(ctx *Context, n *Node) error
 	InitialValue func(n *Node) string
 }
@@ -119,6 +121,11 @@ var defaultRegistry = func() *Registry {
 			def.PaintState = paintToggle
 			def.Handle = handleToggle
 			def.Activate = activateToggle
+		case "radio_group":
+			def.Measure = measureRadio
+			def.PaintState = paintRadio
+			def.Handle = handleRadio
+			def.Pointer = pointerRadio
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"
