@@ -25,6 +25,7 @@ type Context struct {
 	Capabilities      terminal.CapabilityProfile
 	Clipboard         terminal.Clipboard
 	Clock             core.Clock
+	RequestPaste      func(targetID string) error
 	Command           func(cmd core.Command) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error

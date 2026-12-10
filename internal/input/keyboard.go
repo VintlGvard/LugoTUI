@@ -97,6 +97,9 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		}
 		return true, nil
 	case tcell.KeyCtrlV:
+		if ctx.RequestPaste != nil {
+			return true, ctx.RequestPaste(n.ID)
+		}
 		clipText, err := clipboard.Read()
 		if err != nil || clipText == "" {
 			return true, err
@@ -216,6 +219,21 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 				if handled, err := collections.HandleKey(ctx, n, e); handled || err != nil {
 					return err
 				}
+			}
+			if e.Key() == tcell.KeyCtrlV && n.Type != "input" && n.Type != "textarea" && n.PasteFn != nil {
+				if ctx.RequestPaste != nil {
+					return ctx.RequestPaste(n.ID)
+				}
+				clip := ctx.Clipboard
+				if clip == nil {
+					clip = terminal.NewOSC52Clipboard(nil)
+					ctx.Clipboard = clip
+				}
+				clipText, err := clip.Read()
+				if err != nil || clipText == "" {
+					return err
+				}
+				return Paste(ctx, opts.Focus, clipText)
 			}
 			if n.Type == "input" || n.Type == "textarea" {
 				if handled, err := editors.HandleKey(ctx, n, e); handled || err != nil {

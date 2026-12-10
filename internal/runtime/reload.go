@@ -51,6 +51,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		inlineActionKeys: maps.Clone(r.inlineActionKeys),
 		AllowHostActions: r.AllowHostActions,
 		ViewFunc:         r.ViewFunc,
+		RequestPasteFn:   r.RequestPasteFn,
 		CommandGuard:     r.CommandGuard,
 	}
 	nextRoot := r.Root

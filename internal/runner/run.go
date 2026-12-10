@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -337,6 +338,15 @@ func buildEventHandler(options Options) EventHandler {
 	return h
 }
 
+type asyncPasteResult struct {
+	seq     uint64
+	gen     uint64
+	focusID string
+	modalID string
+	text    string
+	err     error
+}
+
 func runScreen(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error)) error {
 	return runScreenWithStamp(options, screen, r, readSource, fileStamp{})
 }
@@ -359,6 +369,86 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		return err
 	}
 	applyRuntimeOptions(r, options)
+	var pasteWG sync.WaitGroup
+	loopCtx, loopCancel := context.WithCancel(context.Background())
+	defer func() {
+		loopCancel()
+		pasteWG.Wait()
+	}()
+	pasteCh := make(chan asyncPasteResult, 1)
+	var pasteSeq uint64
+	var pasteCancel context.CancelFunc
+	cancelPendingPaste := func() {
+		pasteSeq++
+		if pasteCancel != nil {
+			pasteCancel()
+			pasteCancel = nil
+		}
+		select {
+		case <-pasteCh:
+		default:
+		}
+	}
+	attachPasteHandler := func(target *runtime.Runtime) {
+		if target == nil {
+			return
+		}
+		target.RequestPasteFn = func(targetID string) error {
+			cancelPendingPaste()
+			seq := pasteSeq
+			gen := target.Generation()
+			focusID := target.Focus
+			if focusID == "" {
+				focusID = targetID
+			}
+			modalID := target.ActiveModalID()
+			clip := target.ClipboardAdapter()
+			readCtx, cancel := context.WithTimeout(loopCtx, terminal.DefaultClipboardTimeout)
+			pasteCancel = cancel
+			pasteWG.Add(1)
+			go func() {
+				defer pasteWG.Done()
+				defer cancel()
+				var text string
+				var readErr error
+				if cc, ok := clip.(terminal.ContextClipboard); ok {
+					text, readErr = cc.ReadContext(readCtx)
+				} else {
+					type readRes struct {
+						text string
+						err  error
+					}
+					ch := make(chan readRes, 1)
+					go func() {
+						t, e := clip.Read()
+						ch <- readRes{text: t, err: e}
+					}()
+					select {
+					case <-readCtx.Done():
+						return
+					case res := <-ch:
+						text, readErr = res.text, res.err
+					}
+				}
+				if readCtx.Err() != nil && errors.Is(readCtx.Err(), context.Canceled) {
+					return
+				}
+				select {
+				case pasteCh <- asyncPasteResult{
+					seq:     seq,
+					gen:     gen,
+					focusID: focusID,
+					modalID: modalID,
+					text:    text,
+					err:     readErr,
+				}:
+				case <-readCtx.Done():
+				}
+			}()
+			return nil
+		}
+	}
+	attachPasteHandler(r)
 	mouseEnabled := options.Mouse == nil || *options.Mouse
 	session.Start(screen, mouseEnabled, options.BracketedPaste == nil || *options.BracketedPaste, r.AltScreen)
 	session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
@@ -435,6 +525,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}()
 	}
 	doReload := func() {
+		cancelPendingPaste()
 		if r.ViewFunc != nil || r.L == nil {
 			var candidate *runtime.Runtime
 			candidate, err = r.Reload("")
@@ -442,6 +533,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				if candidate != r {
 					r.Close()
 					r = candidate
+					attachPasteHandler(r)
 				}
 				diagnostic = ""
 			}
@@ -459,6 +551,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				if candidate != r {
 					r.Close()
 					r = candidate
+					attachPasteHandler(r)
 				}
 				diagnostic = ""
 			}
@@ -672,6 +765,27 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				redraw = true
 			}
 		case <-pending:
+		case res := <-pasteCh:
+			if res.seq == pasteSeq {
+				if pasteCancel != nil {
+					pasteCancel()
+					pasteCancel = nil
+				}
+				if res.err != nil {
+					if !errors.Is(res.err, context.Canceled) {
+						diagnostic = res.err.Error()
+					}
+				} else {
+					var applied bool
+					applied, err = r.ApplyGuardedPaste(res.gen, res.focusID, res.modalID, res.text)
+					if applied && err == nil {
+						diagnostic = ""
+					}
+					if applied || err != nil {
+						redraw = true
+					}
+				}
+			}
 		case result := <-r.TaskResults():
 			err = r.HandleTask(result)
 		case msg := <-options.Control:
@@ -754,6 +868,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			userAction := false
 			if e, ok := event.(*tcell.EventPaste); ok {
 				if e.Start() {
+					cancelPendingPaste()
 					paste = true
 					pasted.Reset()
 					continue

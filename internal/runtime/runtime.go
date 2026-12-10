@@ -100,6 +100,7 @@ type Runtime struct {
 	inlineActionKeys                          map[string]struct{}
 	AllowHostActions                          bool
 	ViewFunc                                  func(*Runtime) *widgets.Node
+	RequestPasteFn                            func(targetID string) error
 	CommandGuard                              core.CommandGuard
 	stagedEffects                             []Effect
 	cellBuf                                   *render.CellBuffer
@@ -345,6 +346,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Inline = r.Inline
 	ctx.Clipboard = r.Clipboard
 	ctx.Clock = r.clock
+	ctx.RequestPaste = r.RequestPasteFn
 }
 
 func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
@@ -403,6 +405,34 @@ func (r *Runtime) NeedsMouseMotion() bool {
 		}
 	}
 	return false
+}
+
+func (r *Runtime) Generation() uint64 {
+	if r == nil {
+		return 0
+	}
+	return r.generation
+}
+
+func (r *Runtime) ActiveModalID() string {
+	if r == nil || r.Root == nil {
+		return ""
+	}
+	scope := input.Scope(r.Root)
+	if scope == nil || scope == r.Root {
+		return ""
+	}
+	return scope.ID
+}
+
+func (r *Runtime) ApplyGuardedPaste(gen uint64, focusID, modalID, text string) (bool, error) {
+	if r.isClosed() || r.generation != gen || r.Focus != focusID || r.ActiveModalID() != modalID {
+		return false, nil
+	}
+	if text == "" {
+		return false, nil
+	}
+	return true, r.Paste(text)
 }
 
 func (r *Runtime) InvalidateScreen() {
