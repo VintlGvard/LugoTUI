@@ -52,7 +52,7 @@ func Intrinsic(n *widgets.Node) (float64, float64) {
 		row := widgets.Str(n, "direction", n.Type) == "row"
 		count := 0
 		for _, c := range n.Children {
-			if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" {
+			if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
 				continue
 			}
 			cw, ch := Intrinsic(c)
@@ -108,7 +108,7 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 		fixedW := 0
 		autoCount := 0
 		for _, c := range n.Children {
-			if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" {
+			if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
 				continue
 			}
 			flowCount++
@@ -127,7 +127,7 @@ func MeasuredHeight(n *widgets.Node, width int) (heightResult float64) {
 	height := 0.0
 	count := 0
 	for _, c := range n.Children {
-		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" {
+		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
 			continue
 		}
 		cm := widgets.PropSides(c, "margin")

@@ -35,6 +35,16 @@ func NewSurface(w, h int) *Surface {
 	return render.NewSurface(w, h)
 }
 
+type Layer = core.Layer
+
+const (
+	LayerBase     = core.LayerBase
+	LayerPopup    = core.LayerPopup
+	LayerDialog   = core.LayerDialog
+	LayerToast    = core.LayerToast
+	LayerCritical = core.LayerCritical
+)
+
 type CursorStyle = core.CursorStyle
 
 const (
@@ -73,7 +83,10 @@ func Column(children ...*Node) *Node  { return widgets.Column(children...) }
 func Row(children ...*Node) *Node     { return widgets.Row(children...) }
 func Box(children ...*Node) *Node     { return widgets.Box(children...) }
 func Overlay(children ...*Node) *Node { return widgets.Overlay(children...) }
-func Spacer() *Node                   { return widgets.Spacer() }
+func Portal(layer Layer, children ...*Node) *Node {
+	return widgets.Portal(layer, children...)
+}
+func Spacer() *Node { return widgets.Spacer() }
 
 func Panel(title string, children ...*Node) *Node {
 	return widgets.Panel(title, children...)

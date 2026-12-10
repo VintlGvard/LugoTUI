@@ -497,6 +497,8 @@ func (n *Node) Disabled(v bool) *Node             { return n.Prop("disabled", v)
 func (n *Node) Modal(v bool) *Node                { return n.Prop("modal", v) }
 func (n *Node) Backdrop(mode string) *Node        { return n.Prop("backdrop", mode) }
 func (n *Node) CloseOnEsc(v bool) *Node           { return n.Prop("close_on_esc", v) }
+func (n *Node) Layer(layer core.Layer) *Node      { return n.Prop("layer", string(layer)) }
+func (n *Node) Portal(v bool) *Node               { return n.Prop("portal", v) }
 func (n *Node) ZIndex(z int) *Node                { return n.Prop("z_index", z) }
 func (n *Node) Top(v int) *Node                   { return n.Prop("top", v) }
 func (n *Node) Right(v int) *Node                 { return n.Prop("right", v) }

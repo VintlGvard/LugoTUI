@@ -243,7 +243,15 @@ func Column(children ...*Node) *Node  { return NewNode("column", children...) }
 func Row(children ...*Node) *Node     { return NewNode("row", children...) }
 func Box(children ...*Node) *Node     { return NewNode("box", children...) }
 func Overlay(children ...*Node) *Node { return NewNode("overlay", children...) }
-func Spacer() *Node                   { return NewNode("box").Grow(1) }
+
+func Portal(layer core.Layer, children ...*Node) *Node {
+	n := NewNode("overlay", children...).Portal(true)
+	if layer != "" {
+		n.Layer(layer)
+	}
+	return n
+}
+func Spacer() *Node { return NewNode("box").Grow(1) }
 
 func Panel(title string, children ...*Node) *Node {
 	return NewNode("panel", children...).Title(title).Border(true).Padding(1)

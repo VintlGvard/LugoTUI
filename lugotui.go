@@ -51,6 +51,7 @@ type (
 	MouseEvent                = tui.MouseEvent
 	Style                     = tui.Style
 	UnderlineStyle            = tui.UnderlineStyle
+	Layer                     = tui.Layer
 	CursorStyle               = tui.CursorStyle
 	CapabilityProfile         = tui.CapabilityProfile
 	TableColumn               = tui.TableColumn
@@ -113,6 +114,12 @@ const (
 	UnderlineCurly  = tui.UnderlineCurly
 	UnderlineDotted = tui.UnderlineDotted
 	UnderlineDashed = tui.UnderlineDashed
+
+	LayerBase     = tui.LayerBase
+	LayerPopup    = tui.LayerPopup
+	LayerDialog   = tui.LayerDialog
+	LayerToast    = tui.LayerToast
+	LayerCritical = tui.LayerCritical
 
 	CursorDefault           = tui.CursorDefault
 	CursorBlock             = tui.CursorBlock
@@ -230,6 +237,7 @@ var (
 	Row              = tui.Row
 	Box              = tui.Box
 	Overlay          = tui.Overlay
+	Portal           = tui.Portal
 	Spacer           = tui.Spacer
 	Panel            = tui.Panel
 	Scroll           = tui.Scroll

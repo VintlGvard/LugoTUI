@@ -719,7 +719,7 @@ func cloneValue(v any, depth int) (any, error) {
 		return append([]float64(nil), value...), nil
 	case []string:
 		return append([]string(nil), value...), nil
-	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle:
+	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle, Layer:
 		return v, nil
 	case nil, string, bool, int, int64, float32, float64:
 		return v, nil

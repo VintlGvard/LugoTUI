@@ -283,12 +283,10 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 	}
 	reconcileSelection(ctx, st, scope)
 	if st != nil && st.HoveredID != "" {
+		overlays := widgets.ResolveOverlayIndex(ctx)
 		hoverOK := false
-		for n := range widgets.VisibleNodes(scope) {
-			if n.ID == st.HoveredID && !widgets.Flag(n, "disabled") {
-				hoverOK = true
-				break
-			}
+		if hn := ctx.Nodes[st.HoveredID]; hn != nil && !widgets.Flag(hn, "disabled") && !widgets.Flag(hn, "hidden") && overlays.IsMouseReachable(hn) {
+			hoverOK = true
 		}
 		if !hoverOK {
 			st.HoveredID = ""

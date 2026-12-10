@@ -1,6 +1,10 @@
 package widgets
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/VintlGvard/LugoTUI/internal/core"
+)
 
 func TestBuildOverlayIndexLegacyModalOrderAndCaching(t *testing.T) {
 	baseBtn := Button("Base").SetID("base_btn")
@@ -50,5 +54,52 @@ func TestBuildOverlayIndexLegacyModalOrderAndCaching(t *testing.T) {
 	}
 	if !idx3.InScope(baseBtn) {
 		t.Fatal("expected baseBtn in root scope")
+	}
+}
+
+func TestBuildOverlayIndexGlobalLayerOrderPortalsAndReachability(t *testing.T) {
+	baseBtn := Button("Base").SetID("base_btn")
+	earlyPopupBtn := Button("Early").SetID("early_btn")
+	latePopupBtn := Button("Late").SetID("late_btn")
+	earlyPopup := Overlay(earlyPopupBtn).SetID("early_popup").Layer(core.LayerPopup).ZIndex(100)
+	latePopup := Overlay(latePopupBtn).SetID("late_popup").Layer(core.LayerPopup).ZIndex(0)
+
+	lowDlgBtn := Button("LowDlg").SetID("low_dlg_btn")
+	highDlgBtn := Button("HighDlg").SetID("high_dlg_btn")
+	lowDlg := Modal("low_dlg", "Low", lowDlgBtn).Layer(core.LayerDialog).ZIndex(1)
+	highDlg := Modal("high_dlg", "High", highDlgBtn).Layer(core.LayerDialog).ZIndex(10)
+
+	toastBtn := Button("Dismiss").SetID("toast_btn")
+	critToast := Portal(core.LayerCritical, toastBtn).SetID("crit_toast")
+
+	root := Column(
+		Box(baseBtn, earlyPopup, highDlg).SetID("early_branch"),
+		Box(latePopup, lowDlg, critToast).SetID("late_branch"),
+	).SetID("root")
+
+	idx := BuildOverlayIndex(root, 1, 0)
+	wantEntryIDs := []string{"root", "late_popup", "early_popup", "low_dlg", "high_dlg", "crit_toast"}
+	if len(idx.Entries) != len(wantEntryIDs) {
+		t.Fatalf("Entries count = %d, want %d", len(idx.Entries), len(wantEntryIDs))
+	}
+	for i, want := range wantEntryIDs {
+		if got := idx.Entries[i].Node.ID; got != want {
+			t.Fatalf("Entries[%d].ID = %q, want %q", i, got, want)
+		}
+	}
+	if got := idx.ActiveModalID(); got != "high_dlg" {
+		t.Fatalf("ActiveModalID = %q, want high_dlg", got)
+	}
+	if got := idx.ActiveModalEntryIndex(); got != 4 {
+		t.Fatalf("ActiveModalEntryIndex = %d, want 4", got)
+	}
+	if !idx.InScope(highDlgBtn) || idx.InScope(lowDlgBtn) || idx.InScope(baseBtn) || idx.InScope(toastBtn) {
+		t.Fatal("InScope must include only active modal subtree")
+	}
+	if !idx.IsMouseReachable(highDlgBtn) || !idx.IsMouseReachable(toastBtn) {
+		t.Fatal("expected active modal and higher critical toast to be mouse reachable")
+	}
+	if idx.IsMouseReachable(baseBtn) || idx.IsMouseReachable(lowDlgBtn) || idx.IsMouseReachable(earlyPopupBtn) {
+		t.Fatal("expected nodes below active modal to be unreachable by mouse")
 	}
 }

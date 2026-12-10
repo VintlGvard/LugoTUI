@@ -10,11 +10,42 @@ import (
 
 func Layout(root *widgets.Node, w, h int) error {
 	InvalidateMeasure(root)
-	Place(root, core.Rect{X: 0, Y: 0, W: max(0, w), H: max(0, h)}, core.Rect{X: 0, Y: 0, W: max(0, w), H: max(0, h)})
+	viewport := core.Rect{X: 0, Y: 0, W: max(0, w), H: max(0, h)}
+	placeWithViewport(root, viewport, viewport, viewport)
 	return nil
 }
 
 func Place(n *widgets.Node, r, clip core.Rect) {
+	placeWithViewport(n, r, clip, clip)
+}
+
+func placeAbsoluteInRect(c *widgets.Node, container, clip, viewport core.Rect) {
+	iw, ih := Intrinsic(c)
+	cw, ch := SizeProp(c, "width", container.W, iw), SizeProp(c, "height", container.H, ih)
+	left, right := SizeProp(c, "left", container.W, 0), SizeProp(c, "right", container.W, 0)
+	top, bottom := SizeProp(c, "top", container.H, 0), SizeProp(c, "bottom", container.H, 0)
+	_, l := c.Props["left"]
+	_, rr := c.Props["right"]
+	_, t := c.Props["top"]
+	_, b := c.Props["bottom"]
+	if _, ok := c.Props["width"]; !ok && l && rr {
+		cw = max(0, float64(container.W)-left-right)
+	}
+	if _, ok := c.Props["height"]; !ok && t && b {
+		ch = max(0, float64(container.H)-top-bottom)
+	}
+	cw = Bounded(c, "width", cw, container.W)
+	ch = Bounded(c, "height", ch, container.H)
+	if !l && rr {
+		left = float64(container.W) - right - cw
+	}
+	if !t && b {
+		top = float64(container.H) - bottom - ch
+	}
+	placeWithViewport(c, core.Rect{X: container.X + int(math.Round(left)), Y: container.Y + int(math.Round(top)), W: int(math.Round(cw)), H: int(math.Round(ch))}, clip, viewport)
+}
+
+func placeWithViewport(n *widgets.Node, r, clip, viewport core.Rect) {
 	n.Rect = r
 	n.Clip = r.Intersect(clip)
 	if widgets.Flag(n, "hidden") {
@@ -49,8 +80,8 @@ func Place(n *widgets.Node, r, clip core.Rect) {
 	}
 	children := []*widgets.Node{}
 	for _, c := range n.Children {
-		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" {
-			Place(c, core.Rect{}, core.Rect{})
+		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
+			placeWithViewport(c, core.Rect{}, core.Rect{}, viewport)
 			continue
 		}
 		children = append(children, c)
@@ -177,36 +208,21 @@ func Place(n *widgets.Node, r, clip core.Rect) {
 		if row {
 			cr = core.Rect{X: inner.X + start, Y: inner.Y + off, W: max(0, end-start), H: cs}
 		}
-		Place(c, cr, childClip)
+		placeWithViewport(c, cr, childClip, viewport)
 		cursor += vals[i] + float64(trailM) + gap
 	}
 	for _, c := range n.Children {
-		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") != "absolute" {
+		if widgets.Flag(c, "hidden") {
 			continue
 		}
-		iw, ih := Intrinsic(c)
-		cw, ch := SizeProp(c, "width", inner.W, iw), SizeProp(c, "height", inner.H, ih)
-		left, right := SizeProp(c, "left", inner.W, 0), SizeProp(c, "right", inner.W, 0)
-		top, bottom := SizeProp(c, "top", inner.H, 0), SizeProp(c, "bottom", inner.H, 0)
-		_, l := c.Props["left"]
-		_, rr := c.Props["right"]
-		_, t := c.Props["top"]
-		_, b := c.Props["bottom"]
-		if _, ok := c.Props["width"]; !ok && l && rr {
-			cw = max(0, float64(inner.W)-left-right)
+		if widgets.IsPortalNode(c) {
+			placeAbsoluteInRect(c, viewport, viewport, viewport)
+			continue
 		}
-		if _, ok := c.Props["height"]; !ok && t && b {
-			ch = max(0, float64(inner.H)-top-bottom)
+		if widgets.Str(c, "position", "") != "absolute" {
+			continue
 		}
-		cw = Bounded(c, "width", cw, inner.W)
-		ch = Bounded(c, "height", ch, inner.H)
-		if !l && rr {
-			left = float64(inner.W) - right - cw
-		}
-		if !t && b {
-			top = float64(inner.H) - bottom - ch
-		}
-		Place(c, core.Rect{X: inner.X + int(math.Round(left)), Y: inner.Y + int(math.Round(top)), W: int(math.Round(cw)), H: int(math.Round(ch))}, childClip)
+		placeAbsoluteInRect(c, inner, childClip, viewport)
 	}
 	if n.Type == "scroll" && !row {
 		maxBottom := inner.Y
@@ -216,7 +232,7 @@ func Place(n *widgets.Node, r, clip core.Rect) {
 			}
 		}
 		for _, c := range n.Children {
-			if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") != "absolute" {
+			if widgets.Flag(c, "hidden") || widgets.IsPortalNode(c) || widgets.Str(c, "position", "") != "absolute" {
 				continue
 			}
 			if b := c.Rect.Y + c.Rect.H; b > maxBottom {
@@ -239,6 +255,9 @@ func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {
 			viewportClip := cr.Intersect(n.Clip)
 			var translate func(*widgets.Node, core.Rect)
 			translate = func(c *widgets.Node, parentClip core.Rect) {
+				if widgets.IsPortalNode(c) {
+					return
+				}
 				c.Rect.Y -= st.Scroll
 				c.Clip = c.Rect.Intersect(parentClip)
 				childClip := ContentRect(c).Intersect(c.Clip)
