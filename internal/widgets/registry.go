@@ -11,6 +11,7 @@ import (
 )
 
 type Context struct {
+	BackdropClick     func(id string) error
 	Root              *Node
 	Nodes             map[string]*Node
 	Overlays          *OverlayIndex

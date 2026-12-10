@@ -76,7 +76,7 @@ func resolveNodeCursorStyle(n *widgets.Node, allowBlink bool) tcell.CursorStyle 
 	return resolved
 }
 
-func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) {
+func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) (paintedModal bool) {
 	cap := ctx.Capabilities
 	if !cap.Known && cap.Name == "" {
 		cap = terminal.DetectCapabilities(s)
@@ -90,8 +90,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		overlays = &cb.overlays
 	}
 	var modalScope *widgets.Node
+	var activeModal *widgets.Node
 	if overlays != nil {
 		modalScope = overlays.ActiveScope()
+		activeModal = overlays.ActiveModal()
 	}
 	cursorVisible := false
 	cursorX, cursorY := -1, -1
@@ -104,6 +106,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if n != entryRoot && overlays.IsPortal(n) {
 			return
 		}
+		paintedModal = paintedModal || n == activeModal
 		if backdrop := strings.ToLower(strings.TrimSpace(widgets.Str(n, "backdrop", ""))); backdrop != "" && backdrop != "none" && backdrop != "false" {
 			resolvedTheme := core.ResolveThemeTokens(ctx.Theme)
 			screenRect := core.Rect{X: 0, Y: 0, W: w, H: h}
@@ -425,6 +428,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	if cellsChanged || cursorChanged {
 		showScreen(s, cellsChanged && !ctx.Inline && cap.SyncOutput)
 	}
+	return paintedModal
 }
 
 func showScreen(s tcell.Screen, sync bool) {

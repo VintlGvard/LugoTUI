@@ -59,7 +59,7 @@ func TestOnCloseContractLatchRefusalRollbackAndCloseOnEscFalse(t *testing.T) {
 			children = append(children,
 				widgets.Modal("dlg", "Confirm",
 					widgets.Input("").SetID("dlg_in"),
-				).Layer(core.LayerDialog).OnClose("handle_close").CloseOnEsc(rt.Bool("close_on_esc", true)),
+				).Layer(core.LayerDialog).OnClose("handle_close").CloseOnBackdrop(true).CloseOnEsc(rt.Bool("close_on_esc", true)),
 			)
 		}
 		return widgets.Box(children...).SetID("root")
@@ -128,6 +128,9 @@ func TestOnCloseContractLatchRefusalRollbackAndCloseOnEscFalse(t *testing.T) {
 	if err := r.Key(esc); err != nil {
 		t.Fatalf("second Esc after rollback failed: %v", err)
 	}
+	if err := r.requestModalClose("dlg", "backdrop"); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Key(esc); err != nil {
 		t.Fatal(err)
 	}
@@ -150,11 +153,11 @@ func TestOnCloseContractLatchRefusalRollbackAndCloseOnEscFalse(t *testing.T) {
 
 	useAsync = false
 	allowCloseOnFinish = false
-	if err := r.Key(esc); err != nil {
+	if err := r.requestModalClose("dlg", "backdrop"); err != nil {
 		t.Fatal(err)
 	}
-	if calls != 3 {
-		t.Fatalf("latch did not release after refusal completion: calls=%d want 3", calls)
+	if calls != 3 || lastReason != "backdrop" {
+		t.Fatalf("latch did not release for backdrop after refusal: calls=%d reason=%q", calls, lastReason)
 	}
 
 	allowCloseOnFinish = true

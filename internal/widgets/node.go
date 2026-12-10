@@ -497,6 +497,9 @@ func (n *Node) Disabled(v bool) *Node             { return n.Prop("disabled", v)
 func (n *Node) Modal(v bool) *Node                { return n.Prop("modal", v) }
 func (n *Node) Backdrop(mode string) *Node        { return n.Prop("backdrop", mode) }
 func (n *Node) CloseOnEsc(v bool) *Node           { return n.Prop("close_on_esc", v) }
+func (n *Node) CloseOnBackdrop(v bool) *Node      { return n.Prop("close_on_backdrop", v) }
+func (n *Node) GuardActivation(v bool) *Node      { return n.Prop("guard_activation", v) }
+func (n *Node) ArmDelay(ms int) *Node             { return n.Prop("arm_delay", ms) }
 func (n *Node) Layer(layer core.Layer) *Node      { return n.Prop("layer", string(layer)) }
 func (n *Node) Portal(v bool) *Node               { return n.Prop("portal", v) }
 func (n *Node) ZIndex(z int) *Node                { return n.Prop("z_index", z) }
@@ -565,17 +568,18 @@ func (n *Node) Gradient(startColor, endColor string) *Node {
 	return n.Prop("gradient", []any{startColor, endColor})
 }
 
-func (n *Node) OnClick(action string) *Node    { return n.Prop("on_click", action) }
-func (n *Node) OnClose(action string) *Node    { return n.Prop("on_close", action) }
-func (n *Node) OnChange(action string) *Node   { return n.Prop("on_change", action) }
-func (n *Node) OnSubmit(action string) *Node   { return n.Prop("on_submit", action) }
-func (n *Node) OnSelect(action string) *Node   { return n.Prop("on_select", action) }
-func (n *Node) OnNavigate(action string) *Node { return n.Prop("on_navigate", action) }
-func (n *Node) OnTimeout(action string) *Node  { return n.Prop("on_timeout", action) }
-func (n *Node) OnKey(action string) *Node      { return n.Prop("on_key", action) }
-func (n *Node) OnMouse(action string) *Node    { return n.Prop("on_mouse", action) }
-func (n *Node) OnHover(action string) *Node    { return n.Prop("on_hover", action) }
-func (n *Node) OnLeave(action string) *Node    { return n.Prop("on_leave", action) }
+func (n *Node) OnClick(action string) *Node         { return n.Prop("on_click", action) }
+func (n *Node) OnClose(action string) *Node         { return n.Prop("on_close", action) }
+func (n *Node) OnBackdropClick(action string) *Node { return n.Prop("on_backdrop_click", action) }
+func (n *Node) OnChange(action string) *Node        { return n.Prop("on_change", action) }
+func (n *Node) OnSubmit(action string) *Node        { return n.Prop("on_submit", action) }
+func (n *Node) OnSelect(action string) *Node        { return n.Prop("on_select", action) }
+func (n *Node) OnNavigate(action string) *Node      { return n.Prop("on_navigate", action) }
+func (n *Node) OnTimeout(action string) *Node       { return n.Prop("on_timeout", action) }
+func (n *Node) OnKey(action string) *Node           { return n.Prop("on_key", action) }
+func (n *Node) OnMouse(action string) *Node         { return n.Prop("on_mouse", action) }
+func (n *Node) OnHover(action string) *Node         { return n.Prop("on_hover", action) }
+func (n *Node) OnLeave(action string) *Node         { return n.Prop("on_leave", action) }
 
 func (n *Node) SetInlineAction(prop string, fn any) *Node {
 	if fn == nil {
@@ -591,6 +595,16 @@ func (n *Node) SetInlineAction(prop string, fn any) *Node {
 func (n *Node) OnClickFunc(fn any) *Node { return n.SetInlineAction("on_click", fn) }
 
 func (n *Node) OnCloseFunc(fn any) *Node { return n.SetInlineAction("on_close", fn) }
+
+func (n *Node) OnBackdropClickDo(fn func()) *Node {
+	if fn == nil {
+		return n
+	}
+	return n.OnBackdropClickErr(func() error { fn(); return nil })
+}
+
+func (n *Node) OnBackdropClickErr(fn func() error) *Node { return n.OnBackdropClickFunc(fn) }
+func (n *Node) OnBackdropClickFunc(fn any) *Node         { return n.SetInlineAction("on_backdrop_click", fn) }
 
 func (n *Node) OnCloseDo(fn func()) *Node {
 	if fn == nil {

@@ -11,13 +11,22 @@ import (
 )
 
 type FocusFrame struct {
-	ScopeID   string
-	Layer     int
-	ZIndex    float64
-	Preorder  int
-	Epoch     uint64
-	LastFocus string
-	LastIndex int
+	ScopeID      string
+	ScopeType    string
+	Layer        int
+	ZIndex       float64
+	Preorder     int
+	Epoch        uint64
+	LastFocus    string
+	LastIndex    int
+	ArmAt        time.Time
+	GuardPainted bool
+	GuardDelay   time.Duration
+}
+
+type BackdropPress struct {
+	Captured bool
+	Epoch    uint64
 }
 
 type State struct {
@@ -36,7 +45,44 @@ type State struct {
 	LastClickButton core.MouseButton
 	LastClickTime   time.Time
 	ClickCount      int
+	BackdropPress   BackdropPress
 	Chord           *ChordState
+}
+
+func (st *State) ActiveModalEpoch() uint64 {
+	if st == nil || len(st.FocusStack) < 2 {
+		return 0
+	}
+	return st.FocusStack[len(st.FocusStack)-1].Epoch
+}
+
+func ActivationBlocked(ctx *widgets.Context, st *State) bool {
+	if st == nil || len(st.FocusStack) < 2 {
+		return false
+	}
+	top := st.FocusStack[len(st.FocusStack)-1]
+	return top.GuardDelay > 0 && (!top.GuardPainted || clockNow(ctx).Before(top.ArmAt))
+}
+
+func clockNow(ctx *widgets.Context) time.Time {
+	if ctx != nil && ctx.Clock != nil {
+		return ctx.Clock.Now()
+	}
+	return time.Now()
+}
+
+func updateActivationGuard(ctx *widgets.Context, frame *FocusFrame, modal *widgets.Node) {
+	delay := time.Duration(widgets.Num(modal, "arm_delay", 0)) * time.Millisecond
+	if delay == 0 && widgets.Flag(modal, "guard_activation") {
+		delay = 150 * time.Millisecond
+	}
+	if delay != frame.GuardDelay {
+		frame.GuardPainted = false
+		frame.GuardDelay = delay
+		if delay > 0 {
+			frame.ArmAt = clockNow(ctx).Add(delay)
+		}
+	}
 }
 
 func Scope(root *widgets.Node) *widgets.Node {
@@ -326,6 +372,7 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 	focusables := ScopeFocusables(ctx.Root, scope)
 
 	if st != nil {
+		prevModalEpoch := st.ActiveModalEpoch()
 		oldByScope := make(map[string]FocusFrame, len(st.FocusStack)+1)
 		for _, f := range st.FocusStack {
 			oldByScope[f.ScopeID] = f
@@ -382,26 +429,22 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 		baseFrame.ScopeID = ""
 		nextStack = append(nextStack, baseFrame)
 		for _, m := range modals {
-			if prev, ok := oldByScope[m.Node.ID]; ok {
-				prev.Layer = m.Layer
-				prev.ZIndex = m.ZIndex
-				prev.Preorder = m.Preorder
-				nextStack = append(nextStack, prev)
+			var frame FocusFrame
+			if prev, ok := oldByScope[m.Node.ID]; ok && prev.ScopeType == m.Node.Type {
+				frame = prev
 			} else {
 				st.FocusEpoch++
-				nextStack = append(nextStack, FocusFrame{
-					ScopeID:  m.Node.ID,
-					Layer:    m.Layer,
-					ZIndex:   m.ZIndex,
-					Preorder: m.Preorder,
-					Epoch:    st.FocusEpoch,
-				})
+				frame = FocusFrame{ScopeID: m.Node.ID, ScopeType: m.Node.Type, Epoch: st.FocusEpoch}
 			}
+			frame.Layer, frame.ZIndex, frame.Preorder = m.Layer, m.ZIndex, m.Preorder
+			updateActivationGuard(ctx, &frame, m.Node)
+			nextStack = append(nextStack, frame)
 		}
 
 		top := &nextStack[len(nextStack)-1]
-		topChanged := activeModalID != prevTopScopeID
+		topChanged := activeModalID != prevTopScopeID || top.Epoch != prevModalEpoch
 		if topChanged {
+			st.BackdropPress.Epoch = 0
 			if st.Chord != nil {
 				st.Chord.Reset()
 			}

@@ -701,6 +701,13 @@ func (r *Runtime) DispatchCommand(cmd core.Command) error {
 	if cmd.ID == "" {
 		return nil
 	}
+	if err := r.authorizeCommand(cmd); err != nil {
+		return err
+	}
+	return r.executeAction(cmd.ID, cmd.Payload)
+}
+
+func (r *Runtime) authorizeCommand(cmd core.Command) error {
 	if cmd.Origin == "" {
 		cmd.Origin = core.OriginProgram
 	}
@@ -708,11 +715,9 @@ func (r *Runtime) DispatchCommand(cmd core.Command) error {
 		return fmt.Errorf("unknown action %s", cmd.ID)
 	}
 	if r.CommandGuard != nil {
-		if err := r.CommandGuard(cmd); err != nil {
-			return err
-		}
+		return r.CommandGuard(cmd)
 	}
-	return r.executeAction(cmd.ID, cmd.Payload)
+	return nil
 }
 
 func (r *Runtime) Action(name string, event map[string]any) error {
@@ -741,10 +746,10 @@ func (r *Runtime) Batch(fn func() error) error {
 		}
 		return err
 	}
-	return r.transact(fn)
+	return r.transact(fn, nil)
 }
 
-func (r *Runtime) transact(body func() error) error {
+func (r *Runtime) transact(body, finalizeTree func() error) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -807,6 +812,11 @@ func (r *Runtime) transact(body func() error) error {
 	if !hadTreeUpdate {
 		r.ReconcileFocus()
 	}
+	if finalizeTree != nil {
+		if err := finalizeTree(); err != nil {
+			return err
+		}
+	}
 	focusErr, focusRollbackErr := r.applyFocusIntent(intent)
 	if focusRollbackErr != nil {
 		return focusRollbackErr
@@ -822,6 +832,7 @@ func (r *Runtime) transact(body func() error) error {
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil
+	r.syncCloseLatch()
 	effectErr := focusErr
 	if clipboardText != nil {
 		if err := r.ClipboardAdapter().Write(*clipboardText); err != nil {
@@ -857,17 +868,21 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 		return fmt.Errorf("unknown action %s", name)
 	}
 	return r.transact(func() error {
-		if r.hasLuaAction(name) {
-			return scriptlua.CallAction(r.L, r.actions, name, event)
-		}
-		if r.hasGoAction(name) {
-			return r.GoActions[name](r, event)
-		}
-		if r.AllowHostActions {
-			return r.EnqueueEvent(name, event)
-		}
-		return nil
-	})
+		return r.runAction(name, event)
+	}, nil)
+}
+
+func (r *Runtime) runAction(name string, event map[string]any) error {
+	if r.hasLuaAction(name) {
+		return scriptlua.CallAction(r.L, r.actions, name, event)
+	}
+	if r.hasGoAction(name) {
+		return r.GoActions[name](r, event)
+	}
+	if r.AllowHostActions {
+		return r.EnqueueEvent(name, event)
+	}
+	return nil
 }
 
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {

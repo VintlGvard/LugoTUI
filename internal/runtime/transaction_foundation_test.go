@@ -277,6 +277,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"lastClickButton":   true,
 		"lastClickTime":     true,
 		"clickCount":        true,
+		"backdropPress":     true,
 		"stagedFocus":       true,
 		"stagedClipboard":   true,
 		"Clipboard":         true,

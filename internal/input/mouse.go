@@ -1,6 +1,7 @@
 package input
 
 import (
+	"errors"
 	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -61,10 +62,7 @@ func classifyMouseEvent(ctx *widgets.Context, st *State, e *tcell.EventMouse) co
 	x, y := e.Position()
 	btns := e.Buttons()
 	mods := e.Modifiers()
-	now := time.Now()
-	if ctx != nil && ctx.Clock != nil {
-		now = ctx.Clock.Now()
-	}
+	now := clockNow(ctx)
 	ev := core.MouseEvent{
 		X:     x,
 		Y:     y,
@@ -290,6 +288,28 @@ func copySelectedNodeText(ctx *widgets.Context, n *widgets.Node) error {
 	return ensureClipboard(ctx).Write(txt)
 }
 
+func backdropMouse(st *State, modal *widgets.Node, hit *widgets.Node, ev core.MouseEvent) (consumed, click bool) {
+	if st == nil {
+		return false, false
+	}
+	isBackdrop := modal != nil && hit == nil
+	switch ev.Action {
+	case core.MousePress:
+		if isBackdrop && ev.Button == core.MouseLeft {
+			st.BackdropPress = BackdropPress{Captured: true, Epoch: st.ActiveModalEpoch()}
+		}
+	case core.MouseDrag:
+		return st.BackdropPress.Captured, false
+	case core.MouseRelease:
+		press := st.BackdropPress
+		st.BackdropPress = BackdropPress{}
+		return press.Captured || isBackdrop, isBackdrop && press.Epoch != 0 && press.Epoch == st.ActiveModalEpoch()
+	case core.MouseWheel:
+		return isBackdrop, false
+	}
+	return false, false
+}
+
 func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	if e == nil {
 		return nil
@@ -299,10 +319,28 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	scope := ScopeFromContext(ctx)
 	ev := classifyMouseEvent(ctx, st, e)
 	x, y := ev.X, ev.Y
+	hit, hitScroll, hitRoot, allowFocus := hitTestOverlays(overlays, scope, x, y)
+	modal := overlays.ActiveModal()
+	epoch := st.ActiveModalEpoch()
+	consumed, backdropClick := backdropMouse(st, modal, hit, ev)
+	if consumed && ev.Action == core.MouseRelease {
+		st.DragID = ""
+		st.Selecting = false
+	}
 	var hoverErr error
 	if ev.Action != core.MouseDrag {
-		hitForHover, _, hoverRoot, _ := hitTestOverlays(overlays, scope, x, y)
-		hoverErr = updateHoverState(ctx, st, hoverRoot, hitForHover, ev)
+		hoverErr = updateHoverState(ctx, st, hitRoot, hit, ev)
+	}
+	if consumed {
+		if backdropClick && ctx.BackdropClick != nil && epoch == st.ActiveModalEpoch() {
+			return errors.Join(hoverErr, ctx.BackdropClick(modal.ID))
+		}
+		return hoverErr
+	}
+	if overlays != nil && (overlays.Root != ctx.Root || overlays.Rev != ctx.Revision) {
+		overlays = widgets.ResolveOverlayIndex(ctx)
+		scope = ScopeFromContext(ctx)
+		hit, hitScroll, hitRoot, allowFocus = hitTestOverlays(overlays, scope, x, y)
 	}
 
 	if st != nil && st.Selecting && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
@@ -370,7 +408,6 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 
 	leftPressed := ev.Action == core.MousePress && ev.Button == core.MouseLeft
-	hit, hitScroll, hitRoot, allowFocus := hitTestOverlays(overlays, scope, x, y)
 	if hit == nil {
 		if leftPressed {
 			ctx.Selection.Clear()

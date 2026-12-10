@@ -106,6 +106,7 @@ type Runtime struct {
 	lastClickButton                           core.MouseButton
 	lastClickTime                             time.Time
 	clickCount                                int
+	backdropPress                             input.BackdropPress
 	tasks                                     *scheduler.Manager
 	stagedFocus                               *focusIntent
 	stagedClipboard                           *string
@@ -221,6 +222,12 @@ func (r *Runtime) SetClock(c core.Clock) {
 		return
 	}
 	r.clock = c
+	for i := range r.focusStack {
+		frame := &r.focusStack[i]
+		if frame.GuardDelay > 0 && !frame.GuardPainted {
+			frame.ArmAt = r.Now().Add(frame.GuardDelay)
+		}
+	}
 	r.chord.Clock = c
 	if r.tasks != nil {
 		r.tasks.SetClock(c)
@@ -687,7 +694,9 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 		r.cellBuf = &render.CellBuffer{}
 	}
 	ctx := r.visualContext()
-	render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
+	if render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic) && len(r.focusStack) > 1 {
+		r.focusStack[len(r.focusStack)-1].GuardPainted = true
+	}
 }
 
 func (r *Runtime) Tick(now time.Time) error {
@@ -882,7 +891,7 @@ func (r *Runtime) DevDiagnostic() string {
 }
 
 func (r *Runtime) syncCloseLatch() {
-	if r == nil || !r.closeLatch.active {
+	if r == nil || r.inAction || !r.closeLatch.active {
 		return
 	}
 	for _, f := range r.focusStack {
@@ -899,40 +908,93 @@ func (r *Runtime) requestModalClose(id, reason string) error {
 	}
 	r.ReconcileFocus()
 	modal := r.Nodes[id]
-	if modal == nil {
+	if modal == nil || id != r.modalID {
 		return nil
 	}
-	var epoch uint64
-	for i := len(r.focusStack) - 1; i >= 0; i-- {
-		if r.focusStack[i].ScopeID == id {
-			epoch = r.focusStack[i].Epoch
-			break
+	onClose := widgets.Str(modal, "on_close", "")
+	var onBackdrop string
+	closeRequested := true
+	if reason == "backdrop" {
+		closeRequested = widgets.Flag(modal, "close_on_backdrop")
+		onBackdrop = widgets.Str(modal, "on_backdrop_click", "")
+		if !closeRequested {
+			onClose = ""
 		}
 	}
-	if onClose := widgets.Str(modal, "on_close", ""); onClose != "" {
-		if r.closeLatch.active && r.closeLatch.modalID == id && r.closeLatch.epoch == epoch {
-			return nil
-		}
-		r.closeLatch = closeLatch{modalID: id, epoch: epoch, active: true}
-		r.lastTxnHadEffects = false
-		err := r.DispatchCommand(core.Command{
-			ID:      onClose,
-			Origin:  core.OriginWidget,
-			NodeID:  id,
-			Focus:   r.Focus,
-			Payload: map[string]any{"id": id, "reason": reason},
-		})
+	if !closeRequested && onBackdrop == "" {
+		return nil
+	}
+	epoch := r.focusStack[len(r.focusStack)-1].Epoch
+	latch := closeLatch{modalID: id, epoch: epoch, active: true}
+	if r.closeLatch == latch {
+		return nil
+	}
+	r.closeLatch = latch
+	r.lastTxnHadEffects = false
+	keepLatch := false
+	defer func() {
 		r.syncCloseLatch()
-		if err != nil || !r.lastTxnHadEffects {
+		if !keepLatch && r.closeLatch == latch {
 			r.closeLatch = closeLatch{}
 		}
-		return err
-	}
-	if r.ViewFunc != nil {
+	}()
+	hide := closeRequested && onClose == ""
+	if hide && r.ViewFunc != nil {
 		r.devDiagnostic = fmt.Sprintf("modal %q closed via legacy hidden patch in ViewFunc mode without on_close", id)
 	}
-	r.Staged = []widgets.Operation{{ID: id, Props: map[string]any{"hidden": true}}}
-	return r.Commit()
+	err := r.dispatchModalClose(latch, reason, onBackdrop, onClose, hide)
+	keepLatch = err == nil && r.lastTxnHadEffects
+	return err
+}
+
+func (r *Runtime) dispatchModalClose(latch closeLatch, reason, onBackdrop, onClose string, hide bool) error {
+	id := latch.modalID
+	hiddenOp := func() widgets.Operation {
+		return widgets.Operation{ID: id, Props: map[string]any{"hidden": true}}
+	}
+	if onBackdrop == "" && onClose == "" {
+		r.Staged = []widgets.Operation{hiddenOp()}
+		return r.Commit()
+	}
+	command := func(action string) core.Command {
+		return core.Command{ID: action, NodeID: id, Origin: core.OriginWidget, Focus: r.Focus,
+			Payload: map[string]any{"id": id, "reason": reason}}
+	}
+	if onBackdrop == "" {
+		return r.DispatchCommand(command(onClose))
+	}
+	if onClose == "" && !hide {
+		return r.DispatchCommand(command(onBackdrop))
+	}
+	backdrop := command(onBackdrop)
+	closeCmd := command(onClose)
+	if err := r.authorizeCommand(backdrop); err != nil {
+		return err
+	}
+	if onClose != "" {
+		if err := r.authorizeCommand(closeCmd); err != nil {
+			return err
+		}
+	}
+	if hide {
+		return r.transact(func() error {
+			return r.runAction(backdrop.ID, backdrop.Payload)
+		}, func() error {
+			for _, frame := range r.focusStack {
+				if frame.ScopeID == id && frame.Epoch == latch.epoch {
+					r.Staged = []widgets.Operation{hiddenOp()}
+					return r.commitStagedOps()
+				}
+			}
+			return nil
+		})
+	}
+	return r.transact(func() error {
+		if err := r.runAction(backdrop.ID, backdrop.Payload); err != nil {
+			return err
+		}
+		return r.runAction(closeCmd.ID, closeCmd.Payload)
+	}, nil)
 }
 
 func (r *Runtime) HandleTask(result TaskResult) error {

@@ -4,7 +4,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 
 | Type | Category | Focusable by default | Requires ID | Properties | Events |
 | --- | --- | --- | --- | --- | --- |
-| `box` | container | false | false | border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, layer, portal, focusable, keymap, on_key |  |
+| `box` | container | false | false | border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, focusable, keymap, on_key | on_close, on_backdrop_click |
 | `button` | primitive | true | true | text, bind, button_style, prefix, suffix, on_click, keymap, on_key | on_click, on_key |
 | `column` | container | false | false | gap, align, justify, padding, margin, keymap, on_key |  |
 | `cursor` | primitive | true | true | mode, char, blink_speed, cursor_style |  |
@@ -13,9 +13,9 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `help` | primitive | true | true | keys, full, separator |  |
 | `input` | editor | true | true | text, bind, placeholder, prompt, echo, echo_character, char_limit, suggestions, show_suggestions, validation_pattern, validation_error, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
 | `list` | collection | true | true | items, source, selected, item_height, filterable, query, show_title, show_status, show_help, show_pagination, page_size, title, on_select, on_change | on_select, on_change |
-| `overlay` | container | false | false | padding, margin, modal, close_on_esc, on_close, backdrop, layer, portal, keymap, on_key | on_close |
+| `overlay` | container | false | false | padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |
 | `paginator` | primitive | true | true | page, per_page, total, mode, active_dot, inactive_dot, on_change | on_change |
-| `panel` | container | false | false | title, title_fg, border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, layer, portal, keymap, on_key | on_close |
+| `panel` | container | false | false | title, title_fg, border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |
 | `progress` | primitive | false | true | percent, animated, duration, gradient, show_percentage, percent_format, fill, empty |  |
 | `row` | container | false | false | gap, align, justify, padding, margin, keymap, on_key |  |
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key |  |

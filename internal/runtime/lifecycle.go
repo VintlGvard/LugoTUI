@@ -353,6 +353,7 @@ func (r *Runtime) inputState() *input.State {
 		LastClickButton: r.lastClickButton,
 		LastClickTime:   r.lastClickTime,
 		ClickCount:      r.clickCount,
+		BackdropPress:   r.backdropPress,
 		Chord:           &r.chord,
 	}
 }
@@ -375,6 +376,7 @@ func (r *Runtime) syncInputState(st *input.State) {
 	r.lastClickButton = st.LastClickButton
 	r.lastClickTime = st.LastClickTime
 	r.clickCount = st.ClickCount
+	r.backdropPress = st.BackdropPress
 }
 
 func (r *Runtime) navRuntime() *Runtime {
@@ -641,6 +643,14 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 	}
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
+	ctx.BackdropClick = func(id string) error {
+		r.syncWidgetContext(ctx)
+		r.syncInputState(st)
+		err := r.requestModalClose(id, "backdrop")
+		r.refreshWidgetContext(ctx)
+		*st = *r.inputState()
+		return err
+	}
 	err := input.HandleMouse(ctx, st, e)
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)

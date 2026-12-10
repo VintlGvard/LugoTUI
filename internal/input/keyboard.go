@@ -167,6 +167,9 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 
 func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	ReconcileFocus(ctx, opts.Focus)
+	if (e.Key() == tcell.KeyEnter || e.Key() == tcell.KeyCtrlV || e.Key() == tcell.KeyRune && e.Rune() == ' ') && ActivationBlocked(ctx, opts.Focus) {
+		return nil
+	}
 	scope := ScopeFromContext(ctx)
 	n := ctx.Nodes[ctx.Focus]
 	if ctx.Selection.Active {
@@ -208,7 +211,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			return err
 		}
 	}
-	if e.Key() == tcell.KeyEscape && scope != ctx.Root {
+	if e.Key() == tcell.KeyEscape && widgets.ResolveOverlayIndex(ctx).ActiveModal() != nil {
 		closeOnEsc := true
 		if v, ok := scope.Props["close_on_esc"].(bool); ok {
 			closeOnEsc = v
@@ -384,6 +387,9 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 
 func Paste(ctx *widgets.Context, st *State, raw string) error {
 	ReconcileFocus(ctx, st)
+	if ActivationBlocked(ctx, st) {
+		return nil
+	}
 	n := ctx.Nodes[ctx.Focus]
 	if n != nil && !widgets.Flag(n, "disabled") && n.PasteFn != nil && n.PasteFn(raw) {
 		return nil
