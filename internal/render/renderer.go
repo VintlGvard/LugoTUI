@@ -227,7 +227,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 		handled := def.Paint != nil
 		if handled {
-			if n.Type == "text" && ctx.Selection.ValidFor(n.ID, ctx.Revision) && !ctx.Selection.Empty() {
+			if !ctx.Selection.Empty() && ctx.ValidTextSelection(n) {
 				widgets.PaintTextWithSelection(target, n, ctx.Text(n), st, resolveSelectionStyle(st, ctx.Theme, cap), ctx.Selection.Range, cr, clip)
 			} else {
 				def.Paint(target, n, ctx.Text(n), st, cr, clip)

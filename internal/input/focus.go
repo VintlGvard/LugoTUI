@@ -312,26 +312,27 @@ func FocusDirection(ctx *widgets.Context, st *State, dir string) bool {
 	return false
 }
 
-func reconcileSelection(ctx *widgets.Context, st *State, scope *widgets.Node) {
-	if ctx == nil || !ctx.Selection.Active {
-		if st != nil {
-			st.Selecting = false
-		}
+func (st *State) cancelTextDrag() {
+	if st != nil && st.Selecting {
+		st.Selecting = false
+		st.DragID = ""
+	}
+}
+
+func ReconcileTextSelection(ctx *widgets.Context, st *State) {
+	if !ctx.Selection.Active {
+		st.cancelTextDrag()
 		return
 	}
-	for n := range widgets.VisibleNodes(scope) {
-		if n.ID == ctx.Selection.NodeID &&
-			ctx.Selection.ValidFor(n.ID, ctx.Revision) &&
-			widgets.Flag(n, "selectable") &&
-			!widgets.Flag(n, "disabled") &&
-			!widgets.IsSensitiveNode(n) {
+	n := ctx.Nodes[ctx.Selection.NodeID]
+	if ctx.ValidTextSelection(n) {
+		overlays := widgets.ResolveOverlayIndex(ctx)
+		if overlays.InScope(n) && overlays.IsMouseReachable(n) {
 			return
 		}
 	}
-	ctx.Selection.Clear()
-	if st != nil {
-		st.Selecting = false
-	}
+	ctx.ClearTextSelection()
+	st.cancelTextDrag()
 }
 
 func ScopeFocusables(root, scope *widgets.Node) []*widgets.Node {
@@ -448,8 +449,11 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 			if st.Chord != nil {
 				st.Chord.Reset()
 			}
-			ctx.Selection.Clear()
-			st.Selecting = false
+			ctx.ClearTextSelection()
+			st.cancelTextDrag()
+			if n := ctx.Nodes[st.DragID]; editorNode(n) {
+				st.DragID = ""
+			}
 			if top.LastFocus != "" {
 				if idx := indexOfNodeID(focusables, top.LastFocus); idx >= 0 {
 					ctx.Focus = top.LastFocus
@@ -502,7 +506,7 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 		}
 	}
 
-	reconcileSelection(ctx, st, scope)
+	ReconcileTextSelection(ctx, st)
 	if st != nil && st.HoveredID != "" {
 		hoverOK := false
 		if hn := ctx.Nodes[st.HoveredID]; hn != nil && !widgets.Flag(hn, "disabled") && !widgets.Flag(hn, "hidden") && overlays.IsMouseReachable(hn) {

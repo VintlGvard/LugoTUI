@@ -103,6 +103,7 @@ type Runtime struct {
 	focusEventDepth                           int
 	selecting                                 bool
 	selection                                 core.SelectionState
+	selectionSource                           widgets.TextSelectionSource
 	copyOnSelect                              bool
 	mouseDown                                 bool
 	downButton                                core.MouseButton
@@ -414,6 +415,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Focus = r.Focus
 	ctx.Hovered = r.hoveredID
 	ctx.Selection = r.selection
+	ctx.SelectionSource = r.selectionSource
 	ctx.CopyOnSelect = r.copyOnSelect
 	ctx.Revision = r.Revision
 	ctx.AnimationRevision = r.AnimationRevision
@@ -430,7 +432,7 @@ func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
 	}
 	r.Focus = ctx.Focus
 	r.hoveredID = ctx.Hovered
-	r.selection = ctx.Selection
+	r.syncTextSelection(ctx)
 	r.AnimationRevision = ctx.AnimationRevision
 	if ctx.Clipboard != nil {
 		r.Clipboard = ctx.Clipboard
@@ -478,22 +480,10 @@ func (r *Runtime) SetWindowFocused(focused bool) {
 	if !focused {
 		r.ResetChord()
 		r.hoveredID = ""
-		r.selection.Clear()
-		r.selecting = false
-	}
-}
-
-func (r *Runtime) Selection() core.SelectionState {
-	if r == nil {
-		return core.SelectionState{}
-	}
-	return r.selection
-}
-
-func (r *Runtime) ClearSelection() {
-	if r != nil && !r.inRender {
-		r.selection.Clear()
-		r.selecting = false
+		r.clearTextSelection()
+		if n := r.Nodes[r.dragID]; n != nil && (n.Type == "input" || n.Type == "textarea") {
+			r.dragID = ""
+		}
 	}
 }
 
@@ -510,16 +500,13 @@ func (r *Runtime) CopySelection() (string, error) {
 	if r.inRender {
 		return "", ErrMutationDuringRender
 	}
+	r.refreshTextSelectionLayout()
+	r.reconcileTextSelection()
 	if r.selection.Empty() {
 		return "", nil
 	}
 	n := r.Nodes[r.selection.NodeID]
-	if n == nil || !r.selection.ValidFor(n.ID, r.Revision) || !widgets.Flag(n, "selectable") || widgets.Flag(n, "disabled") || widgets.IsSensitiveNode(n) || !r.OverlayIndex().InScope(n) {
-		r.selection.Clear()
-		r.selecting = false
-		return "", nil
-	}
-	ctx := r.visualContext()
+	ctx := widgets.Context{Data: r.Data}
 	txt := widgets.ExtractSelectedText(n, ctx.Text(n), layout.ContentRect(n), r.selection.Range)
 	if txt == "" {
 		return "", nil
@@ -721,6 +708,9 @@ func (r *Runtime) placeLayoutWithCache(w, h int, cache *layout.MeasureCache) {
 	r.lastLayoutRev = r.Revision
 	r.lastScrollDigest = r.scrollDigest()
 	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, r.lastScrollDigest)
+	if r.selection.Active && !r.selectionSource.Fits(r.Nodes[r.selection.NodeID]) {
+		r.clearTextSelection()
+	}
 }
 
 func (r *Runtime) SetTheme(theme core.Theme) {

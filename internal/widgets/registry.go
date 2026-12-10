@@ -25,6 +25,7 @@ type Context struct {
 	Focus             string
 	Hovered           string
 	Selection         core.SelectionState
+	SelectionSource   TextSelectionSource
 	CopyOnSelect      bool
 	Revision          uint64
 	AnimationRevision uint64

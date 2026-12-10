@@ -16,6 +16,10 @@ import (
 
 const doubleClickWindow = 400 * time.Millisecond
 
+func editorNode(n *widgets.Node) bool {
+	return n != nil && (n.Type == "input" || n.Type == "textarea")
+}
+
 func MouseCursor(n *widgets.Node, s *state.WidgetState, x, y int) {
 	cr := editors.Rect(n, s)
 	lines := editors.Visual(n, s, cr.W, true)
@@ -275,7 +279,7 @@ func ensureClipboard(ctx *widgets.Context) terminal.Clipboard {
 }
 
 func copySelectedNodeText(ctx *widgets.Context, n *widgets.Node) error {
-	if ctx == nil || n == nil || ctx.Selection.Empty() || widgets.IsSensitiveNode(n) {
+	if ctx.Selection.Empty() || !ctx.ValidTextSelection(n) {
 		return nil
 	}
 	txt := widgets.ExtractSelectedText(n, ctx.Text(n), layout.ContentRect(n), ctx.Selection.Range)
@@ -342,17 +346,9 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 
 	if st != nil && st.Selecting && (ev.Action == core.MouseDrag || ev.Action == core.MouseRelease) {
 		dragNode := ctx.Nodes[st.DragID]
-		valid := dragNode != nil &&
-			ctx.Selection.ValidFor(dragNode.ID, ctx.Revision) &&
-			widgets.Flag(dragNode, "selectable") &&
-			!widgets.Flag(dragNode, "disabled") &&
-			!widgets.IsSensitiveNode(dragNode) &&
-			!widgets.Flag(dragNode, "hidden") &&
-			InScopeFromContext(ctx, dragNode)
-		if !valid {
-			ctx.Selection.Clear()
-			st.Selecting = false
-			st.DragID = ""
+		if !ctx.ValidTextSelection(dragNode) || !InScopeFromContext(ctx, dragNode) {
+			ctx.ClearTextSelection()
+			st.cancelTextDrag()
 			return hoverErr
 		}
 		if ev.Button == core.MouseLeft {
@@ -362,10 +358,10 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			st.Selecting = false
 			st.DragID = ""
 			if ctx.Selection.Empty() {
-				ctx.Selection.Clear()
+				ctx.ClearTextSelection()
 				return hoverErr
 			}
-			if (ctx.CopyOnSelect || widgets.Flag(dragNode, "copy_on_select")) && !widgets.IsSensitiveNode(dragNode) {
+			if ctx.CopyOnSelect || widgets.Flag(dragNode, "copy_on_select") {
 				if err := copySelectedNodeText(ctx, dragNode); err != nil {
 					return err
 				}
@@ -388,8 +384,13 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 				return hoverErr
 			}
 			if ev.Action == core.MouseDrag && ev.Button == core.MouseLeft {
-				if s := ctx.State[dragNode.ID]; s != nil && (dragNode.Type == "input" || dragNode.Type == "textarea") {
-					MouseCursor(dragNode, s, x, y)
+				if editorNode(dragNode) {
+					s := ctx.State[dragNode.ID]
+					if ctx.Focus != dragNode.ID || !widgets.Focusable(dragNode) || !overlays.InScope(dragNode) || s == nil || s.Anchor < 0 {
+						st.DragID = ""
+					} else {
+						MouseCursor(dragNode, s, x, y)
+					}
 				}
 				return hoverErr
 			}
@@ -407,7 +408,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	leftPressed := ev.Action == core.MousePress && ev.Button == core.MouseLeft
 	if hit == nil {
 		if leftPressed {
-			ctx.Selection.Clear()
+			ctx.ClearTextSelection()
 		}
 		return hoverErr
 	}
@@ -419,7 +420,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 
 	if handled, err := dispatchMouseToNode(ctx, st, hit, ev); handled || err != nil {
 		if leftPressed {
-			ctx.Selection.Clear()
+			ctx.ClearTextSelection()
 		}
 		if err != nil {
 			return err
@@ -429,7 +430,7 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	for _, anc := range FindAncestors(hitRoot, hit) {
 		if handled, err := dispatchMouseToNode(ctx, st, anc, ev); handled || err != nil {
 			if leftPressed {
-				ctx.Selection.Clear()
+				ctx.ClearTextSelection()
 			}
 			if err != nil {
 				return err
@@ -439,7 +440,8 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 	}
 
 	if leftPressed {
-		if hit.Type == "text" && widgets.Flag(hit, "selectable") && !widgets.Flag(hit, "disabled") && !widgets.IsSensitiveNode(hit) && hit.ID != "" {
+		ctx.ClearTextSelection()
+		if allowFocus && hit.Type == "text" && widgets.Flag(hit, "selectable") && !widgets.Flag(hit, "disabled") && !widgets.IsSensitiveNode(hit) && hit.ID != "" {
 			pos := widgets.TextPositionAt(hit, ctx.Text(hit), layout.ContentRect(hit), x, y)
 			ctx.Selection = core.SelectionState{
 				NodeID:   hit.ID,
@@ -453,7 +455,6 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			}
 			return hoverErr
 		}
-		ctx.Selection.Clear()
 	}
 
 	if ev.Action == core.MouseWheel && hit.Type != "list" && hit.Type != "table" && hit.Type != "viewport" && hit.Type != "tree" && hit.Type != "filepicker" && hitScroll != nil {
@@ -472,7 +473,10 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 		}
 	}
 	if leftPressed && widgets.Focusable(hit) {
-		if hit.Type == "input" || hit.Type == "textarea" {
+		if editorNode(hit) {
+			if !allowFocus {
+				return hoverErr
+			}
 			MouseCursor(hit, s, x, y)
 			s.Anchor = s.Cursor
 			if st != nil {

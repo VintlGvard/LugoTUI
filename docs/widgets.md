@@ -130,6 +130,8 @@ Use `rt.EditorSpans("edit")` in Go or `ui.editor_spans("edit")` in Lua for a cop
 
 `Echo("password")` (`echo = "password"`) renders one mask grapheme per input grapheme and uses that mask for layout and selection. `echo = "none"` hides glyphs entirely. Neither mode copies or cuts editor text, including after a mouse drag. Snapshots omit editor values; errors from masked editor change/submit callbacks are reported without the original message. The underlying error is still available to trusted Go code via error unwrapping. Editing, bindings and callbacks still receive the real value: do not log it or render it in a separate widget.
 
+Mouse selection in `Text(...).Selectable(true)` (`selectable = true`) survives updates to other nodes. A change to the selected node's text, wrap mode or content size clears the range rather than copying from stale visual coordinates. The selection also clears on window blur or a change of modal scope. Use `rt.CopySelection()` to copy the live range; its validity is not tied to the global runtime revision.
+
 ### Memoizing a subtree in a Go `ViewFunc`
 
 Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.

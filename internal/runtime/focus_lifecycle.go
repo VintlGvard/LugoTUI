@@ -97,6 +97,9 @@ func (r *Runtime) focusEvent(fn func() error) error {
 	before := r.currentFocus()
 	revision := r.Revision
 	err := fn()
+	if revision != r.Revision {
+		r.reconcileTextSelection()
+	}
 	if r.focusEventDepth != 1 || r.isClosed() || errors.Is(err, ErrQuit) ||
 		(err != nil && before == r.currentFocus() && revision == r.Revision) {
 		return err

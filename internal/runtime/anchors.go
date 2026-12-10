@@ -54,7 +54,8 @@ func (r *Runtime) reconcilePreviewFocus(previousTree *Runtime, intent *focusInte
 		r.Focus = preview.Focus
 		r.syncInputState(preview.inputState())
 		r.focusLifecycle = preview.focusLifecycle
-		r.closeLatch, r.chord, r.selection = preview.closeLatch, preview.chord, preview.selection
+		r.closeLatch, r.chord = preview.closeLatch, preview.chord
+		r.selection, r.selectionSource = preview.selection, preview.selectionSource
 	}
 	return postErr, rollbackErr
 }

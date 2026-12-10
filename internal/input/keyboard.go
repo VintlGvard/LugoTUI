@@ -135,10 +135,8 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	preferBindings := false
 	if ctx.Selection.Active {
 		if e.Key() == tcell.KeyEscape {
-			ctx.Selection.Clear()
-			if opts.Focus != nil {
-				opts.Focus.Selecting = false
-			}
+			ctx.ClearTextSelection()
+			opts.Focus.cancelTextDrag()
 			return nil
 		}
 		if e.Key() == tcell.KeyCtrlC && !ctx.Selection.Empty() {

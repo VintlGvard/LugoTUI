@@ -271,6 +271,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"hoveredID":          true,
 		"selecting":          true,
 		"selection":          true,
+		"selectionSource":    true,
 		"copyOnSelect":       true,
 		"mouseDown":          true,
 		"downButton":         true,

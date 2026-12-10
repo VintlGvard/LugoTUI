@@ -412,20 +412,21 @@ func (r *Runtime) syncInputState(st *input.State) {
 func (r *Runtime) navRuntime() *Runtime {
 	if len(r.Staged) == 0 || r.Root == nil {
 		return &Runtime{
-			Root:          r.Root,
-			Nodes:         r.Nodes,
-			Focus:         r.Focus,
-			PreviousFocus: r.PreviousFocus,
-			modalID:       r.modalID,
-			focusStack:    slices.Clone(r.focusStack),
-			focusEpoch:    r.focusEpoch,
-			stagedFocus:   r.stagedFocus,
-			State:         r.State,
-			Data:          r.Data,
-			hoveredID:     r.hoveredID,
-			selecting:     r.selecting,
-			selection:     r.selection,
-			chord:         r.chord.Clone(),
+			Root:            r.Root,
+			Nodes:           r.Nodes,
+			Focus:           r.Focus,
+			PreviousFocus:   r.PreviousFocus,
+			modalID:         r.modalID,
+			focusStack:      slices.Clone(r.focusStack),
+			focusEpoch:      r.focusEpoch,
+			stagedFocus:     r.stagedFocus,
+			State:           r.State,
+			Data:            r.Data,
+			hoveredID:       r.hoveredID,
+			selecting:       r.selecting,
+			selection:       r.selection,
+			selectionSource: r.selectionSource,
+			chord:           r.chord.Clone(),
 		}
 	}
 	root := widgets.CloneNode(r.Root)
@@ -514,6 +515,7 @@ func (r *Runtime) ReconcileFocus() {
 	input.ReconcileFocus(&ctx, st)
 	r.Focus = ctx.Focus
 	r.hoveredID = st.HoveredID
+	r.syncTextSelection(&ctx)
 	r.syncInputState(st)
 	r.syncCloseLatch()
 }
@@ -651,6 +653,7 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 	if !r.inAction {
 		r.refreshAnchors()
 	}
+	r.refreshTextSelectionLayout()
 	r.ClipboardAdapter()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
@@ -696,6 +699,7 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 	if !r.inAction {
 		r.refreshAnchors()
 	}
+	r.refreshTextSelectionLayout()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
 	ctx.BackdropClick = func(id string) error {
@@ -707,6 +711,9 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 		return err
 	}
 	err := input.HandleMouse(ctx, st, e)
+	if ctx.Selection.Active && !ctx.SelectionSource.Captured() {
+		ctx.CaptureTextSelection(ctx.Nodes[ctx.Selection.NodeID])
+	}
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)
 	if r.hasCursorAnchors {
