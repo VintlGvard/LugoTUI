@@ -710,13 +710,17 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		return altChanged || len(batch) != 0
 	}
 	dispatch()
+	clk := core.ResolveTimerClock(options.Clock)
+	if r.NeedsTick() {
+		_ = r.Tick(clk.Now())
+	}
 	drawRuntime(options, screen, r, diagnostic)
-	lastDraw := time.Now()
+	lastDraw := clk.Now()
 	tickInterval := 16 * time.Millisecond
 	if options.FPS > 0 && options.FPS <= 240 {
 		tickInterval = time.Second / time.Duration(options.FPS)
 	}
-	var ticker *time.Ticker
+	var ticker core.Ticker
 	var ticks <-chan time.Time
 	defer func() {
 		if ticker != nil {
@@ -724,14 +728,14 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}
 	}()
 	pendingDraw := false
-	var drawTimer *time.Timer
+	var drawTimer core.Timer
 	var drawTicks <-chan time.Time
 	clearDrawTimer := func() {
 		pendingDraw = false
 		if drawTimer != nil {
 			if !drawTimer.Stop() {
 				select {
-				case <-drawTimer.C:
+				case <-drawTimer.C():
 				default:
 				}
 			}
@@ -740,7 +744,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}
 	}
 	defer clearDrawTimer()
-	var chordTimer *time.Timer
+	var chordTimer core.Timer
 	var chordTicks <-chan time.Time
 	var chordScheduledDeadline time.Time
 	clearChordTimer := func() {
@@ -748,7 +752,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		if chordTimer != nil {
 			if !chordTimer.Stop() {
 				select {
-				case <-chordTimer.C:
+				case <-chordTimer.C():
 				default:
 				}
 			}
@@ -763,14 +767,14 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			clearChordTimer()
 			return false
 		}
-		if d := dl.Sub(r.Now()); d <= 0 {
+		if d := dl.Sub(clk.Now()); d <= 0 {
 			clearChordTimer()
-			return r.ExpireChord(r.Now())
+			return r.ExpireChord(clk.Now())
 		} else if !dl.Equal(chordScheduledDeadline) || chordTimer == nil {
 			clearChordTimer()
 			chordScheduledDeadline = dl
-			chordTimer = time.NewTimer(d)
-			chordTicks = chordTimer.C
+			chordTimer = clk.NewTimer(d)
+			chordTicks = chordTimer.C()
 		}
 		return false
 	}
@@ -832,14 +836,14 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		return false, immediate, coalesced, ctrlErr
 	}
 	scheduleCoalescedDraw := func() bool {
-		elapsed := time.Since(lastDraw)
+		elapsed := clk.Now().Sub(lastDraw)
 		if elapsed >= tickInterval {
 			return true
 		}
 		pendingDraw = true
 		if drawTimer == nil {
-			drawTimer = time.NewTimer(tickInterval - elapsed)
-			drawTicks = drawTimer.C
+			drawTimer = clk.NewTimer(tickInterval - elapsed)
+			drawTicks = drawTimer.C()
 		}
 		return false
 	}
@@ -1029,13 +1033,13 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		return nil
 	} else if ranSusp {
 		drawRuntime(options, screen, r, diagnostic)
-		lastDraw = time.Now()
+		lastDraw = clk.Now()
 	}
 	for {
 		if r.NeedsTick() {
 			if ticker == nil {
-				ticker = time.NewTicker(tickInterval)
-				ticks = ticker.C
+				ticker = clk.NewTicker(tickInterval)
+				ticks = ticker.C()
 			}
 		} else if ticker != nil {
 			ticker.Stop()
@@ -1061,10 +1065,10 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		case <-fileChanges:
 			doReload()
 			redraw = true
-		case now := <-ticks:
+		case <-ticks:
 			if r.NeedsTick() {
 				before := r.AnimationRevision
-				err = r.Tick(now)
+				err = r.Tick(clk.Now())
 				redraw = before != r.AnimationRevision
 			}
 		case <-drawTicks:
@@ -1299,7 +1303,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			clearDrawTimer()
 			session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
 			drawRuntime(options, screen, r, diagnostic)
-			lastDraw = time.Now()
+			lastDraw = clk.Now()
 		}
 	}
 }

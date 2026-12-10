@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
@@ -423,16 +422,16 @@ func (r *Runtime) StageEffect(eff Effect) error {
 	return r.runEffects([]Effect{owned})
 }
 
-func runEffectSequence(ctx context.Context, steps []Effect) (map[string]any, error) {
+func runEffectSequence(ctx context.Context, tc core.TimerClock, steps []Effect) (map[string]any, error) {
 	var out map[string]any
 	for _, step := range steps {
 		if step.Delay > 0 {
-			timer := time.NewTimer(step.Delay)
+			timer := tc.NewTimer(step.Delay)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
 				return nil, ctx.Err()
-			case <-timer.C:
+			case <-timer.C():
 			}
 		}
 		if err := ctx.Err(); err != nil {
@@ -440,7 +439,7 @@ func runEffectSequence(ctx context.Context, steps []Effect) (map[string]any, err
 		}
 		var err error
 		if len(step.Sequence) > 0 {
-			out, err = runEffectSequence(ctx, step.Sequence)
+			out, err = runEffectSequence(ctx, tc, step.Sequence)
 		} else {
 			out, err = step.Work(ctx)
 		}
@@ -452,6 +451,7 @@ func runEffectSequence(ctx context.Context, steps []Effect) (map[string]any, err
 }
 
 func (r *Runtime) runEffects(effects []Effect) error {
+	tc := core.ResolveTimerClock(r.clock)
 	for _, eff := range effects {
 		if r.isClosed() {
 			return errors.New("runtime closed")
@@ -460,7 +460,7 @@ func (r *Runtime) runEffects(effects []Effect) error {
 		if len(eff.Sequence) > 0 {
 			steps := eff.Sequence
 			work = func(ctx context.Context) (map[string]any, error) {
-				return runEffectSequence(ctx, steps)
+				return runEffectSequence(ctx, tc, steps)
 			}
 		}
 		var err error

@@ -201,6 +201,9 @@ func (r *Runtime) SetClock(c core.Clock) {
 	}
 	r.clock = c
 	r.chord.Clock = c
+	if r.tasks != nil {
+		r.tasks.SetClock(c)
+	}
 }
 
 func (r *Runtime) SetLeader(key string, timeout time.Duration) {
@@ -784,7 +787,7 @@ func (r *Runtime) validateTaskStart(action string, work func(context.Context) (m
 
 func (r *Runtime) ensureTasks() *scheduler.Manager {
 	if r.tasks == nil {
-		r.tasks = scheduler.NewManager()
+		r.tasks = scheduler.NewManagerWithClock(r.clock)
 	}
 	return r.tasks
 }

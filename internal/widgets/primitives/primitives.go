@@ -413,6 +413,10 @@ func EnsureState(ctx *widgets.Context, n *widgets.Node) *state.PrimitiveState {
 	if n.Type == "paginator" {
 		p.Page = max(0, min(p.Page, Pages(n)-1))
 	}
+	if !p.Initialized && ctx.Clock != nil {
+		p.Last = ctx.Clock.Now()
+		p.Initialized = true
+	}
 	return p
 }
 

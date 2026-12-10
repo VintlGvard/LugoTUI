@@ -19,6 +19,10 @@ type (
 	CommandGuard              = tui.CommandGuard
 	Clock                     = tui.Clock
 	RealClock                 = tui.RealClock
+	ClockTimer                = tui.ClockTimer
+	ClockTicker               = tui.ClockTicker
+	TimerClock                = tui.TimerClock
+	VirtualClock              = tui.VirtualClock
 	EventHandler              = tui.EventHandler
 	EventMiddleware           = tui.EventMiddleware
 	ActionHandler             = tui.ActionHandler
@@ -177,6 +181,7 @@ var (
 	BorderAll                     = tui.BorderAll
 	BorderNone                    = tui.BorderNone
 	NewSurface                    = tui.NewSurface
+	NewVirtualClock               = tui.NewVirtualClock
 	Demo                          = tui.Demo
 	ErrorCode                     = tui.ErrorCode
 	WithAppFile                   = tui.WithAppFile

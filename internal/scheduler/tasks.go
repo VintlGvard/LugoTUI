@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
 )
 
@@ -21,9 +22,10 @@ type TaskResult struct {
 }
 
 type Manager struct {
+	clock   core.TimerClock
 	next    uint64
 	active  map[uint64]context.CancelFunc
-	timers  map[uint64]*time.Timer
+	timers  map[uint64]core.Timer
 	named   map[string]uint64
 	results chan TaskResult
 	done    chan struct{}
@@ -32,12 +34,23 @@ type Manager struct {
 }
 
 func NewManager() *Manager {
+	return NewManagerWithClock(nil)
+}
+
+func NewManagerWithClock(clk core.Clock) *Manager {
 	return &Manager{
+		clock:   core.ResolveTimerClock(clk),
 		active:  map[uint64]context.CancelFunc{},
-		timers:  map[uint64]*time.Timer{},
+		timers:  map[uint64]core.Timer{},
 		named:   map[string]uint64{},
 		results: make(chan TaskResult, MaxConcurrentTasks),
 		done:    make(chan struct{}),
+	}
+}
+
+func (m *Manager) SetClock(clk core.Clock) {
+	if m != nil {
+		m.clock = core.ResolveTimerClock(clk)
 	}
 }
 

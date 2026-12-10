@@ -47,6 +47,16 @@ type Clock = core.Clock
 
 type RealClock = core.RealClock
 
+type ClockTimer = core.Timer
+
+type ClockTicker = core.Ticker
+
+type TimerClock = core.TimerClock
+
+type VirtualClock = core.VirtualClock
+
+var NewVirtualClock = core.NewVirtualClock
+
 const (
 	OriginProgram = core.OriginProgram
 	OriginKeymap  = core.OriginKeymap
