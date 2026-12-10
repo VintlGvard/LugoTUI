@@ -162,7 +162,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			}
 		}
 	}
-	if n != nil && !widgets.Flag(n, "disabled") && IsCollectionEditing(ctx, n) {
+	if n != nil && !widgets.Flag(n, "disabled") && collections.CapturesFilterKey(ctx, n, e) {
 		if n.RawKey != nil && n.RawKey(e) {
 			return nil
 		}
@@ -192,12 +192,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			return ctx.Dispatch(core.OriginWidget, n.ID, onKey, keyEventPayload(n.ID, ctx.Focus, e))
 		}
 		if !widgets.Flag(n, "disabled") {
-			if IsCollectionEditing(ctx, n) {
-				if handled, err := collections.HandleKey(ctx, n, e); handled || err != nil {
-					return err
-				}
-			}
-			if e.Key() == tcell.KeyCtrlV && n.Type != "input" && n.Type != "textarea" && n.PasteFn != nil {
+			if e.Key() == tcell.KeyCtrlV && n.Type != "input" && n.Type != "textarea" && (n.PasteFn != nil || collections.ListFilterActive(ctx, n)) {
 				if ctx.RequestPaste != nil {
 					return ctx.RequestPaste(n.ID)
 				}
@@ -280,31 +275,6 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			return err
 		}
 	}
-	if n.Type == "list" {
-		items := ctx.Items(n)
-		s.Selected = max(0, min(s.Selected, len(items)-1))
-		switch e.Key() {
-		case tcell.KeyHome:
-			s.Selected = 0
-		case tcell.KeyEnd:
-			s.Selected = max(0, len(items)-1)
-		case tcell.KeyPgUp:
-			s.Selected = max(0, s.Selected-max(1, layout.ContentRect(n).H))
-		case tcell.KeyPgDn:
-			s.Selected = min(max(0, len(items)-1), s.Selected+max(1, layout.ContentRect(n).H))
-		case tcell.KeyUp:
-			s.Selected = max(0, s.Selected-1)
-		case tcell.KeyDown:
-			s.Selected = min(max(0, len(items)-1), s.Selected+1)
-		case tcell.KeyEnter:
-			if len(items) == 0 {
-				return nil
-			}
-			value := items[s.Selected]
-			return ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_select", ""), collections.EventPayload(n, s.Selected+1, value))
-		}
-		return nil
-	}
 	if n.Type == "scroll" {
 		x, y := s.ScrollX, s.Scroll
 		page := max(1, widgets.ChildViewport(n).H)
@@ -385,12 +355,13 @@ func Paste(ctx *widgets.Context, st *State, raw string) error {
 	if n != nil && !widgets.Flag(n, "disabled") && n.PasteFn != nil && n.PasteFn(raw) {
 		return nil
 	}
-	if n == nil || widgets.Flag(n, "disabled") || (n.Type != "input" && n.Type != "textarea") {
+	filter := collections.ListFilterActive(ctx, n)
+	if n == nil || widgets.Flag(n, "disabled") || (n.Type != "input" && n.Type != "textarea" && !filter) {
 		return nil
 	}
 	var clean strings.Builder
 	clean.Grow(len(raw))
-	if n.Type == "input" {
+	if n.Type == "input" || filter {
 		for _, c := range raw {
 			if c == '\n' || c == '\r' || c == '\t' {
 				clean.WriteByte(' ')
@@ -407,6 +378,9 @@ func Paste(ctx *widgets.Context, st *State, raw string) error {
 				clean.WriteRune(c)
 			}
 		}
+	}
+	if filter {
+		return collections.PasteListFilter(ctx, n, clean.String())
 	}
 	s := ctx.State[n.ID]
 	if s == nil || clean.Len() == 0 {

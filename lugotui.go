@@ -57,6 +57,7 @@ type (
 	CursorStyle               = tui.CursorStyle
 	CapabilityProfile         = tui.CapabilityProfile
 	TableColumn               = tui.TableColumn
+	ListItem                  = tui.ListItem
 	TreeItem                  = tui.TreeItem
 	FileEntry                 = tui.FileEntry
 	HelpBinding               = tui.HelpBinding
@@ -257,6 +258,7 @@ var (
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List
+	RichList         = tui.RichList
 	Table            = tui.Table
 	Tree             = tui.Tree
 	Viewport         = tui.Viewport

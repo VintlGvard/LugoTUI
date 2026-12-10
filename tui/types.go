@@ -48,6 +48,8 @@ type WidgetState = state.WidgetState
 
 type EditorSpan = core.EditorSpan
 
+type ListItem = core.ListItem
+
 type HostEvent = runtime.HostEvent
 
 type Effect = runtime.Effect

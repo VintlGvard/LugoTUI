@@ -13,7 +13,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `grid` | container | false | false | grid_columns, grid_rows, gap, align, padding, margin, keymap, on_key |  |
 | `help` | primitive | true | true | keys, full, separator |  |
 | `input` | editor | true | true | text, bind, placeholder, prompt, wrap, auto_height, echo, echo_character, char_limit, editor_spans, suggestions, show_suggestions, validation_pattern, validation_error, cursor_mode, cursor_blink_speed, cursor_char, cursor_style, on_change, on_submit | on_change, on_submit, on_key |
-| `list` | collection | true | true | items, source, selected, item_height, filterable, query, show_title, show_status, show_help, show_pagination, page_size, title, on_select, on_change | on_select, on_change |
+| `list` | collection | true | true | items, source, selected, item_height, filterable, always_filter, query, loading, empty_text, error_text, show_title, show_status, show_help, show_pagination, page_size, title, on_select, on_change, on_highlight | on_select, on_change, on_highlight |
 | `overlay` | container | false | false | padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |
 | `paginator` | primitive | true | true | page, per_page, total, mode, active_dot, inactive_dot, on_change | on_change |
 | `panel` | container | false | false | title, title_fg, border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, keymap, on_key | on_close, on_backdrop_click |

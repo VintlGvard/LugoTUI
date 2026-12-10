@@ -37,7 +37,7 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
   - `Input(bindKey string, placeholder ...string) *Node` — Single-line text input with selection and undo.
   - `Textarea(bindKey string, placeholder ...string) *Node` — Multi-line text editor with line numbers and grapheme navigation.
 - **Collections**:
-  - `List(items ...string) *Node` — List view with optional live fuzzy filtering (`.Filterable(true)`).
+  - `List(items ...string) *Node` — List view with optional live fuzzy filtering (`.Filterable(true)`). `RichList(...ListItem)` or `.ListItems(...)` accepts structured items.
   - `Table(columns []TableColumn, rows [][]string) *Node` — Data table with columns and cell alignment.
   - `Tree(items ...TreeItem) *Node` — Hierarchical tree widget with collapsible branches.
   - `Viewport(text string, highlights ...HighlightSpan) *Node` — Scrollable text view with Vim navigation.
@@ -295,8 +295,31 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 ### Collections
 - **`ui.table`:** Data table with `columns = {{ title = 'Name', width = 20, align = 'left'|'center'|'right' }}` and `rows = {{ 'Example' }}` or cell objects `{{ { text = '42', align = 'right', fg = 'green', bg = 'black', bold = true } }}`. Supports horizontal scrolling, Vim keys (`j` / `k` / `g` / `G`), `on_select` (row activation), and `on_change` (row selection change).
 - **`ui.tree`:** Hierarchical tree widget with nested `{ id, text, children, expanded }` items, Vim/arrow key navigation, `on_select`, and `on_change`.
-- **`ui.list`:** List view with optional fuzzy filtering (`filterable = true`, activate with `/`), item descriptions, and `on_select` (when `filterable = true`, also supports Vim keys, pagination via `page_size`, and `on_change`).
+- **`ui.list`:** Plain or grouped list with [rich items, fuzzy filtering and status messages](#rich-list).
 - **`ui.viewport`:** Scrollable text view with Vim bindings (`j` / `k`, `d` / `u`, `g` / `G`, `h` / `l`). Supports `soft_wrap` and `show_line_numbers`.
+
+#### Rich List
+
+```go
+tui.RichList(tui.ListItem{
+    ID: "kyiv", Text: "Київ", Description: "Capital", Detail: "UA",
+    Group: "Cities", SearchTerms: []string{"Kyiv"}, Boost: 4, Value: "UA-30",
+}).SetID("cities").AlwaysFilter(true).EmptyText("No cities found").OnHighlight("preview").OnSelect("open")
+```
+
+```lua
+ui.list {
+  id = "cities", always_filter = true, empty_text = "No cities found",
+  on_highlight = "preview", on_select = "open",
+  items = {{ id = "kyiv", text = "Київ", description = "Capital", detail = "UA",
+    group = "Cities", search_terms = {"Kyiv"}, boost = 4, value = "UA-30" }}
+}
+```
+
+- Strings and legacy item objects still work. `Source(key)` / `source` can read an array from the model, including Go `[]tui.ListItem`. Use a unique, non-empty item ID to preserve the highlight across reorder and replacement. If that ID is temporarily missing or disabled, Enter does not submit another item. The highlight returns when the same enabled ID reappears; an explicit navigation or filter change can choose another item.
+- `Filterable(true)` / `filterable` opens the query with `/`; Enter or Escape leaves query editing. `AlwaysFilter(true)` / `always_filter` accepts typing and clipboard paste without `/`; Enter activates, Escape clears a non-empty query. Matching is case-insensitive over Unicode text, description and `search_terms`. Positive `boost` improves rank among matches; ties retain source order. Groups follow first appearance in the ranked results. Headers and disabled items are skipped by navigation and cannot be activated.
+- `.Loading(true)` / `loading` or `.ErrorText(message)` / `error_text` replaces the rows and blocks activation. Error text takes precedence; `.EmptyText(message)` / `empty_text` is used when no items match. On narrow terminals the main label has priority over `detail`.
+- `OnHighlight` / `on_highlight` fires on user-driven changes of the highlighted item, not on paint or passive model updates. `OnHighlightItem(func(index int, value any))` is the typed Go helper. Activation and highlight callbacks include `item_id` for an item with an ID; `index` is the original one-based source index. With an explicit item `value` the callbacks receive that value; otherwise they receive the legacy item. `on_highlight` includes `query` and supersedes the legacy movement form of `on_change`; query edits still send `on_change`.
 
 ### Motion & Indicators
 - **`ui.cursor`:** Configurable blinking, static, or hidden cursor modes with customizable blink rates.

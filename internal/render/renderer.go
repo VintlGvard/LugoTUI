@@ -1,13 +1,11 @@
 package render
 
 import (
-	"fmt"
 	"io"
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
-	utext "github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
@@ -254,52 +252,6 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		}
 		switch n.Type {
 		case "custom":
-		case "list":
-			if ws != nil {
-				items := ctx.Items(n)
-				ws.Selected = max(0, min(ws.Selected, len(items)-1))
-				if ws.Selected < ws.Scroll {
-					ws.Scroll = ws.Selected
-				}
-				if ws.Selected >= ws.Scroll+cr.H {
-					ws.Scroll = max(0, ws.Selected-cr.H+1)
-				}
-				cursorPrefix := widgets.Str(n, "cursor_prefix", "")
-				if cursorPrefix == "" && widgets.Flag(n, "show_cursor") {
-					cursorPrefix = "❯ "
-				}
-				for y := 0; y < cr.H && y+ws.Scroll < len(items); y++ {
-					index := y + ws.Scroll
-					ls := st
-					if index == ws.Selected {
-						ls = ls.Reverse(true)
-						if sfg := widgets.Str(n, "selected_fg", ""); sfg != "" {
-							ls = ls.Foreground(terminal.ResolveColor(sfg, cap)).Reverse(false)
-						}
-						if sbg := widgets.Str(n, "selected_bg", ""); sbg != "" {
-							ls = ls.Background(terminal.ResolveColor(sbg, cap)).Reverse(false)
-						}
-						if widgets.Flag(n, "selected_bold") {
-							ls = ls.Bold(true)
-						}
-					}
-					terminal.Fill(target, core.Rect{X: cr.X, Y: cr.Y + y, W: cr.W, H: 1}.Intersect(clip), ls)
-					itemText, _ := collections.Label(items[index])
-					if _, isStr := items[index].(string); !isStr {
-						if _, isMap := items[index].(map[string]any); !isMap {
-							itemText = fmt.Sprint(items[index])
-						}
-					}
-					if cursorPrefix != "" {
-						if index == ws.Selected {
-							itemText = cursorPrefix + itemText
-						} else {
-							itemText = strings.Repeat(" ", utext.TextWidth(cursorPrefix)) + itemText
-						}
-					}
-					terminal.Put(target, cr.X, cr.Y+y, itemText, ls, clip)
-				}
-			}
 		case "input", "textarea":
 			if ws != nil {
 				focused := ctx.Focus == n.ID && widgets.NodeInSubtree(modalScope, n)

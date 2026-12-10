@@ -722,6 +722,18 @@ func cloneValue(v any, depth int) (any, error) {
 		return append([]string(nil), value...), nil
 	case []EditorSpan:
 		return append([]EditorSpan(nil), value...), nil
+	case ListItem:
+		return cloneValue(value.fields(), depth)
+	case []ListItem:
+		items := make([]any, len(value))
+		for i, item := range value {
+			cloned, err := cloneValue(item.fields(), depth+1)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = cloned
+		}
+		return items, nil
 	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle, Layer:
 		return v, nil
 	case nil, string, bool, int, int64, float32, float64:

@@ -325,6 +325,10 @@ func List(items ...string) *Node {
 	return NewNode("list").Items(items...)
 }
 
+func RichList(items ...core.ListItem) *Node {
+	return NewNode("list").ListItems(items...)
+}
+
 func Table(columns []TableColumn, rows [][]string) *Node {
 	cols := make([]any, len(columns))
 	for i, c := range columns {

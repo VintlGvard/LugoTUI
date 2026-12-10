@@ -490,22 +490,6 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 			}
 			return hoverErr
 		}
-		if hit.Type == "list" {
-			cr := layout.ContentRect(hit)
-			if x < cr.X || x >= cr.X+cr.W || y < cr.Y || y >= cr.Y+cr.H {
-				return hoverErr
-			}
-			items := ctx.Items(hit)
-			index := y - cr.Y + s.Scroll
-			if index < 0 || index >= len(items) {
-				return hoverErr
-			}
-			s.Selected = index
-			if err := ctx.Dispatch(core.OriginWidget, hit.ID, widgets.Str(hit, "on_select", ""), collections.EventPayload(hit, index+1, items[index])); err != nil {
-				return err
-			}
-			return hoverErr
-		}
 	}
 	if hit.Type == "scroll" {
 		if ev.Action == core.MouseWheel && !moveWheelScroll(s, ev.Button) {
@@ -515,14 +499,6 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 					break
 				}
 			}
-		}
-	}
-	if hit.Type == "list" {
-		if ev.Button == core.MouseWheelDown {
-			s.Selected = min(max(0, len(ctx.Items(hit))-1), s.Selected+3)
-		}
-		if ev.Button == core.MouseWheelUp {
-			s.Selected = max(0, s.Selected-3)
 		}
 	}
 	return hoverErr

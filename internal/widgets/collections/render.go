@@ -211,6 +211,10 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 		return false
 	}
 	s, c := State(ctx, n)
+	if n.Type == "list" {
+		paintList(ctx, screen, n, s, c, st, cr, clip)
+		return true
+	}
 	if n.Type == "viewport" {
 		paintViewport(ctx, screen, n, s, c, st, cr, clip)
 		return true
@@ -226,13 +230,13 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 			paintTableRow(screen, n, nil, true, cr.X, cr.Y, st.Bold(true), clip, c.X)
 		}
 	}
-	if n.Type == "list" || n.Type == "filepicker" {
+	if n.Type == "filepicker" {
 		y := cr.Y
 		if Option(n, "show_title", true) && widgets.Str(n, "title", "") != "" {
 			terminal.Put(screen, cr.X, y, widgets.Str(n, "title", ""), st.Bold(true), clip)
 			y++
 		}
-		if widgets.Flag(n, "filterable") || n.Type == "filepicker" {
+		{
 			prefix := "/ "
 			if c.Editing {
 				prefix = "Filter: "
@@ -256,21 +260,9 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 		it := items[s.Scroll+row]
 		y := body.Y + row*stride
 		style := st
-		cursorPrefix := widgets.Str(n, "cursor_prefix", "")
-		if cursorPrefix == "" && widgets.Flag(n, "show_cursor") {
-			cursorPrefix = "❯ "
-		}
+		cursorPrefix := cursorPrefix(n)
 		if s.Scroll+row == s.Selected {
-			style = style.Reverse(true)
-			if sfg := widgets.Str(n, "selected_fg", ""); sfg != "" {
-				style = style.Foreground(tcell.GetColor(sfg)).Reverse(false)
-			}
-			if sbg := widgets.Str(n, "selected_bg", ""); sbg != "" {
-				style = style.Background(tcell.GetColor(sbg)).Reverse(false)
-			}
-			if widgets.Flag(n, "selected_bold") {
-				style = style.Bold(true)
-			}
+			style = selectedStyle(ctx, n, style)
 		}
 		if n.Type == "filepicker" && !FileAllowed(n, it) {
 			style = style.Dim(true)

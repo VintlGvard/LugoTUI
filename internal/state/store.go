@@ -17,6 +17,10 @@ type CollectionState struct {
 	ExpandedVer   uint64
 	ItemsCache    any
 	ViewportCache any
+	ChoiceID      string
+	HasChoice     bool
+	DeclaredQuery string
+	Projection    any
 }
 
 func (c *CollectionState) SetExpanded(id string, expanded bool) {

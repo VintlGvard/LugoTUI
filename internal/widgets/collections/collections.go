@@ -14,7 +14,7 @@ import (
 )
 
 func IsCollection(n *widgets.Node) bool {
-	return n.Type == "table" || n.Type == "viewport" || n.Type == "tree" || n.Type == "filepicker" || n.Type == "list" && widgets.Flag(n, "filterable")
+	return n.Type == "table" || n.Type == "viewport" || n.Type == "tree" || n.Type == "filepicker" || n.Type == "list"
 }
 
 func State(ctx *widgets.Context, n *widgets.Node) (*state.WidgetState, *state.CollectionState) {
@@ -27,7 +27,16 @@ func State(ctx *widgets.Context, n *widgets.Node) (*state.WidgetState, *state.Co
 		ctx.State[n.ID] = s
 	}
 	if s.Collection == nil {
-		s.Collection = &state.CollectionState{Query: widgets.Str(n, "query", ""), Expanded: map[string]bool{}}
+		query := widgets.Str(n, "query", "")
+		s.Collection = &state.CollectionState{Query: query, DeclaredQuery: query}
+	} else if n.Type == "list" {
+		c := s.Collection
+		if query := widgets.Str(n, "query", ""); query != c.DeclaredQuery {
+			c.DeclaredQuery, c.Query = query, query
+			p := listItems(ctx, n, c)
+			p.choose(s, c, matchOrFirst(p.choices, c.ChoiceID))
+			s.Scroll = 0
+		}
 	}
 	return s, s.Collection
 }
@@ -97,7 +106,7 @@ func Validate(n *widgets.Node) error {
 	if err := validateNodeProps(n); err != nil {
 		return err
 	}
-	if !IsCollection(n) && n.Type != "list" {
+	if !IsCollection(n) {
 		return nil
 	}
 	size, err := core.EstimateBytes(n.Props)
@@ -136,6 +145,8 @@ func Validate(n *widgets.Node) error {
 		}
 	}
 	switch n.Type {
+	case "list":
+		return validateListItems(n.Props["items"])
 	case "table":
 		cols, ok := Array(n.Props["columns"])
 		if !ok || len(cols) == 0 {
@@ -341,10 +352,12 @@ func Validate(n *widgets.Node) error {
 
 type Item struct {
 	Text, Description, ID, Path string
+	Detail, Group               string
 	Size, Permissions           string
 	Value                       any
 	Index, Depth                int
 	Branch, Dir                 bool
+	Header, Disabled            bool
 }
 
 func Label(v any) (string, string) {
@@ -358,33 +371,34 @@ func Label(v any) (string, string) {
 }
 
 func FuzzyScore(haystack, query string) (int, bool) {
-	hay := []rune(strings.ToLower(haystack))
-	needle := []rune(strings.ToLower(query))
-	pos, score, last := 0, 0, -2
-	for _, q := range needle {
-		found := false
-		for pos < len(hay) {
-			i := pos
-			pos++
-			if hay[i] != q {
-				continue
-			}
-			score += i
-			if i == last+1 {
+	return fuzzyScore(haystack, []rune(strings.ToLower(query)))
+}
+
+func fuzzyScore(haystack string, needle []rune) (int, bool) {
+	if len(needle) == 0 {
+		return 0, true
+	}
+	pos, score, last, matched := 0, 0, -2, 0
+	wordStart := true
+	for _, r := range haystack {
+		if unicode.ToLower(r) == needle[matched] {
+			score += pos
+			if pos == last+1 {
 				score -= 8
 			}
-			if i == 0 || unicode.IsSpace(hay[i-1]) || hay[i-1] == '/' || hay[i-1] == '_' || hay[i-1] == '-' {
+			if wordStart {
 				score -= 5
 			}
-			last = i
-			found = true
-			break
+			last = pos
+			matched++
+			if matched == len(needle) {
+				return score, true
+			}
 		}
-		if !found {
-			return 0, false
-		}
+		wordStart = unicode.IsSpace(r) || r == '/' || r == '_' || r == '-'
+		pos++
 	}
-	return score, true
+	return 0, false
 }
 
 func FormatFileSize(b int64) string {
@@ -410,6 +424,9 @@ type itemsCache struct {
 }
 
 func Items(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState) []Item {
+	if n.Type == "list" {
+		return listItems(ctx, n, c).items
+	}
 	showHidden := widgets.Flag(n, "show_hidden")
 	if c != nil {
 		if cache, ok := c.ItemsCache.(*itemsCache); ok &&
@@ -496,7 +513,7 @@ func buildItems(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState,
 		}
 		out = append(out, it)
 	}
-	if c.Query != "" && (n.Type == "list" || n.Type == "filepicker") {
+	if c.Query != "" && n.Type == "filepicker" {
 		type ranked struct {
 			item  Item
 			score int
@@ -537,6 +554,9 @@ func VisiblePage(n *widgets.Node, body core.Rect, stride int) int {
 }
 
 func Body(n *widgets.Node, cr core.Rect) core.Rect {
+	if n.Type == "list" {
+		return listRegions(n, cr).body
+	}
 	if n.Type == "table" {
 		if Option(n, "show_header", true) {
 			cr.Y++
@@ -544,7 +564,7 @@ func Body(n *widgets.Node, cr core.Rect) core.Rect {
 		}
 		return cr
 	}
-	if n.Type == "list" || n.Type == "filepicker" {
+	if n.Type == "filepicker" {
 		if Option(n, "show_title", true) && widgets.Str(n, "title", "") != "" {
 			cr.Y++
 			cr.H = max(0, cr.H-1)

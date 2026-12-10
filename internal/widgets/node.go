@@ -566,19 +566,24 @@ func (n *Node) Masked(v bool) *Node {
 	return n.Prop("echo", "normal")
 }
 
-func (n *Node) CharLimit(limit int) *Node            { return n.Prop("char_limit", limit) }
-func (n *Node) MaxLength(limit int) *Node            { return n.Prop("char_limit", limit) }
-func (n *Node) ValidationPattern(regex string) *Node { return n.Prop("validation_pattern", regex) }
-func (n *Node) Filterable(v bool) *Node              { return n.Prop("filterable", v) }
-func (n *Node) MultiSelect(v bool) *Node             { return n.Prop("multi_select", v) }
-func (n *Node) ItemHeight(h int) *Node               { return n.Prop("item_height", h) }
-func (n *Node) ShowIcons(v bool) *Node               { return n.Prop("show_icons", v) }
-func (n *Node) ShowHidden(v bool) *Node              { return n.Prop("show_hidden", v) }
-func (n *Node) CurrentDir(dir string) *Node          { return n.Prop("current_dir", dir) }
-func (n *Node) NavUp(id string) *Node                { return n.Prop("nav_up", id) }
-func (n *Node) NavDown(id string) *Node              { return n.Prop("nav_down", id) }
-func (n *Node) NavLeft(id string) *Node              { return n.Prop("nav_left", id) }
-func (n *Node) NavRight(id string) *Node             { return n.Prop("nav_right", id) }
+func (n *Node) CharLimit(limit int) *Node              { return n.Prop("char_limit", limit) }
+func (n *Node) MaxLength(limit int) *Node              { return n.Prop("char_limit", limit) }
+func (n *Node) ValidationPattern(regex string) *Node   { return n.Prop("validation_pattern", regex) }
+func (n *Node) Filterable(v bool) *Node                { return n.Prop("filterable", v) }
+func (n *Node) AlwaysFilter(v bool) *Node              { return n.Prop("always_filter", v) }
+func (n *Node) Loading(v bool) *Node                   { return n.Prop("loading", v) }
+func (n *Node) EmptyText(text string) *Node            { return n.Prop("empty_text", text) }
+func (n *Node) ErrorText(text string) *Node            { return n.Prop("error_text", text) }
+func (n *Node) ListItems(items ...core.ListItem) *Node { return n.Prop("items", items) }
+func (n *Node) MultiSelect(v bool) *Node               { return n.Prop("multi_select", v) }
+func (n *Node) ItemHeight(h int) *Node                 { return n.Prop("item_height", h) }
+func (n *Node) ShowIcons(v bool) *Node                 { return n.Prop("show_icons", v) }
+func (n *Node) ShowHidden(v bool) *Node                { return n.Prop("show_hidden", v) }
+func (n *Node) CurrentDir(dir string) *Node            { return n.Prop("current_dir", dir) }
+func (n *Node) NavUp(id string) *Node                  { return n.Prop("nav_up", id) }
+func (n *Node) NavDown(id string) *Node                { return n.Prop("nav_down", id) }
+func (n *Node) NavLeft(id string) *Node                { return n.Prop("nav_left", id) }
+func (n *Node) NavRight(id string) *Node               { return n.Prop("nav_right", id) }
 
 func (n *Node) Nav(up, down, left, right string) *Node {
 	if up != "" {
@@ -606,6 +611,7 @@ func (n *Node) OnBackdropClick(action string) *Node { return n.Prop("on_backdrop
 func (n *Node) OnChange(action string) *Node        { return n.Prop("on_change", action) }
 func (n *Node) OnSubmit(action string) *Node        { return n.Prop("on_submit", action) }
 func (n *Node) OnSelect(action string) *Node        { return n.Prop("on_select", action) }
+func (n *Node) OnHighlight(action string) *Node     { return n.Prop("on_highlight", action) }
 func (n *Node) OnNavigate(action string) *Node      { return n.Prop("on_navigate", action) }
 func (n *Node) OnTimeout(action string) *Node       { return n.Prop("on_timeout", action) }
 func (n *Node) OnKey(action string) *Node           { return n.Prop("on_key", action) }
@@ -736,22 +742,39 @@ func (n *Node) OnSubmitTextErr(fn func(value string) error) *Node {
 
 func (n *Node) OnSelectFunc(fn any) *Node { return n.SetInlineAction("on_select", fn) }
 
+func (n *Node) OnHighlightFunc(fn any) *Node { return n.SetInlineAction("on_highlight", fn) }
+
+func (n *Node) OnHighlightItem(fn func(index int, value any)) *Node {
+	return n.onItem("on_highlight", fn)
+}
+
+func (n *Node) OnHighlightItemErr(fn func(index int, value any) error) *Node {
+	return n.onItemErr("on_highlight", fn)
+}
+
 func (n *Node) OnSelectItem(fn func(index int, value any)) *Node {
+	return n.onItem("on_select", fn)
+}
+
+func (n *Node) onItem(action string, fn func(index int, value any)) *Node {
 	if fn == nil {
 		return n
 	}
-	return n.SetInlineAction("on_select", func(payload map[string]any) error {
-		idx, val := core.ExtractPayloadIndexAndValue(payload)
-		fn(idx, val)
+	return n.onItemErr(action, func(index int, value any) error {
+		fn(index, value)
 		return nil
 	})
 }
 
 func (n *Node) OnSelectItemErr(fn func(index int, value any) error) *Node {
+	return n.onItemErr("on_select", fn)
+}
+
+func (n *Node) onItemErr(action string, fn func(index int, value any) error) *Node {
 	if fn == nil {
 		return n
 	}
-	return n.SetInlineAction("on_select", func(payload map[string]any) error {
+	return n.SetInlineAction(action, func(payload map[string]any) error {
 		idx, val := core.ExtractPayloadIndexAndValue(payload)
 		return fn(idx, val)
 	})

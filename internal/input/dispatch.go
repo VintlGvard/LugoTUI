@@ -4,7 +4,6 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
-	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -228,12 +227,4 @@ func EventArrowDir(e *tcell.EventKey) string {
 	default:
 		return ""
 	}
-}
-
-func IsCollectionEditing(ctx *widgets.Context, n *widgets.Node) bool {
-	if n == nil || !collections.IsCollection(n) {
-		return false
-	}
-	s := ctx.State[n.ID]
-	return s != nil && s.Collection != nil && s.Collection.Editing
 }

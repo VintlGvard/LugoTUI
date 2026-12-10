@@ -129,6 +129,10 @@ func List(items ...string) *Node {
 	return widgets.List(items...)
 }
 
+func RichList(items ...ListItem) *Node {
+	return widgets.RichList(items...)
+}
+
 func Table(columns []TableColumn, rows [][]string) *Node {
 	return widgets.Table(columns, rows)
 }

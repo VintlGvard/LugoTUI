@@ -1,13 +1,11 @@
 package collections
 
 import (
-	"fmt"
 	"path"
 	"path/filepath"
 	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
-	"github.com/VintlGvard/LugoTUI/internal/text"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
@@ -20,29 +18,23 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		return true, nil
 	}
 	s, c := State(ctx, n)
+	if n.Type == "list" {
+		return handleListKey(ctx, n, s, c, e)
+	}
 	items := Items(ctx, n, c)
 	body := Body(n, widgets.ContentRect(n))
 	page := VisiblePage(n, body, Stride(n, items))
-	if c.Editing && (n.Type == "list" || n.Type == "filepicker") {
+	if c.Editing && n.Type == "filepicker" {
 		old := c.Query
-		switch e.Key() {
-		case tcell.KeyEscape, tcell.KeyEnter:
+		if e.Key() == tcell.KeyEscape || e.Key() == tcell.KeyEnter {
 			c.Editing = false
-		case tcell.KeyCtrlU:
-			c.Query = ""
-		case tcell.KeyBackspace, tcell.KeyBackspace2:
-			g := text.Graphemes(c.Query)
-			if len(g) > 0 {
-				c.Query = strings.Join(g[:len(g)-1], "")
-			}
-		case tcell.KeyRune:
-			if len(c.Query)+len(string(e.Rune())) > core.MaxText {
-				return true, fmt.Errorf("query exceeds 1 MiB")
-			}
-			c.Query += string(e.Rune())
-		default:
 			return true, nil
 		}
+		next, err := editFilterQuery(old, e)
+		if err != nil {
+			return true, err
+		}
+		c.Query = next
 		if old != c.Query {
 			oldSelected, oldScroll := s.Selected, s.Scroll
 			s.Selected = 0
@@ -59,7 +51,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		}
 		return true, nil
 	}
-	if (n.Type == "list" || n.Type == "filepicker") && e.Key() == tcell.KeyRune && e.Rune() == '/' {
+	if n.Type == "filepicker" && e.Key() == tcell.KeyRune && e.Rune() == '/' {
 		c.Editing = true
 		return true, nil
 	}
@@ -259,6 +251,9 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 		return true, nil
 	}
 	s, c := State(ctx, n)
+	if n.Type == "list" {
+		return handleListMouse(ctx, n, s, c, e)
+	}
 	x, y := e.Position()
 	body := Body(n, widgets.ContentRect(n))
 	buttons := e.Buttons()
