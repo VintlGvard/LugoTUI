@@ -65,6 +65,7 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	liveInAction := r.inAction
 	liveInRender := r.inRender
 	liveObserverDepth := r.observerDepth
+	liveNestedTxnErr := r.nestedTxnErr
 	liveAllowHostActions := r.AllowHostActions
 	liveViewFunc := r.ViewFunc
 	liveRequestPasteFn := r.RequestPasteFn
@@ -88,6 +89,7 @@ func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
 	r.inAction = liveInAction
 	r.inRender = liveInRender
 	r.observerDepth = liveObserverDepth
+	r.nestedTxnErr = liveNestedTxnErr
 	r.AllowHostActions = liveAllowHostActions
 	r.ViewFunc = liveViewFunc
 	r.RequestPasteFn = liveRequestPasteFn
@@ -666,7 +668,27 @@ func (r *Runtime) Action(name string, event map[string]any) error {
 	})
 }
 
-func (r *Runtime) executeAction(name string, event map[string]any) error {
+func (r *Runtime) Batch(fn func() error) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
+	if fn == nil {
+		return nil
+	}
+	if r.inAction {
+		err := fn()
+		if err != nil && !errors.Is(err, ErrQuit) && r.nestedTxnErr == nil {
+			r.nestedTxnErr = err
+		}
+		return err
+	}
+	return r.transact(fn)
+}
+
+func (r *Runtime) transact(body func() error) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -679,12 +701,6 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
 	}
-	if name == "" {
-		return nil
-	}
-	if !r.hasAction(name) {
-		return fmt.Errorf("unknown action %s", name)
-	}
 	snap, err := r.takeSnapshot()
 	if err != nil {
 		return err
@@ -693,36 +709,26 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	r.stagedFocus = nil
 	r.stagedEffects = nil
 	r.stagedClipboard = nil
+	r.nestedTxnErr = nil
 	r.inAction = true
 	committed := false
 	defer func() {
 		r.inAction = false
+		r.nestedTxnErr = nil
 		if !committed {
 			r.restoreSnapshot(snap)
 		}
 	}()
-	ranAny := false
-	if r.hasLuaAction(name) {
-		if e := scriptlua.CallAction(r.L, r.actions, name, event); e != nil {
-			return e
-		}
-		ranAny = true
-	}
 	quitRequested := false
-	if !ranAny && r.hasGoAction(name) {
-		if e := r.GoActions[name](r, event); e != nil {
-			if errors.Is(e, ErrQuit) {
-				quitRequested = true
-			} else {
-				return e
-			}
-		}
-		ranAny = true
-	}
-	if !ranAny && r.AllowHostActions {
-		if err := r.EnqueueEvent(name, event); err != nil {
+	if err := body(); err != nil {
+		if errors.Is(err, ErrQuit) {
+			quitRequested = true
+		} else {
 			return err
 		}
+	}
+	if r.nestedTxnErr != nil {
+		return r.nestedTxnErr
 	}
 	if e := core.ValidateModel(r.Data); e != nil {
 		return e
@@ -731,6 +737,7 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 		return e
 	}
 	if r.ViewFunc != nil {
+		r.syncBoundWidgets()
 		if e := r.reconcileRoot(r.renderViewFunc()); e != nil {
 			return e
 		}
@@ -745,6 +752,7 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	r.stagedClipboard = nil
 	committed = true
 	r.inAction = false
+	r.nestedTxnErr = nil
 	var effectErr error
 	if clipboardText != nil {
 		if err := r.ClipboardAdapter().Write(*clipboardText); err != nil {
@@ -761,6 +769,36 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 		return ErrQuit
 	}
 	return effectErr
+}
+
+func (r *Runtime) executeAction(name string, event map[string]any) error {
+	if r.isClosed() {
+		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
+	if r.inAction {
+		return errors.New("nested action is not allowed")
+	}
+	if name == "" {
+		return nil
+	}
+	if !r.hasAction(name) {
+		return fmt.Errorf("unknown action %s", name)
+	}
+	return r.transact(func() error {
+		if r.hasLuaAction(name) {
+			return scriptlua.CallAction(r.L, r.actions, name, event)
+		}
+		if r.hasGoAction(name) {
+			return r.GoActions[name](r, event)
+		}
+		if r.AllowHostActions {
+			return r.EnqueueEvent(name, event)
+		}
+		return nil
+	})
 }
 
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {

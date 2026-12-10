@@ -109,6 +109,7 @@ type Runtime struct {
 	inAction                                  bool
 	inRender                                  bool
 	observerDepth                             int
+	nestedTxnErr                              error
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
 	inlineActionKeys                          map[string]struct{}
 	AllowHostActions                          bool

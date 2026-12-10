@@ -198,6 +198,10 @@ func (r *Runtime) Update(patch map[string]any) error {
 	return r.runtime.Update(patch)
 }
 
+func (r *Runtime) Batch(fn func() error) error {
+	return r.runtime.Batch(fn)
+}
+
 func (r *Runtime) String(key string, fallback ...string) string {
 	return r.runtime.String(key, fallback...)
 }

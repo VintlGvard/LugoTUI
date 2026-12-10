@@ -22,6 +22,7 @@ var (
 	ErrCallFromOwner        = runner.ErrCallFromOwner
 	ErrNoProgram            = runner.ErrNoProgram
 	ErrMutationDuringRender = runtime.ErrMutationDuringRender
+	ErrObserverReentry      = runtime.ErrObserverReentry
 )
 
 type Node = widgets.Node

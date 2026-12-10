@@ -303,6 +303,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"inAction":         true,
 		"inRender":         true,
 		"observerDepth":    true,
+		"nestedTxnErr":     true,
 		"AllowHostActions": true,
 		"ViewFunc":         true,
 		"RequestPasteFn":   true,
