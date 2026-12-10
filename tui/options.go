@@ -293,7 +293,7 @@ func applyOptionsToRuntime(rt *Runtime, o Options) {
 	}
 }
 
-func toRunnerOptions(options Options, control <-chan runner.ControlMsg) runner.Options {
+func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWake <-chan struct{}) runner.Options {
 	var wrapped *Runtime
 	wrapRuntime := func(r *runtime.Runtime) *Runtime {
 		if wrapped == nil || wrapped.runtime != r {
@@ -330,6 +330,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg) runner.O
 		Clock:                options.Clock,
 		KeyBindings:          options.KeyBindings,
 		Control:              control,
+		RenderWake:           renderWake,
 	}
 	if len(options.Actions) > 0 {
 		opts.GoActions = wrapGoActions(options.Actions, wrapRuntime)
@@ -378,5 +379,5 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg) runner.O
 func Run(args []string) error { return runner.Run(args) }
 
 func RunOptions(options Options) error {
-	return runner.RunOptions(toRunnerOptions(options, nil))
+	return runner.RunOptions(toRunnerOptions(options, nil, nil))
 }

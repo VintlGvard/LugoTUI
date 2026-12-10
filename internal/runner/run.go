@@ -100,6 +100,7 @@ type Options struct {
 	Clock                core.Clock
 	KeyBindings          []core.KeyBinding
 	Control              <-chan ControlMsg
+	RenderWake           <-chan struct{}
 	OnReady              func(*runtime.Runtime)
 }
 
@@ -715,6 +716,18 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		}
 		return false, immediate, coalesced, ctrlErr
 	}
+	scheduleCoalescedDraw := func() bool {
+		elapsed := time.Since(lastDraw)
+		if elapsed >= tickInterval {
+			return true
+		}
+		pendingDraw = true
+		if drawTimer == nil {
+			drawTimer = time.NewTimer(tickInterval - elapsed)
+			drawTicks = drawTimer.C
+		}
+		return false
+	}
 	for {
 		if r.NeedsTick() {
 			if ticker == nil {
@@ -765,6 +778,10 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				redraw = true
 			}
 		case <-pending:
+		case <-options.RenderWake:
+			if scheduleCoalescedDraw() {
+				redraw = true
+			}
 		case res := <-pasteCh:
 			if res.seq == pasteSeq {
 				if pasteCancel != nil {
@@ -818,15 +835,8 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			if immediate {
 				redraw = true
 			} else if coalesced {
-				elapsed := time.Since(lastDraw)
-				if elapsed >= tickInterval {
+				if scheduleCoalescedDraw() {
 					redraw = true
-				} else {
-					pendingDraw = true
-					if drawTimer == nil {
-						drawTimer = time.NewTimer(tickInterval - elapsed)
-						drawTicks = drawTimer.C
-					}
 				}
 			}
 		case request := <-requests:

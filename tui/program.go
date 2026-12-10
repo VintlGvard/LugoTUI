@@ -16,11 +16,12 @@ const (
 )
 
 type Program struct {
-	options Options
-	control chan runner.ControlMsg
-	done    chan struct{}
-	once    sync.Once
-	state   atomic.Int32
+	options    Options
+	control    chan runner.ControlMsg
+	renderWake chan struct{}
+	done       chan struct{}
+	once       sync.Once
+	state      atomic.Int32
 }
 
 func NewProgram(opts ...Option) *Program {
@@ -31,9 +32,10 @@ func NewProgram(opts ...Option) *Program {
 		}
 	}
 	return &Program{
-		options: o,
-		control: make(chan runner.ControlMsg, 32),
-		done:    make(chan struct{}),
+		options:    o,
+		control:    make(chan runner.ControlMsg, 32),
+		renderWake: make(chan struct{}, 1),
+		done:       make(chan struct{}),
 	}
 }
 
@@ -45,7 +47,7 @@ func (p *Program) Run() error {
 		p.state.Store(programStopped)
 		p.once.Do(func() { close(p.done) })
 	}()
-	return runner.RunOptions(toRunnerOptions(p.options, p.control))
+	return runner.RunOptions(toRunnerOptions(p.options, p.control, p.renderWake))
 }
 
 func (p *Program) sendControl(ctx context.Context, msg runner.ControlMsg) error {
@@ -140,7 +142,19 @@ func (p *Program) PostReload() error {
 }
 
 func (p *Program) RequestRender() error {
-	return p.postControl(runner.ControlMsg{Kind: runner.ControlRender})
+	select {
+	case <-p.done:
+		return errors.New("program stopped")
+	default:
+	}
+	select {
+	case <-p.done:
+		return errors.New("program stopped")
+	case p.renderWake <- struct{}{}:
+		return nil
+	default:
+		return nil
+	}
 }
 
 func (p *Program) EnterAltScreen() error {
