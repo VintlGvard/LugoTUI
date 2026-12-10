@@ -173,18 +173,20 @@ func (r *Runtime) inspectNodeFeatures(n *widgets.Node) {
 	r.hasAnchors = r.hasAnchors || f.anchors
 	r.hasCursorAnchors = r.hasCursorAnchors || f.cursorAnchors
 	r.hasVirtualLists = r.hasVirtualLists || f.virtualLists
+	r.hasTabs = r.hasTabs || f.tabs
 	r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || f.autoFocus
 	r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents || f.focusEvents
 }
 
 type treeFeatures struct {
 	anchors, cursorAnchors, autoFocus, focusEvents bool
-	virtualLists                                   bool
+	virtualLists, tabs                             bool
 }
 
 func featuresOf(n *widgets.Node) treeFeatures {
 	f := treeFeatures{
 		virtualLists: n.Type == "virtual_list",
+		tabs:         n.Type == "tabs",
 		autoFocus:    widgets.Flag(n, "auto_focus"),
 		focusEvents:  widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != "",
 	}
@@ -200,6 +202,7 @@ func (r *Runtime) validateActions() error {
 	r.focusLifecycle.hasAuto = false
 	r.focusLifecycle.hasEvents = false
 	r.hasAnchors, r.hasCursorAnchors, r.hasVirtualLists = false, false, false
+	r.hasTabs = false
 	for n := range widgets.Ordered(r.Root) {
 		if !widgets.HasAnchor(n) {
 			n.Cache.AnchorUnresolved = false
@@ -324,7 +327,7 @@ func (r *Runtime) commitReconciled(candidate Runtime, prev *Runtime, reuse bool)
 	if err := core.ValidateModel(candidate.Data); err != nil {
 		return err
 	}
-	if reuse && candidate.hasAnchors && candidate.layoutSizeKnown && !candidate.inAction {
+	if reuse && candidate.needsFocusLayout() && candidate.layoutSizeKnown && !candidate.inAction {
 		candidate.reconcilePreviewFocus(prev, nil)
 	} else {
 		candidate.reconcileTreeFocus(prev)

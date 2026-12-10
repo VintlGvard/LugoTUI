@@ -301,7 +301,7 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 	if edit.index.textBytes > core.MaxText || !candidate.validateEditedFeatures(r) {
 		return false
 	}
-	if candidate.hasAnchors && candidate.layoutSizeKnown && (!candidate.inAction || candidate.focusLifecycle.hasAuto) {
+	if candidate.needsFocusLayout() && candidate.layoutSizeKnown && (!candidate.inAction || candidate.focusLifecycle.hasAuto) {
 		return false
 	}
 	for id, n := range candidate.Nodes {
@@ -327,7 +327,7 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 		return false
 	}
 	candidate.treeIndex = &edit.index
-	if !candidate.hasAnchors || !candidate.layoutSizeKnown {
+	if !candidate.needsFocusLayout() || !candidate.layoutSizeKnown {
 		candidate.reconcileTreeFocus(r)
 	}
 	candidate.layoutValid = false
@@ -338,8 +338,9 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 }
 
 func (r *Runtime) validateEditedFeatures(previous *Runtime) bool {
-	if previous.hasAnchors || previous.hasVirtualLists || previous.focusLifecycle.hasAuto || previous.focusLifecycle.hasEvents {
+	if previous.needsFocusLayout() || previous.hasVirtualLists || previous.focusLifecycle.hasAuto || previous.focusLifecycle.hasEvents {
 		r.hasAnchors, r.hasCursorAnchors, r.hasVirtualLists = false, false, false
+		r.hasTabs = false
 		r.focusLifecycle.hasAuto, r.focusLifecycle.hasEvents = false, false
 		for node := range widgets.Ordered(r.Root) {
 			r.inspectNodeFeatures(node)

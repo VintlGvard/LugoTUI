@@ -90,6 +90,10 @@ func (m measurePass) placeWithViewport(n *widgets.Node, r, clip, viewport core.R
 		return
 	}
 	childClip := inner.Intersect(n.Clip)
+	if n.Type == "tabs" {
+		m.placeTabs(n, inner, childClip, viewport)
+		return
+	}
 	row := widgets.Str(n, "direction", n.Type) == "row"
 	main, cross := inner.H, inner.W
 	if row {

@@ -67,6 +67,10 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		grid := m.measureGrid(n, trackChildren(n), -1, -1)
 		return float64(grid.width + insets.Horizontal()), float64(grid.height + insets.Vertical())
 	}
+	if n.Type == "tabs" {
+		w, h := m.measureTabs(n, intrinsicWidth)
+		return w + float64(insets.Horizontal()), h + float64(insets.Vertical())
+	}
 	def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 	if def.Measure != nil {
 		w, h := def.Measure(n)
@@ -151,6 +155,10 @@ func (m measurePass) calculateHeight(n *widgets.Node, width int) float64 {
 	if n.Type == "grid" {
 		grid := m.measureGrid(n, trackChildren(n), inner, -1)
 		return float64(grid.height + insets.Vertical())
+	}
+	if n.Type == "tabs" {
+		_, h := m.measureTabs(n, inner)
+		return h + float64(insets.Vertical())
 	}
 	if wrapsFlex(n) {
 		return m.wrapFlex(n, trackChildren(n), core.Rect{W: inner, H: -1}, nil) + float64(insets.Vertical())

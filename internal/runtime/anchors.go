@@ -7,8 +7,10 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
 
+func (r *Runtime) needsFocusLayout() bool { return r.hasAnchors || r.hasTabs }
+
 func (r *Runtime) LayoutAnchors(w, h int) bool {
-	if !r.hasAnchors || r.inAction || r.inRender {
+	if !r.needsFocusLayout() || r.inAction || r.inRender {
 		return false
 	}
 	w, h = r.effectiveViewport(w, h)
@@ -22,7 +24,7 @@ func (r *Runtime) LayoutAnchors(w, h int) bool {
 }
 
 func (r *Runtime) refreshAnchors() {
-	if !r.hasAnchors || !r.layoutSizeKnown {
+	if !r.needsFocusLayout() || !r.layoutSizeKnown {
 		return
 	}
 	if !r.layoutValid || r.lastLayoutRev != r.Revision || r.lastScrollDigest != r.scrollDigest() {
@@ -31,7 +33,7 @@ func (r *Runtime) refreshAnchors() {
 }
 
 func (r *Runtime) finalizeFocus(intent *focusIntent, previousTree *Runtime) (error, error) {
-	if !r.hasAnchors || !r.layoutSizeKnown {
+	if !r.needsFocusLayout() || !r.layoutSizeKnown {
 		if previousTree != nil {
 			r.reconcileFocusMounts(previousTree)
 		}

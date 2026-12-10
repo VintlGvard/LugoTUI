@@ -15,6 +15,7 @@ type Instance struct {
 	ScrollExtentX       int
 	Scrollbar           bool
 	AnchorUnresolved    bool
+	PaneInactive        bool
 	PopupFilter         bool
 	PopupOwner          string
 	CustomCursorX       int

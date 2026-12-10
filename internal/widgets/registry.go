@@ -136,6 +136,10 @@ var defaultRegistry = func() *Registry {
 			def.PaintState = paintSelect
 			def.Handle = handleSelect
 			def.Activate = activateSelect
+		case "tabs":
+			def.PaintState = paintTabs
+			def.Handle = handleTabs
+			def.Pointer = pointerTabs
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"

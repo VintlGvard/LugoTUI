@@ -245,6 +245,7 @@ func (t *memoTree) validate(r *Runtime, root *memoEntry, previous memoCache) err
 	}
 	r.hasAnchors, r.hasCursorAnchors = features.anchors, features.cursorAnchors
 	r.hasVirtualLists = features.virtualLists
+	r.hasTabs = features.tabs
 	r.focusLifecycle.hasAuto, r.focusLifecycle.hasEvents = features.autoFocus, features.focusEvents
 	return r.validateKeymapActions()
 }
@@ -252,6 +253,7 @@ func (t *memoTree) validate(r *Runtime, root *memoEntry, previous memoCache) err
 func (f *treeFeatures) merge(other treeFeatures) {
 	f.anchors = f.anchors || other.anchors
 	f.virtualLists = f.virtualLists || other.virtualLists
+	f.tabs = f.tabs || other.tabs
 	f.cursorAnchors = f.cursorAnchors || other.cursorAnchors
 	f.autoFocus = f.autoFocus || other.autoFocus
 	f.focusEvents = f.focusEvents || other.focusEvents

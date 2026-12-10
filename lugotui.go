@@ -263,6 +263,8 @@ var (
 	Switch           = tui.Switch
 	RadioGroup       = tui.RadioGroup
 	Select           = tui.Select
+	Tabs             = tui.Tabs
+	Tab              = tui.Tab
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List

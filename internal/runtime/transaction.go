@@ -909,7 +909,7 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	}
 	r.stagedScroll = nil
 	var previousTree *Runtime
-	previewMemo := len(memo.entries) != 0 && r.hasAnchors && r.layoutSizeKnown
+	previewMemo := len(memo.entries) != 0 && r.needsFocusLayout() && r.layoutSizeKnown
 	if r.Root != snap.rt.Root || previewMemo {
 		previousTree = &snap.rt
 	}
@@ -936,7 +936,7 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil
-	if r.hasAnchors && r.layoutSizeKnown {
+	if r.needsFocusLayout() && r.layoutSizeKnown {
 		r.refreshAnchors()
 		if !previewMemo && previousTree != nil && intent == nil {
 			r.reconcileFocusMounts(previousTree)

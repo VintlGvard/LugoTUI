@@ -13,6 +13,8 @@ func ControlProperty(n *Node) string {
 		return "checked"
 	case "radio_group", "select":
 		return "value"
+	case "tabs":
+		return "active"
 	default:
 		return ""
 	}
@@ -42,11 +44,15 @@ func ReconcileControl(n *Node, prop string, s *state.WidgetState) *state.WidgetS
 }
 
 func (c *Context) ControlValue(n *Node, prop string) any {
+	return ResolveControlValue(n, prop, c.Data, c.State[n.ID])
+}
+
+func ResolveControlValue(n *Node, prop string, data map[string]any, s *state.WidgetState) any {
 	if key := Str(n, "bind", ""); key != "" {
-		if value, ok := c.Data[key]; ok {
+		if value, ok := data[key]; ok {
 			return value
 		}
-	} else if s := c.State[n.ID]; s != nil && s.Primitive != nil {
+	} else if s != nil && s.Primitive != nil {
 		if v := s.Primitive.Control; v != nil && v.Property == prop && state.EqualValue(v.Declared, n.Props[prop]) {
 			return v.Value
 		}

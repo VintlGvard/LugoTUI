@@ -83,7 +83,7 @@ func Flag(n *Node, key string) bool {
 }
 
 func Focusable(n *Node) bool {
-	if n == nil || n.Cache.AnchorUnresolved {
+	if n == nil || n.Cache.AnchorUnresolved || n.Cache.PaneInactive {
 		return false
 	}
 	return core.IsFocusableKind(n.Type, n.Props, n.RawKey != nil, n.PasteFn != nil)

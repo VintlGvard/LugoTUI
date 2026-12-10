@@ -307,6 +307,10 @@ Space, Enter and a primary click toggle the value. Disabled controls do not acce
 
 `Select("plan", ChoiceOption{Value: "basic", Label: "Basic"}, ...).Filterable(true)` and `ui.select {id="plan", bind="plan", options={"basic", "pro"}, filterable=true}` share the same value and option model as RadioGroup. Enter, Space, Down or a click opens an anchored List outside the parent's clip. When filterable, type directly to search. Up/Down skips disabled options, and Enter or a click chooses an enabled option. Escape and outside clicks dismiss without changing the value. The trigger regains focus; the popup flips and clamps at the terminal edge. `on_change` receives `{id, value}` only when the value changes. A rejected action leaves the old value and the popup open. Missing, invalid and disabled values display the placeholder instead of rewriting model state.
 
+### Tabs
+
+Use `Tabs(Tab("notes", "Notes", ...), Tab("status", "Status", ...)).Active("notes")`. In Lua, use `ui.tabs {id="tabs", active="notes", ui.box {id="notes", label="Notes", ...}, ui.box {id="status", label="Status", ...}}`. A pane's ID is its stable value, and `label` defaults to the ID. Left/Right changes the active pane; use Up/Down with `Axis("vertical")` / `axis="vertical"`. The header follows the selected tab when it overflows. Clicks, Home and End are supported; disabled panes cannot be opened. Missing or disabled values fall back to the first enabled pane without changing the model. `Bind` / `bind` optionally keeps the active ID in the model. User changes send `{id, value}` to `on_change` transactionally. Inactive panes retain widget state but do not paint, receive input or own overlays. Tab from the header enters the active panel; when a model update hides the focused content, focus falls back within the visible scope.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

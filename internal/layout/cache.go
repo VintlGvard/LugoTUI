@@ -14,13 +14,17 @@ func InvalidateMeasure(n *widgets.Node) {
 
 func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*state.WidgetState) bool {
 	textChanged := false
-	var bindText func(*widgets.Node)
-	bindText = func(n *widgets.Node) {
+	var bindText func(*widgets.Node, bool)
+	bindText = func(n *widgets.Node, inactivePane bool) {
 		if n == nil {
 			return
 		}
 		var bound string
 		var isBound bool
+		if n.Cache.PaneInactive != inactivePane {
+			n.Cache.PaneInactive = inactivePane
+			textChanged = true
+		}
 		if n.Type == "text" || n.Type == "button" || n.Type == "viewport" {
 			if key := widgets.Str(n, "bind", ""); key != "" {
 				bound, isBound = data[key].(string)
@@ -35,11 +39,18 @@ func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*
 			n.Cache.LayoutText, n.Cache.LayoutBound, n.Cache.LastPropText = bound, isBound, curText
 			textChanged = true
 		}
+		if n.Type == "tabs" {
+			active := widgets.TabIndex(n, widgets.ResolveControlValue(n, "active", data, states[n.ID]))
+			for i, child := range n.Children {
+				bindText(child, i != active)
+			}
+			return
+		}
 		for _, child := range n.Children {
-			bindText(child)
+			bindText(child, false)
 		}
 	}
-	bindText(root)
+	bindText(root, false)
 	return textChanged
 }
 

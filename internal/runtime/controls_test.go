@@ -3,6 +3,7 @@ package runtime
 import (
 	"testing"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
@@ -51,6 +52,38 @@ func TestSelectRejectsMutationOfGeneratedList(t *testing.T) {
 	}
 	if err := r.Replace(id, widgets.Text("replacement")); err == nil || !widgets.IsSelectPopup(r.Root.Children[0]) {
 		t.Fatalf("replace changed the popup: %v", err)
+	}
+}
+
+func TestTabsHideAnchoredPopupAndRetainPaneIdentity(t *testing.T) {
+	r, err := LoadNode(widgets.Tabs(
+		widgets.Tab("first", "First", widgets.Select("", core.ChoiceOption{Value: "choice"}).SetID("picker")),
+		widgets.Tab("second", "Second", widgets.Text("Body")),
+	).Bind("current").Active("first").SetID("tabs"), nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.Close)
+	if err := r.Layout(30, 8); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetFocus("picker"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Key(tcell.NewEventKey(tcell.KeyEnter, 0, 0)); err != nil || r.modalID == "" {
+		t.Fatalf("popup not activated: %v", err)
+	}
+	if err := r.Set("current", "second"); err != nil {
+		t.Fatal(err)
+	}
+	if r.modalID != "" || r.Focus != "tabs" || r.Nodes["first"].Rect.W != 0 {
+		t.Fatalf("inactive pane owns the scope: focus=%q, modal=%q", r.Focus, r.modalID)
+	}
+	if err := r.Patch("second", map[string]any{"disabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	if !widgets.Hidden(r.Nodes["second"]) || widgets.Hidden(r.Nodes["first"]) || r.Data["current"] != "second" {
+		t.Fatal("disabled declaration did not invalidate the cached choice")
 	}
 }
 

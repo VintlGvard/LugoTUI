@@ -115,6 +115,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
 	{Type: "switch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change"}},
+	{Type: "tabs", Category: "container", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "active", "bind", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "sortable", "sort_column", "sort_desc", "multi_select", "empty_text", "on_select", "on_change"}},
 	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
 	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "editor_spans", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
@@ -244,7 +245,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if _, err := ParseChoiceOptions(v); err != nil {
 			return err
 		}
-	case "value", "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
+	case "active", "value", "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
 		s, ok := v.(string)
 		if !ok {
 			return fmt.Errorf("%s must be string", k)

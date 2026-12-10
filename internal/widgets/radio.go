@@ -17,6 +17,7 @@ type optionLayout struct {
 	widths  []int
 	width   int
 	total   int
+	first   int
 }
 
 func choiceOptions(n *Node) *optionLayout {
@@ -24,11 +25,20 @@ func choiceOptions(n *Node) *optionLayout {
 		return cached
 	}
 	options, _ := core.ParseChoiceOptions(n.Props["options"])
+	p := buildOptionLayout(options)
+	n.Cache.LinesCacheData = p
+	return p
+}
+
+func buildOptionLayout(options []core.ChoiceOption) *optionLayout {
 	p := &optionLayout{
 		options: options, indices: make(map[string]int, len(options)),
-		starts: make([]int, len(options)), widths: make([]int, len(options)),
+		starts: make([]int, len(options)), widths: make([]int, len(options)), first: -1,
 	}
 	for i, option := range options {
+		if !option.Disabled && p.first == -1 {
+			p.first = i
+		}
 		w := text.TextWidth(option.Label) + 4
 		p.indices[option.Value] = i
 		p.starts[i], p.widths[i] = p.total, w
@@ -36,7 +46,6 @@ func choiceOptions(n *Node) *optionLayout {
 		p.total += w + 1
 	}
 	p.total = max(0, p.total-1)
-	n.Cache.LinesCacheData = p
 	return p
 }
 
@@ -84,17 +93,20 @@ func chooseOption(ctx *Context, n *Node, p *optionLayout, index int) error {
 	if index < 0 || index >= len(p.options) || p.options[index].Disabled || ctx.ChangeControl == nil || !Focusable(n) {
 		return nil
 	}
-	value := p.options[index].Value
-	if ctx.ControlValue(n, "value") == value {
+	value, prop := p.options[index].Value, ControlProperty(n)
+	if ctx.ControlValue(n, prop) == value {
 		return nil
 	}
-	return ctx.ChangeControl(n, "value", value)
+	return ctx.ChangeControl(n, prop, value)
 }
 
 func handleRadio(ctx *Context, n *Node, e *tcell.EventKey) (bool, error) {
-	vertical := Str(n, "axis", "") == "vertical"
 	p := choiceOptions(n)
-	selected := p.index(ctx.ControlValue(n, "value"))
+	return handleOptionKey(ctx, n, e, p, p.index(ctx.ControlValue(n, "value")))
+}
+
+func handleOptionKey(ctx *Context, n *Node, e *tcell.EventKey, p *optionLayout, selected int) (bool, error) {
+	vertical := Str(n, "axis", "") == "vertical"
 	var index int
 	switch {
 	case e.Key() == tcell.KeyHome || activationKey(e) && selected < 0:
@@ -130,19 +142,21 @@ func pointerRadio(ctx *Context, n *Node, ev core.MouseEvent) (bool, error) {
 	if ev.Action != core.MousePress || ev.Button != core.MouseLeft {
 		return false, nil
 	}
-	cr := ContentRect(n)
-	if ev.LocalX < 0 || ev.LocalY < 0 || ev.LocalX >= cr.W || ev.LocalY >= cr.H {
-		return true, nil
-	}
 	p := choiceOptions(n)
-	selected := p.index(ctx.ControlValue(n, "value"))
-	if Str(n, "axis", "") == "vertical" {
-		return true, chooseOption(ctx, n, p, ev.LocalY+radioOffset(p, selected, cr.H, true))
-	}
-	if ev.LocalY != 0 {
+	return pointerOption(ctx, n, p, p.index(ctx.ControlValue(n, "value")), ContentRect(n), ev.LocalX, ev.LocalY)
+}
+
+func pointerOption(ctx *Context, n *Node, p *optionLayout, selected int, cr core.Rect, x, y int) (bool, error) {
+	if x < 0 || y < 0 || x >= cr.W || y >= cr.H {
 		return true, nil
 	}
-	x := ev.LocalX + radioOffset(p, selected, cr.W, false)
+	if Str(n, "axis", "") == "vertical" {
+		return true, chooseOption(ctx, n, p, y+radioOffset(p, selected, cr.H, true))
+	}
+	if y != 0 {
+		return true, nil
+	}
+	x += radioOffset(p, selected, cr.W, false)
 	i := sort.Search(len(p.starts), func(i int) bool { return p.starts[i]+p.widths[i] > x })
 	if i >= len(p.starts) || x < p.starts[i] {
 		return true, nil
@@ -157,6 +171,14 @@ func paintRadio(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, 
 		return
 	}
 	selected := p.index(ctx.ControlValue(n, "value"))
+	paintOptions(screen, n, p, selected, st, cr, clip, "( ) ", "(*) ")
+}
+
+func paintOptions(screen tcell.Screen, n *Node, p *optionLayout, selected int, st tcell.Style, cr, clip core.Rect, marker, activeMarker string) {
+	clip = cr.Intersect(clip)
+	if clip.W <= 0 || clip.H <= 0 {
+		return
+	}
 	vertical := Str(n, "axis", "") == "vertical"
 	off, first, limit := radioOffset(p, selected, cr.W, false), 0, len(p.options)
 	if vertical {
@@ -173,9 +195,9 @@ func paintRadio(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, 
 		if vertical {
 			x, y = cr.X, cr.Y+i-off
 		}
-		style, mark := st, "( ) "
+		style, mark := st, marker
 		if i == selected {
-			mark = "(*) "
+			mark = activeMarker
 		}
 		if option.Disabled || disabled {
 			style = style.Dim(true)

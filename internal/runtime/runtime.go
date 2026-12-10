@@ -138,6 +138,7 @@ type Runtime struct {
 	devDiagnostic                             string
 	anchorDiagnostic                          string
 	hasAnchors, hasCursorAnchors              bool
+	hasTabs                                   bool
 	hasVirtualLists                           bool
 	layoutSizeKnown                           bool
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
@@ -688,7 +689,7 @@ func (r *Runtime) Layout(w, h int) error {
 	}
 	r.screenSize = viewportSize{max(0, w), max(0, h), true}
 	r.placeLayout(r.layoutViewport())
-	if r.hasAnchors {
+	if r.needsFocusLayout() {
 		r.ReconcileFocus()
 	}
 	r.prepareVirtualLists()
@@ -731,7 +732,7 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 		return
 	}
 	var before focusTracker
-	if r.hasAnchors {
+	if r.needsFocusLayout() {
 		before = r.currentFocus()
 	}
 	w, h := r.effectiveViewport(s.Size())
@@ -763,7 +764,7 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if paintedModal && len(r.focusStack) > 1 {
 		r.focusStack[len(r.focusStack)-1].GuardPainted = true
 	}
-	if r.hasAnchors && r.focusLifecycle.observed == before && r.focusLifecycle.unmounted.action == "" {
+	if r.needsFocusLayout() && r.focusLifecycle.observed == before && r.focusLifecycle.unmounted.action == "" {
 		r.focusLifecycle.observed = r.currentFocus()
 	}
 }

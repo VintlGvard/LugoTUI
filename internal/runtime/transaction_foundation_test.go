@@ -308,6 +308,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"hasAnchors":         true,
 		"hasVirtualLists":    true,
 		"hasCursorAnchors":   true,
+		"hasTabs":            true,
 		"modelRev":           true,
 		"structureRev":       true,
 	}
