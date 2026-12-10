@@ -64,6 +64,7 @@ const (
 	ControlExec
 	ControlSetMouse
 	ControlSetTitle
+	ControlSync
 )
 
 type ControlMsg struct {
@@ -829,6 +830,70 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			immediate = true
 		case ControlRender:
 			coalesced = true
+		case ControlSync:
+			for drained := 0; drained < 32; drained++ {
+				taskCh := r.TaskResults()
+				if taskCh == nil {
+					break
+				}
+				var gotTask bool
+				select {
+				case res := <-taskCh:
+					gotTask = true
+					if tErr := r.HandleTask(res); tErr != nil {
+						if errors.Is(tErr, runtime.ErrQuit) {
+							shouldQuit = true
+						} else {
+							diagnostic = tErr.Error()
+							if ctrlErr == nil {
+								ctrlErr = tErr
+							}
+						}
+					}
+					immediate = true
+				default:
+				}
+				if !gotTask {
+					break
+				}
+			}
+			if ticks != nil {
+				select {
+				case <-ticks:
+					if r.NeedsTick() {
+						before := r.AnimationRevision
+						if tErr := r.Tick(clk.Now()); tErr != nil {
+							if ctrlErr == nil {
+								ctrlErr = tErr
+							}
+						} else if before != r.AnimationRevision {
+							immediate = true
+						}
+					}
+				default:
+				}
+			}
+			if syncChordTimer() {
+				immediate = true
+			}
+			if dispatch() {
+				immediate = true
+			}
+			if options.RenderWake != nil {
+				select {
+				case <-options.RenderWake:
+					immediate = true
+				default:
+				}
+			}
+			if pendingDraw || immediate || coalesced {
+				clearDrawTimer()
+				session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
+				drawRuntime(options, screen, r, diagnostic)
+				lastDraw = clk.Now()
+				immediate = false
+				coalesced = false
+			}
 		}
 		if msg.Reply != nil {
 			msg.Reply <- ctrlErr

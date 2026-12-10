@@ -168,6 +168,8 @@ func (r *Runtime) SetAltScreen(alt bool) {
 
 func (r *Runtime) AltScreen() bool { return r.runtime.AltScreen }
 
+func (r *Runtime) Root() *Node { return copyNode(r.runtime.Root) }
+
 func (r *Runtime) WindowFocused() bool { return r.runtime.WindowFocused() }
 
 func (r *Runtime) SetMouse(enabled bool) { r.runtime.SetMouse(enabled) }

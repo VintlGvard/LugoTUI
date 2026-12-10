@@ -143,6 +143,18 @@ func (p *Program) PostReload() error {
 	return p.postControl(runner.ControlMsg{Kind: runner.ControlReload})
 }
 
+func (p *Program) Sync() error {
+	return p.SyncContext(context.Background())
+}
+
+func (p *Program) SyncContext(ctx context.Context) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSync})
+}
+
+func (p *Program) Done() <-chan struct{} {
+	return p.done
+}
+
 func (p *Program) RequestRender() error {
 	select {
 	case <-p.done:
