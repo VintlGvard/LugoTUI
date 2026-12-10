@@ -59,22 +59,26 @@ const (
 	ControlRender
 	ControlSuspend
 	ControlExec
+	ControlSetMouse
+	ControlSetTitle
 )
 
 type ControlMsg struct {
-	Kind      ControlKind
-	Action    string
-	Payload   map[string]any
-	Key       string
-	Value     any
-	ID        string
-	Props     map[string]any
-	AltScreen bool
-	SuspendFn func() error
-	ExecCmd   *exec.Cmd
-	ExecDone  func(error)
-	Ctx       context.Context
-	Reply     chan error
+	Kind         ControlKind
+	Action       string
+	Payload      map[string]any
+	Key          string
+	Value        any
+	ID           string
+	Props        map[string]any
+	AltScreen    bool
+	MouseEnabled bool
+	Title        string
+	SuspendFn    func() error
+	ExecCmd      *exec.Cmd
+	ExecDone     func(error)
+	Ctx          context.Context
+	Reply        chan error
 }
 
 type Options struct {
@@ -104,6 +108,8 @@ type Options struct {
 	AltScreen            *bool
 	Mouse                *bool
 	BracketedPaste       *bool
+	FocusEvents          *bool
+	Title                string
 	FPS                  int
 	DisablePanicRecovery bool
 	LeaderKey            string
@@ -113,6 +119,7 @@ type Options struct {
 	Control              <-chan ControlMsg
 	RenderWake           <-chan struct{}
 	OnReady              func(*runtime.Runtime)
+	OnFocus              func(*runtime.Runtime, bool) error
 }
 
 func Run(args []string) error {
@@ -463,6 +470,12 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	attachPasteHandler(r)
 	mouseEnabled := options.Mouse == nil || *options.Mouse
 	session.Start(screen, mouseEnabled, options.BracketedPaste == nil || *options.BracketedPaste, r.AltScreen)
+	session.SetFocusReporting(screen, options.FocusEvents == nil || *options.FocusEvents)
+	if options.Title != "" {
+		clean := terminal.SanitizeTitle(options.Title)
+		r.SetTitleState(clean)
+		session.SetTitle(screen, clean)
+	}
 	session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
 	if options.OnReady != nil {
 		options.OnReady(r)
@@ -607,12 +620,29 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		if len(r.Events) > 0 {
 			filtered := r.Events[:0]
 			for _, event := range r.Events {
-				if event.Action == "__alt_screen" {
+				switch event.Action {
+				case "__alt_screen":
 					if enter, ok := event.Payload.(bool); ok {
 						r.AltScreen = enter
 						r.Inline = !enter
 						r.InvalidateScreen()
 						screen.Sync()
+						altChanged = true
+					}
+					continue
+				case "__mouse_mode":
+					if enabled, ok := event.Payload.(bool); ok {
+						mouseEnabled = enabled
+						r.SetMouseState(enabled)
+						session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
+						altChanged = true
+					}
+					continue
+				case "__title":
+					if title, ok := event.Payload.(string); ok {
+						clean := terminal.SanitizeTitle(title)
+						r.SetTitleState(clean)
+						session.SetTitle(screen, clean)
 						altChanged = true
 					}
 					continue
@@ -748,6 +778,16 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			r.Inline = !msg.AltScreen
 			r.InvalidateScreen()
 			screen.Sync()
+			immediate = true
+		case ControlSetMouse:
+			mouseEnabled = msg.MouseEnabled
+			r.SetMouseState(msg.MouseEnabled)
+			session.SetMouseMode(screen, mouseEnabled, r.NeedsMouseMotion())
+			immediate = true
+		case ControlSetTitle:
+			clean := terminal.SanitizeTitle(msg.Title)
+			r.SetTitleState(clean)
+			session.SetTitle(screen, clean)
 			immediate = true
 		case ControlRender:
 			coalesced = true
@@ -1142,6 +1182,19 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 				case *tcell.EventResize:
 					r.InvalidateScreen()
 					screen.Sync()
+				case *tcell.EventFocus:
+					focused := e.Focused
+					r.SetWindowFocused(focused)
+					if options.OnFocus != nil {
+						err = options.OnFocus(r, focused)
+					}
+					act := "window_focus"
+					if !focused {
+						act = "window_blur"
+					}
+					if err == nil && r.HasAction(act) {
+						err = r.Action(act, map[string]any{"focused": focused})
+					}
 				}
 			}
 			if userAction && err == nil {

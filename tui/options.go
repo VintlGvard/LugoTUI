@@ -40,9 +40,12 @@ type Options struct {
 	AltScreen            *bool
 	Mouse                *bool
 	BracketedPaste       *bool
+	FocusEvents          *bool
+	Title                string
 	FPS                  int
 	DisablePanicRecovery bool
 	OnReady              func(*Runtime)
+	OnFocus              func(*Runtime, bool) error
 }
 
 type Option func(*Options)
@@ -245,6 +248,21 @@ func WithOnReady(fn func(*Runtime)) Option {
 	return func(o *Options) { o.OnReady = fn }
 }
 
+func WithTitle(title string) Option {
+	return func(o *Options) { o.Title = title }
+}
+
+func WithFocusEvents(enabled bool) Option {
+	return func(o *Options) {
+		v := enabled
+		o.FocusEvents = &v
+	}
+}
+
+func WithOnFocus(fn func(*Runtime, bool) error) Option {
+	return func(o *Options) { o.OnFocus = fn }
+}
+
 func WithLeader(key string, timeout time.Duration) Option {
 	return func(o *Options) {
 		o.LeaderKey = key
@@ -323,6 +341,8 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		AltScreen:            options.AltScreen,
 		Mouse:                options.Mouse,
 		BracketedPaste:       options.BracketedPaste,
+		FocusEvents:          options.FocusEvents,
+		Title:                options.Title,
 		FPS:                  options.FPS,
 		DisablePanicRecovery: options.DisablePanicRecovery,
 		LeaderKey:            options.LeaderKey,
@@ -371,6 +391,11 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 	if options.OnReady != nil {
 		opts.OnReady = func(er *runtime.Runtime) {
 			options.OnReady(wrapRuntime(er))
+		}
+	}
+	if options.OnFocus != nil {
+		opts.OnFocus = func(er *runtime.Runtime, focused bool) error {
+			return options.OnFocus(wrapRuntime(er), focused)
 		}
 	}
 	return opts

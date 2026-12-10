@@ -239,6 +239,9 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 		r.Inline = old.Inline
 		r.InlineHeight = old.InlineHeight
 		r.AltScreen = old.AltScreen
+		r.windowUnfocused = old.windowUnfocused
+		r.mouseOverride = cloneBoolPtr(old.mouseOverride)
+		r.title = old.title
 		r.GoActions = cloneGoActions(old.GoActions)
 		for k := range old.inlineActionKeys {
 			delete(r.GoActions, k)

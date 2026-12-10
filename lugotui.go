@@ -204,9 +204,13 @@ var (
 	WithFPS                       = tui.WithFPS
 	WithoutPanicRecovery          = tui.WithoutPanicRecovery
 	WithOnReady                   = tui.WithOnReady
+	WithTitle                     = tui.WithTitle
+	WithFocusEvents               = tui.WithFocusEvents
+	WithOnFocus                   = tui.WithOnFocus
 	WithLeader                    = tui.WithLeader
 	WithClock                     = tui.WithClock
 	WithKeyBindings               = tui.WithKeyBindings
+	SanitizeTitle                 = tui.SanitizeTitle
 
 	NewNode          = tui.NewNode
 	Column           = tui.Column

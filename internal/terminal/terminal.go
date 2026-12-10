@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/gdamore/tcell/v2"
@@ -354,14 +355,81 @@ func DetectCapabilitiesWithEnv(s tcell.Screen, lookup func(string) (string, bool
 const (
 	SyncOutputBegin = "\x1b[?2026h"
 	SyncOutputEnd   = "\x1b[?2026l"
+	maxTitleBytes   = 256
 )
+
+func skipEscapeSequence(s string, i int) int {
+	if i+1 >= len(s) {
+		return i + 1
+	}
+	next := s[i+1]
+	switch next {
+	case '[':
+		j := i + 2
+		for j < len(s) {
+			b := s[j]
+			if b >= 0x40 && b <= 0x7e {
+				return j + 1
+			}
+			if b < 0x20 || b > 0x3f {
+				return j
+			}
+			j++
+		}
+		return len(s)
+	case ']', 'P', 'X', '^', '_':
+		j := i + 2
+		for j < len(s) {
+			if s[j] == 0x07 {
+				return j + 1
+			}
+			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
+				return j + 2
+			}
+			j++
+		}
+		return len(s)
+	default:
+		if next >= 0x20 && next <= 0x7e {
+			return i + 2
+		}
+		return i + 1
+	}
+}
+
+func SanitizeTitle(title string) string {
+	if title == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(min(len(title), maxTitleBytes))
+	for i := 0; i < len(title); {
+		if title[i] == 0x1b {
+			i = skipEscapeSequence(title, i)
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(title[i:])
+		i += size
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) || r == utf8.RuneError {
+			continue
+		}
+		rw := utf8.RuneLen(r)
+		if rw <= 0 || b.Len()+rw > maxTitleBytes {
+			break
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
 
 type SessionLedger struct {
 	AltScreen          bool
 	MouseEnabled       bool
 	MouseMotionEnabled bool
 	PasteEnabled       bool
+	FocusEnabled       bool
 	SyncOutputEnabled  bool
+	Title              string
 	Restored           bool
 	RestoreCalls       int
 }
@@ -377,6 +445,31 @@ func (l *SessionLedger) Start(s tcell.Screen, mouse, paste, altScreen bool) {
 	if paste {
 		s.EnablePaste()
 		l.PasteEnabled = true
+	}
+}
+
+func (l *SessionLedger) SetFocusReporting(s tcell.Screen, enabled bool) {
+	if l == nil || s == nil {
+		return
+	}
+	if enabled == l.FocusEnabled {
+		return
+	}
+	if enabled {
+		s.EnableFocus()
+	} else {
+		s.DisableFocus()
+	}
+	l.FocusEnabled = enabled
+}
+
+func (l *SessionLedger) SetTitle(s tcell.Screen, title string) {
+	clean := SanitizeTitle(title)
+	if l != nil {
+		l.Title = clean
+	}
+	if s != nil {
+		s.SetTitle(clean)
 	}
 }
 
@@ -415,6 +508,8 @@ func (l *SessionLedger) Restore(s tcell.Screen) {
 	l.RestoreCalls++
 	l.MouseEnabled = false
 	l.MouseMotionEnabled = false
+	hadFocus := l.FocusEnabled
+	l.FocusEnabled = false
 	if s == nil {
 		return
 	}
@@ -427,6 +522,9 @@ func (l *SessionLedger) Restore(s tcell.Screen) {
 	s.HideCursor()
 	s.DisableMouse()
 	s.DisablePaste()
+	if hadFocus {
+		s.DisableFocus()
+	}
 	s.Fini()
 }
 
@@ -443,6 +541,9 @@ func (l *SessionLedger) Suspend(s tcell.Screen) error {
 	s.HideCursor()
 	s.DisableMouse()
 	s.DisablePaste()
+	if l != nil && l.FocusEnabled {
+		s.DisableFocus()
+	}
 	return s.Suspend()
 }
 
@@ -461,6 +562,12 @@ func (l *SessionLedger) Resume(s tcell.Screen) error {
 		l.SetMouseMode(s, mouse, motion)
 		if l.PasteEnabled {
 			s.EnablePaste()
+		}
+		if l.FocusEnabled {
+			s.EnableFocus()
+		}
+		if l.Title != "" {
+			s.SetTitle(l.Title)
 		}
 	}
 	return nil

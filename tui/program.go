@@ -166,6 +166,22 @@ func (p *Program) ExitAltScreen() error {
 	return p.sendControl(context.Background(), runner.ControlMsg{Kind: runner.ControlAltScreen, AltScreen: false})
 }
 
+func (p *Program) SetMouse(enabled bool) error {
+	return p.SetMouseContext(context.Background(), enabled)
+}
+
+func (p *Program) SetMouseContext(ctx context.Context, enabled bool) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSetMouse, MouseEnabled: enabled})
+}
+
+func (p *Program) SetTitle(title string) error {
+	return p.SetTitleContext(context.Background(), title)
+}
+
+func (p *Program) SetTitleContext(ctx context.Context, title string) error {
+	return p.sendControl(ctx, runner.ControlMsg{Kind: runner.ControlSetTitle, Title: title})
+}
+
 func (p *Program) Suspend(fn func() error) error {
 	return p.SuspendContext(context.Background(), fn)
 }

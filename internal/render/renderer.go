@@ -61,7 +61,7 @@ func nodeInSubtree(root, target *widgets.Node) bool {
 	return false
 }
 
-func resolveNodeCursorStyle(n *widgets.Node, defaultBlink bool) tcell.CursorStyle {
+func resolveNodeCursorStyle(n *widgets.Node, allowBlink bool) tcell.CursorStyle {
 	if n == nil || n.Props == nil {
 		return tcell.CursorStyleDefault
 	}
@@ -76,11 +76,19 @@ func resolveNodeCursorStyle(n *widgets.Node, defaultBlink bool) tcell.CursorStyl
 		return tcell.CursorStyleDefault
 	}
 	mode := widgets.Str(n, "cursor_mode", widgets.Str(n, "mode", "blink"))
-	blink := defaultBlink
-	if mode != "" {
-		blink = mode == "blink"
+	blink := allowBlink && (mode == "" || mode == "blink")
+	resolved := terminal.ResolveCursorStyle(cs, blink)
+	if !allowBlink {
+		switch resolved {
+		case tcell.CursorStyleBlinkingBlock:
+			return tcell.CursorStyleSteadyBlock
+		case tcell.CursorStyleBlinkingBar:
+			return tcell.CursorStyleSteadyBar
+		case tcell.CursorStyleBlinkingUnderline:
+			return tcell.CursorStyleSteadyUnderline
+		}
 	}
-	return terminal.ResolveCursorStyle(cs, blink)
+	return resolved
 }
 
 func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) {
@@ -206,7 +214,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 					if cb.canvas.cursorStyleSet {
 						cursorStyle = terminal.ResolveCursorStyle(cb.canvas.cursorStyle, true)
 					} else {
-						cursorStyle = resolveNodeCursorStyle(n, true)
+						cursorStyle = resolveNodeCursorStyle(n, !ctx.WindowUnfocused)
 					}
 				}
 			}
@@ -226,9 +234,9 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			if n.Type == "cursor" && ctx.Focus == n.ID && n.ID != "" && nodeInSubtree(modalScope, n) {
 				mode := widgets.Str(n, "mode", "blink")
 				if mode != "hidden" && mode != "hide" {
-					if cs := resolveNodeCursorStyle(n, true); cs != tcell.CursorStyleDefault {
+					if cs := resolveNodeCursorStyle(n, !ctx.WindowUnfocused); cs != tcell.CursorStyleDefault {
 						p := primitives.EnsureState(ctx, n)
-						if (mode != "blink" || !p.CursorBlinked) && cr.X >= clip.X && cr.X < clip.X+clip.W && cr.Y >= clip.Y && cr.Y < clip.Y+clip.H {
+						if (mode != "blink" || !p.CursorBlinked || ctx.WindowUnfocused) && cr.X >= clip.X && cr.X < clip.X+clip.W && cr.Y >= clip.Y && cr.Y < clip.Y+clip.H {
 							cursorVisible = true
 							cursorX, cursorY = cr.X, cr.Y
 							cursorStyle = cs
@@ -380,10 +388,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 						mode := widgets.Str(n, "cursor_mode", "blink")
 						if mode != "hidden" && mode != "hide" {
 							p := primitives.EnsureState(ctx, n)
-							if mode != "blink" || !p.CursorBlinked {
+							if mode != "blink" || !p.CursorBlinked || ctx.WindowUnfocused {
 								cursorVisible = true
 								cursorX, cursorY = x, y
-								cursorStyle = resolveNodeCursorStyle(n, true)
+								cursorStyle = resolveNodeCursorStyle(n, !ctx.WindowUnfocused)
 								if cch := widgets.Str(n, "cursor_char", ""); cch != "" {
 									terminal.Put(target, x, y, cch, st.Reverse(true), clip)
 								}

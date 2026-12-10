@@ -54,6 +54,9 @@ func Tick(ctx *widgets.Context, now time.Time) error {
 		case "cursor":
 			mode := widgets.Str(n, "mode", "blink")
 			if mode == "blink" {
+				if ctx.WindowUnfocused {
+					continue
+				}
 				speed := time.Duration(widgets.Num(n, "blink_speed", 530)) * time.Millisecond
 				if speed <= 0 {
 					speed = 530 * time.Millisecond
@@ -72,6 +75,9 @@ func Tick(ctx *widgets.Context, now time.Time) error {
 			if ctx.Focus == n.ID {
 				mode := widgets.Str(n, "cursor_mode", "blink")
 				if mode == "blink" {
+					if ctx.WindowUnfocused {
+						continue
+					}
 					speed := time.Duration(widgets.Num(n, "cursor_blink_speed", 530)) * time.Millisecond
 					if speed <= 0 {
 						speed = 530 * time.Millisecond
@@ -147,11 +153,11 @@ func NeedsTick(ctx *widgets.Context) bool {
 	for n := range widgets.VisibleNodes(ctx.Root) {
 		switch n.Type {
 		case "cursor":
-			if widgets.Str(n, "mode", "blink") == "blink" {
+			if !ctx.WindowUnfocused && widgets.Str(n, "mode", "blink") == "blink" {
 				return true
 			}
 		case "input", "textarea":
-			if ctx.Focus == n.ID && widgets.Str(n, "cursor_mode", "blink") == "blink" {
+			if !ctx.WindowUnfocused && ctx.Focus == n.ID && widgets.Str(n, "cursor_mode", "blink") == "blink" {
 				return true
 			}
 		case "spinner", "timer", "stopwatch":

@@ -178,3 +178,66 @@ func TestCapabilitiesEnvAndColorDegradation(t *testing.T) {
 		t.Fatalf("expected underline color stripped when UnderlineStyle=false, got %v", degraded.GetUnderlineColor())
 	}
 }
+
+type titleFocusSpyScreen struct {
+	tcell.SimulationScreen
+	titles      []string
+	focusStates []bool
+}
+
+func (s *titleFocusSpyScreen) SetTitle(title string) {
+	s.titles = append(s.titles, title)
+	s.SimulationScreen.SetTitle(title)
+}
+
+func (s *titleFocusSpyScreen) EnableFocus() {
+	s.focusStates = append(s.focusStates, true)
+	s.SimulationScreen.EnableFocus()
+}
+
+func (s *titleFocusSpyScreen) DisableFocus() {
+	s.focusStates = append(s.focusStates, false)
+	s.SimulationScreen.DisableFocus()
+}
+
+func TestSanitizeTitleAndFocusTitleLedger(t *testing.T) {
+	if got := SanitizeTitle("Hello\x1b]0;injected\x07\x1b[31m\n\r\t\x7f World"); got != "Hello World" {
+		t.Fatalf("SanitizeTitle = %q, want %q", got, "Hello World")
+	}
+	if got := SanitizeTitle(string([]byte{'A', 0xff, 'B', 0xc2, 0x9b, 'C'})); got != "ABC" {
+		t.Fatalf("SanitizeTitle invalid utf8/C1 = %q, want %q", got, "ABC")
+	}
+	long := strings.Repeat("я", 200)
+	trimmed := SanitizeTitle(long)
+	if len(trimmed) > maxTitleBytes || !strings.HasPrefix(long, trimmed) {
+		t.Fatalf("unexpected truncated len=%d", len(trimmed))
+	}
+	if strings.ContainsRune(trimmed, '\ufffd') {
+		t.Fatalf("truncated title split multi-byte rune: %q", trimmed)
+	}
+
+	spy := &titleFocusSpyScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8")}
+	if err := spy.Init(); err != nil {
+		t.Fatal(err)
+	}
+	var ledger SessionLedger
+	ledger.Start(spy, true, true, true)
+	ledger.SetFocusReporting(spy, true)
+	ledger.SetTitle(spy, "App\x1b[2J Title")
+	if ledger.Title != "App Title" || !ledger.FocusEnabled {
+		t.Fatalf("unexpected ledger after Start/SetTitle: %+v", ledger)
+	}
+	if err := ledger.Suspend(spy); err != nil {
+		t.Fatal(err)
+	}
+	if err := ledger.Resume(spy); err != nil {
+		t.Fatal(err)
+	}
+	ledger.Restore(spy)
+	if len(spy.focusStates) != 4 || !spy.focusStates[0] || spy.focusStates[1] || !spy.focusStates[2] || spy.focusStates[3] {
+		t.Fatalf("unexpected focus state transitions: %v", spy.focusStates)
+	}
+	if len(spy.titles) != 2 || spy.titles[0] != "App Title" || spy.titles[1] != "App Title" {
+		t.Fatalf("unexpected titles across suspend/resume: %v", spy.titles)
+	}
+}

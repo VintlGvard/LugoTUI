@@ -167,6 +167,14 @@ func (r *Runtime) SetAltScreen(alt bool) {
 
 func (r *Runtime) AltScreen() bool { return r.runtime.AltScreen }
 
+func (r *Runtime) WindowFocused() bool { return r.runtime.WindowFocused() }
+
+func (r *Runtime) SetMouse(enabled bool) { r.runtime.SetMouse(enabled) }
+
+func (r *Runtime) SetTitle(title string) { r.runtime.SetTitle(title) }
+
+func (r *Runtime) Title() string { return r.runtime.Title() }
+
 func (r *Runtime) Node(id string) *Node { return copyNode(r.runtime.Nodes[id]) }
 
 func (r *Runtime) Model(key string) any { return core.CopyValue(r.runtime.Data[key]) }

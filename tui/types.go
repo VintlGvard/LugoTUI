@@ -188,6 +188,8 @@ func NewCompositeClipboard(opts CompositeClipboardOptions) *CompositeClipboard {
 	return terminal.NewCompositeClipboard(opts)
 }
 
+func SanitizeTitle(title string) string { return terminal.SanitizeTitle(title) }
+
 func DefaultTheme() Theme    { return core.DefaultTheme() }
 func TokyoNightTheme() Theme { return core.TokyoNightTheme() }
 func CatppuccinTheme() Theme { return core.CatppuccinTheme() }

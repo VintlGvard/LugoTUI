@@ -94,6 +94,9 @@ type Runtime struct {
 	Inline                                    bool
 	InlineHeight                              int
 	AltScreen                                 bool
+	windowUnfocused                           bool
+	mouseOverride                             *bool
+	title                                     string
 	closed                                    bool
 	inAction                                  bool
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
@@ -347,6 +350,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Clipboard = r.Clipboard
 	ctx.Clock = r.clock
 	ctx.RequestPaste = r.RequestPasteFn
+	ctx.WindowUnfocused = r.windowUnfocused
 }
 
 func (r *Runtime) syncWidgetContext(ctx *widgets.Context) {
@@ -388,6 +392,77 @@ func (r *Runtime) ClearHover() {
 	if r != nil {
 		r.hoveredID = ""
 	}
+}
+
+func (r *Runtime) WindowFocused() bool {
+	return r == nil || !r.windowUnfocused
+}
+
+func (r *Runtime) SetWindowFocused(focused bool) {
+	if r == nil {
+		return
+	}
+	r.windowUnfocused = !focused
+	if !focused {
+		r.ResetChord()
+		r.hoveredID = ""
+	}
+}
+
+func (r *Runtime) Title() string {
+	if r == nil {
+		return ""
+	}
+	return r.title
+}
+
+func (r *Runtime) SetTitleState(clean string) {
+	if r == nil {
+		return
+	}
+	r.title = terminal.SanitizeTitle(clean)
+}
+
+func (r *Runtime) SetTitle(title string) {
+	if r.isClosed() {
+		return
+	}
+	clean := terminal.SanitizeTitle(title)
+	r.title = clean
+	if len(r.Events) < maxHostEvents {
+		r.Events = append(r.Events, HostEvent{Action: "__title", Payload: clean})
+	}
+}
+
+func (r *Runtime) SetMouseState(enabled bool) {
+	if r == nil {
+		return
+	}
+	v := enabled
+	r.mouseOverride = &v
+}
+
+func (r *Runtime) SetMouse(enabled bool) {
+	if r.isClosed() {
+		return
+	}
+	v := enabled
+	r.mouseOverride = &v
+	if len(r.Events) < maxHostEvents {
+		r.Events = append(r.Events, HostEvent{Action: "__mouse_mode", Payload: enabled})
+	}
+}
+
+func cloneBoolPtr(v *bool) *bool {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func (r *Runtime) HasAction(name string) bool {
+	return r != nil && r.hasAction(name)
 }
 
 func (r *Runtime) NeedsMouseMotion() bool {

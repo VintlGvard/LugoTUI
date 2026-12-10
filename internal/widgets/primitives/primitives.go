@@ -145,6 +145,8 @@ func ValidatePercentFormat(s string) error {
 func Validate(n *widgets.Node) error {
 	allowed := map[string]string{
 		"cursor":    " mode blink_speed char cursor_style ",
+		"input":     " cursor_style ",
+		"textarea":  " cursor_style ",
 		"spinner":   " frames preset interval running ",
 		"progress":  " percent animated duration gradient show_percentage fill empty percent_format ",
 		"paginator": " page per_page total mode active_dot inactive_dot on_change ",

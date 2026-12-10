@@ -22,6 +22,7 @@ type Context struct {
 	AnimationRevision uint64
 	LayoutDirty       bool
 	Inline            bool
+	WindowUnfocused   bool
 	Capabilities      terminal.CapabilityProfile
 	Clipboard         terminal.Clipboard
 	Clock             core.Clock
