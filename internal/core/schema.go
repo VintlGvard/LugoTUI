@@ -93,12 +93,14 @@ type ComponentSchema struct {
 }
 
 var componentSchemaList = []ComponentSchema{
+	{Type: "badge", Category: "primitive", Props: []string{"text", "severity"}},
 	{Type: "box", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "focusable", "keymap", "on_key", "flex_wrap"}},
 	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key"}},
 	{Type: "checkbox", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change"}},
 	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed", "cursor_style"}},
 	{Type: "custom", Category: "primitive", Props: []string{"focusable", "keymap", "on_key"}},
+	{Type: "divider", Category: "primitive", Props: []string{"axis", "title"}},
 	{Type: "filepicker", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_navigate"}, Props: []string{"items", "source", "current_dir", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "show_size", "show_permissions", "selected", "on_select", "on_change", "on_navigate"}},
 	{Type: "grid", Category: "container", Props: []string{"grid_columns", "grid_rows", "gap", "align", "padding", "margin", "keymap", "on_key"}},
 	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
@@ -241,6 +243,12 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 	case "axis":
 		if v != "horizontal" && v != "vertical" {
 			return errors.New("axis must be horizontal or vertical")
+		}
+	case "severity":
+		switch v {
+		case "neutral", "info", "success", "warn", "error":
+		default:
+			return errors.New("severity must be neutral, info, success, warn or error")
 		}
 	case "ratio":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1 {

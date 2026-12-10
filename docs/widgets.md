@@ -317,6 +317,10 @@ Use `Tabs(Tab("notes", "Notes", ...), Tab("status", "Status", ...)).Active("note
 
 Focus the divider with Tab or a primary click, then resize with Left/Right or Up/Down for the corresponding axis. Dragging the divider captures the pointer until release, including outside the pane. Escape or loss of the window/modal scope during a drag restores the starting position; disabled dividers do not resize. Divider state is retained with the Split ID until its axis or sizing declaration changes.
 
+### Divider and Badge
+
+`Divider("Overview")` / `ui.divider {title="Overview"}` draws a horizontal rule with an optional title; `.Axis("vertical")` / `axis="vertical"` turns it upright. The rule remains visible when the title cannot fit. `Badge("Offline", "warn")` / `ui.badge {text="Offline", severity="warn"}` uses the theme's semantic foreground unless an explicit style overrides it. `neutral`, `info`, `success`, `warn` and `error` have distinct marks (`-`, `i`, `+`, `!`, `x`), including in monochrome and at one cell wide. Neither component takes focus by default.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

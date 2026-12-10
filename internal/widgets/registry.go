@@ -144,6 +144,12 @@ var defaultRegistry = func() *Registry {
 			def.PaintState = paintSplit
 			def.Handle = handleSplit
 			def.Pointer = pointerSplit
+		case "divider":
+			def.Measure = measureDivider
+			def.PaintState = paintDivider
+		case "badge":
+			def.Measure = measureBadge
+			def.PaintState = paintBadge
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"

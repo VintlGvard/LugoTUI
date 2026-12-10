@@ -6,7 +6,6 @@ import (
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
-	"github.com/VintlGvard/LugoTUI/internal/terminal"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -199,10 +198,5 @@ func paintSplit(ctx *Context, screen tcell.Screen, n *Node, style tcell.Style, b
 	if Str(n, "axis", "") == "vertical" {
 		glyph = '─'
 	}
-	visible := divider.Intersect(clip)
-	for y := visible.Y; y < visible.Y+visible.H; y++ {
-		for x := visible.X; x < visible.X+visible.W; x++ {
-			terminal.PutRune(screen, x, y, glyph, style, visible)
-		}
-	}
+	paintRule(screen, divider, clip, glyph, style)
 }

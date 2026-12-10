@@ -4,12 +4,14 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 
 | Type | Category | Focusable by default | Requires ID | Properties | Events |
 | --- | --- | --- | --- | --- | --- |
+| `badge` | primitive | false | false | text, severity |  |
 | `box` | container | false | false | border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, focusable, keymap, on_key, flex_wrap | on_close, on_backdrop_click |
 | `button` | primitive | true | true | text, bind, button_style, prefix, suffix, on_click, keymap, on_key | on_click, on_key |
 | `checkbox` | primitive | true | true | label, bind, checked, on_change | on_change |
 | `column` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `cursor` | primitive | true | true | mode, char, blink_speed, cursor_style |  |
 | `custom` | primitive | false | false | focusable, keymap, on_key |  |
+| `divider` | primitive | false | false | axis, title |  |
 | `filepicker` | collection | true | true | items, source, current_dir, allowed_extensions, show_hidden, file_allowed, dir_allowed, show_size, show_permissions, selected, on_select, on_change, on_navigate | on_select, on_change, on_navigate |
 | `grid` | container | false | false | grid_columns, grid_rows, gap, align, padding, margin, keymap, on_key |  |
 | `help` | primitive | true | true | keys, full, separator |  |

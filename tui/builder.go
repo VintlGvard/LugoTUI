@@ -30,6 +30,8 @@ func Select(bind string, options ...ChoiceOption) *Node { return widgets.Select(
 func Tabs(panes ...*Node) *Node                         { return widgets.Tabs(panes...) }
 func Split(first, second *Node) *Node                   { return widgets.Split(first, second) }
 func Tab(id, label string, children ...*Node) *Node     { return widgets.Tab(id, label, children...) }
+func Divider(title ...string) *Node                     { return widgets.Divider(title...) }
+func Badge(text string, severity ...string) *Node       { return widgets.Badge(text, severity...) }
 
 type BorderGlyphs = core.BorderGlyphs
 

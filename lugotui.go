@@ -266,6 +266,8 @@ var (
 	Tabs             = tui.Tabs
 	Tab              = tui.Tab
 	Split            = tui.Split
+	Divider          = tui.Divider
+	Badge            = tui.Badge
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List
