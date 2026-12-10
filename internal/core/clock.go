@@ -308,7 +308,7 @@ type virtualTicker struct {
 	timer *virtualTimer
 }
 
-func (t *virtualTicker) C() <-chan time.Time { return t.timer.C() }
+func (t *virtualTicker) C() <-chan time.Time   { return t.timer.C() }
 func (t *virtualTicker) Stop()                 { t.timer.Stop() }
 func (t *virtualTicker) Reset(d time.Duration) { t.timer.Reset(d) }
 
