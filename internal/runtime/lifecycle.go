@@ -89,7 +89,7 @@ func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goAc
 		AllowHostActions: allowHostActions,
 		ViewFunc:         viewFn,
 	}
-	root := viewFn(r)
+	root := r.renderViewFunc()
 	if root == nil {
 		return nil, errors.New("view function returned nil root")
 	}
@@ -367,7 +367,20 @@ func (r *Runtime) syncInputState(st *input.State) {
 
 func (r *Runtime) navRuntime() *Runtime {
 	if len(r.Staged) == 0 || r.Root == nil {
-		return r
+		return &Runtime{
+			Root:          r.Root,
+			Nodes:         r.Nodes,
+			Focus:         r.Focus,
+			PreviousFocus: r.PreviousFocus,
+			modalID:       r.modalID,
+			stagedFocus:   r.stagedFocus,
+			State:         r.State,
+			Data:          r.Data,
+			hoveredID:     r.hoveredID,
+			selecting:     r.selecting,
+			selection:     r.selection,
+			chord:         r.chord.Clone(),
+		}
 	}
 	root := widgets.CloneNode(r.Root)
 	for _, op := range r.Staged {
@@ -459,6 +472,9 @@ func (r *Runtime) SetFocus(id string) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if id == "" {
 		r.Focus = ""
 		return nil
@@ -485,10 +501,16 @@ func (r *Runtime) SetFocus(id string) error {
 }
 
 func (r *Runtime) FocusDirection(dir string) bool {
+	if r.inRender {
+		return false
+	}
 	return r.focusDirection(dir)
 }
 
 func (r *Runtime) FocusNext() string {
+	if r.inRender {
+		return ""
+	}
 	next := r.nextFocusable(false)
 	if next != "" {
 		r.Focus = next
@@ -497,6 +519,9 @@ func (r *Runtime) FocusNext() string {
 }
 
 func (r *Runtime) FocusPrev() string {
+	if r.inRender {
+		return ""
+	}
 	prev := r.nextFocusable(true)
 	if prev != "" {
 		r.Focus = prev
@@ -507,6 +532,9 @@ func (r *Runtime) FocusPrev() string {
 func (r *Runtime) Key(e *tcell.EventKey) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
 	}
 	r.ClipboardAdapter()
 	st := r.inputState()
@@ -541,6 +569,9 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
 	err := input.HandleMouse(ctx, st, e)
@@ -552,6 +583,9 @@ func (r *Runtime) Mouse(e *tcell.EventMouse) error {
 func (r *Runtime) Paste(raw string) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
 	}
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)

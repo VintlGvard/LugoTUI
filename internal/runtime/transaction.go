@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
@@ -12,6 +13,122 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 )
+
+const maxObserverReentryDepth = 16
+
+var ErrObserverReentry = errors.New("observer reentry depth exceeds 16")
+
+type runtimeSnapshot struct {
+	rt  Runtime
+	lua scriptlua.StateSnapshot
+}
+
+func cloneStringPtr(v *string) *string {
+	if v == nil {
+		return nil
+	}
+	c := *v
+	return &c
+}
+
+func (r *Runtime) takeSnapshot() (runtimeSnapshot, error) {
+	luaSnap, err := scriptlua.Snapshot(r.L, r.actions)
+	if err != nil {
+		return runtimeSnapshot{}, err
+	}
+	snap := *r
+	snap.State = state.CloneStateMap(r.State)
+	snap.Data = state.CloneData(r.Data)
+	snap.keymap = maps.Clone(r.keymap)
+	snap.effectiveKeymap = maps.Clone(r.effectiveKeymap)
+	snap.keyBindings = r.keyBindings.Clone()
+	snap.chord = r.chord.Clone()
+	snap.Staged = slices.Clone(r.Staged)
+	snap.Events = cloneEvents(r.Events)
+	snap.stagedFocus = cloneStringPtr(r.stagedFocus)
+	snap.stagedClipboard = cloneStringPtr(r.stagedClipboard)
+	snap.StateObservers = slices.Clone(r.StateObservers)
+	snap.mouseOverride = cloneBoolPtr(r.mouseOverride)
+	snap.GoActions = cloneGoActions(r.GoActions)
+	snap.inlineActionKeys = maps.Clone(r.inlineActionKeys)
+	snap.stagedEffects = slices.Clone(r.stagedEffects)
+	return runtimeSnapshot{rt: snap, lua: luaSnap}, nil
+}
+
+func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
+	liveL := r.L
+	liveActions := r.actions
+	liveClock := r.clock
+	liveTasks := r.tasks
+	liveChunkName := r.ChunkName
+	liveClosed := r.closed
+	liveInAction := r.inAction
+	liveInRender := r.inRender
+	liveObserverDepth := r.observerDepth
+	liveAllowHostActions := r.AllowHostActions
+	liveViewFunc := r.ViewFunc
+	liveRequestPasteFn := r.RequestPasteFn
+	liveRequestExecFn := r.RequestExecFn
+	liveRequestSuspendFn := r.RequestSuspendFn
+	liveCellBuf := r.cellBuf
+	liveLastLayoutW := r.lastLayoutW
+	liveLastLayoutH := r.lastLayoutH
+	liveLastLayoutRev := r.lastLayoutRev
+	liveLastScrollDigest := r.lastScrollDigest
+	liveGeneration := r.generation
+
+	*r = snap.rt
+
+	r.L = liveL
+	r.actions = liveActions
+	r.clock = liveClock
+	r.tasks = liveTasks
+	r.ChunkName = liveChunkName
+	r.closed = liveClosed
+	r.inAction = liveInAction
+	r.inRender = liveInRender
+	r.observerDepth = liveObserverDepth
+	r.AllowHostActions = liveAllowHostActions
+	r.ViewFunc = liveViewFunc
+	r.RequestPasteFn = liveRequestPasteFn
+	r.RequestExecFn = liveRequestExecFn
+	r.RequestSuspendFn = liveRequestSuspendFn
+	r.cellBuf = liveCellBuf
+	r.lastLayoutW = liveLastLayoutW
+	r.lastLayoutH = liveLastLayoutH
+	r.lastLayoutRev = liveLastLayoutRev
+	r.lastScrollDigest = liveLastScrollDigest
+	r.generation = liveGeneration
+
+	r.chord.Clock = r.clock
+	scriptlua.Restore(r.L, snap.lua)
+}
+
+type stateChange struct {
+	key    string
+	oldVal any
+	newVal any
+}
+
+func (r *Runtime) notifyStateDiff(oldData map[string]any) {
+	if len(r.StateObservers) == 0 {
+		return
+	}
+	var changes []stateChange
+	for k, v := range r.Data {
+		if oldVal, exists := oldData[k]; !exists || !state.EqualValue(oldVal, v) {
+			changes = append(changes, stateChange{key: k, oldVal: oldVal, newVal: v})
+		}
+	}
+	for k, oldVal := range oldData {
+		if _, exists := r.Data[k]; !exists {
+			changes = append(changes, stateChange{key: k, oldVal: oldVal, newVal: nil})
+		}
+	}
+	for _, ch := range changes {
+		r.notifyState(ch.key, ch.oldVal, ch.newVal)
+	}
+}
 
 func cloneEvents(events []HostEvent) []HostEvent {
 	if len(events) == 0 {
@@ -32,6 +149,9 @@ func (r *Runtime) Set(key string, value any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if key == "" {
 		return errors.New("empty model key")
 	}
@@ -47,30 +167,33 @@ func (r *Runtime) Set(key string, value any) error {
 		}
 		return nil
 	}
+	if r.observerDepth > maxObserverReentryDepth {
+		return ErrObserverReentry
+	}
 	oldVal, existed := r.Data[key]
 	if cloned == nil {
 		delete(r.Data, key)
 	} else {
 		r.Data[key] = cloned
 	}
-	if err := core.ValidateModel(r.Data); err != nil {
-		if existed {
-			r.Data[key] = oldVal
-		} else {
-			delete(r.Data, key)
-		}
-		return err
-	}
 	boundSnap := r.snapshotBoundStates()
-	r.syncBoundWidgets()
-	if r.ViewFunc != nil {
-		if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
+	committed := false
+	defer func() {
+		if !committed {
 			if existed {
 				r.Data[key] = oldVal
 			} else {
 				delete(r.Data, key)
 			}
 			r.restoreBoundStates(boundSnap)
+		}
+	}()
+	if err := core.ValidateModel(r.Data); err != nil {
+		return err
+	}
+	r.syncBoundWidgets()
+	if r.ViewFunc != nil {
+		if err := r.reconcileRoot(r.renderViewFunc()); err != nil {
 			return err
 		}
 	} else {
@@ -78,6 +201,7 @@ func (r *Runtime) Set(key string, value any) error {
 		r.modelRev++
 		r.layoutValid = false
 	}
+	committed = true
 	if !existed || !state.EqualValue(oldVal, cloned) {
 		r.notifyState(key, oldVal, cloned)
 	}
@@ -87,6 +211,9 @@ func (r *Runtime) Set(key string, value any) error {
 func (r *Runtime) Update(patch map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
 	}
 	if len(patch) == 0 {
 		return nil
@@ -112,15 +239,24 @@ func (r *Runtime) Update(patch map[string]any) error {
 		}
 		return nil
 	}
+	if r.observerDepth > maxObserverReentryDepth {
+		return ErrObserverReentry
+	}
 	oldData := state.CloneData(r.Data)
+	boundSnap := r.snapshotBoundStates()
+	committed := false
+	defer func() {
+		if !committed {
+			r.Data = oldData
+			r.restoreBoundStates(boundSnap)
+		}
+	}()
 	for k, v := range patch {
 		if k == "" {
-			r.Data = oldData
 			return errors.New("empty model key")
 		}
 		cloned, err := core.CloneValue(v)
 		if err != nil {
-			r.Data = oldData
 			return err
 		}
 		if cloned == nil {
@@ -130,15 +266,11 @@ func (r *Runtime) Update(patch map[string]any) error {
 		}
 	}
 	if err := core.ValidateModel(r.Data); err != nil {
-		r.Data = oldData
 		return err
 	}
-	boundSnap := r.snapshotBoundStates()
 	r.syncBoundWidgets()
 	if r.ViewFunc != nil {
-		if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
-			r.Data = oldData
-			r.restoreBoundStates(boundSnap)
+		if err := r.reconcileRoot(r.renderViewFunc()); err != nil {
 			return err
 		}
 	} else {
@@ -146,11 +278,18 @@ func (r *Runtime) Update(patch map[string]any) error {
 		r.modelRev++
 		r.layoutValid = false
 	}
-	for k := range patch {
-		oldVal := oldData[k]
-		newVal := r.Data[k]
-		if !state.EqualValue(oldVal, newVal) {
-			r.notifyState(k, oldVal, newVal)
+	committed = true
+	if len(r.StateObservers) > 0 {
+		var changes []stateChange
+		for k := range patch {
+			oldVal := oldData[k]
+			newVal := r.Data[k]
+			if !state.EqualValue(oldVal, newVal) {
+				changes = append(changes, stateChange{key: k, oldVal: oldVal, newVal: newVal})
+			}
+		}
+		for _, ch := range changes {
+			r.notifyState(ch.key, ch.oldVal, ch.newVal)
 		}
 	}
 	return nil
@@ -181,6 +320,9 @@ func (r *Runtime) Patch(id string, props map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if r.ViewFunc != nil {
 		return errors.New("Patch is not supported in reactive ViewFunc mode")
 	}
@@ -195,6 +337,9 @@ func (r *Runtime) Replace(id string, subtree *widgets.Node) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if r.ViewFunc != nil {
 		return errors.New("Replace is not supported in reactive ViewFunc mode")
 	}
@@ -208,6 +353,9 @@ func (r *Runtime) Replace(id string, subtree *widgets.Node) error {
 func (r *Runtime) Commit() error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
 	}
 	if len(r.Staged) == 0 && r.stagedFocus == nil {
 		return nil
@@ -404,6 +552,9 @@ func (r *Runtime) StageEffect(eff Effect) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	remaining := MaxStagedEffects
 	owned, err := r.copyEffect(eff, 0, &remaining)
 	if err != nil {
@@ -483,6 +634,9 @@ func (r *Runtime) DispatchCommand(cmd core.Command) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if r.inAction {
 		return errors.New("nested action is not allowed")
 	}
@@ -516,8 +670,14 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if r.inAction {
 		return errors.New("nested action is not allowed")
+	}
+	if r.observerDepth > maxObserverReentryDepth {
+		return ErrObserverReentry
 	}
 	if name == "" {
 		return nil
@@ -525,36 +685,10 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	if !r.hasAction(name) {
 		return fmt.Errorf("unknown action %s", name)
 	}
-	oldSnap, err := scriptlua.Snapshot(r.L, r.actions)
+	snap, err := r.takeSnapshot()
 	if err != nil {
 		return err
 	}
-	oldRoot := r.Root
-	oldNodes := r.Nodes
-	oldState := state.CloneStateMap(r.State)
-	oldRevision := r.Revision
-	oldModelRev := r.modelRev
-	oldStructureRev := r.structureRev
-	oldAnimationRevision := r.AnimationRevision
-	oldLayoutValid := r.layoutValid
-	oldAltScreen := r.AltScreen
-	oldInline := r.Inline
-	oldInlineHeight := r.InlineHeight
-	oldTheme := r.Theme
-	oldClipboard := r.Clipboard
-	oldObservers := r.StateObservers
-	oldGuard := r.CommandGuard
-	oldGoActions := cloneGoActions(r.GoActions)
-	oldInlineKeys := maps.Clone(r.inlineActionKeys)
-	oldFocus := r.Focus
-	oldPrevious := r.PreviousFocus
-	oldModal := r.modalID
-	oldDragID := r.dragID
-	oldMouseDown := r.mouseDown
-	oldData := r.Data
-	r.Data = state.CloneData(oldData)
-	oldEvents := cloneEvents(r.Events)
-	oldEffects := append([]Effect(nil), r.stagedEffects...)
 	r.Staged = nil
 	r.stagedFocus = nil
 	r.stagedEffects = nil
@@ -564,35 +698,7 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 	defer func() {
 		r.inAction = false
 		if !committed {
-			r.Root = oldRoot
-			r.Nodes = oldNodes
-			r.State = oldState
-			r.Revision = oldRevision
-			r.modelRev = oldModelRev
-			r.structureRev = oldStructureRev
-			r.AnimationRevision = oldAnimationRevision
-			r.layoutValid = oldLayoutValid
-			r.AltScreen = oldAltScreen
-			r.Inline = oldInline
-			r.InlineHeight = oldInlineHeight
-			r.Theme = oldTheme
-			r.Clipboard = oldClipboard
-			r.StateObservers = oldObservers
-			r.CommandGuard = oldGuard
-			r.GoActions = oldGoActions
-			r.inlineActionKeys = oldInlineKeys
-			r.Data = oldData
-			scriptlua.Restore(r.L, oldSnap)
-			r.PreviousFocus = oldPrevious
-			r.modalID = oldModal
-			r.dragID = oldDragID
-			r.mouseDown = oldMouseDown
-			r.Staged = nil
-			r.stagedFocus = nil
-			r.stagedEffects = oldEffects
-			r.stagedClipboard = nil
-			r.Events = oldEvents
-			r.Focus = oldFocus
+			r.restoreSnapshot(snap)
 		}
 	}()
 	ranAny := false
@@ -625,13 +731,13 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 		return e
 	}
 	if r.ViewFunc != nil {
-		if e := r.reconcileRoot(r.ViewFunc(r)); e != nil {
+		if e := r.reconcileRoot(r.renderViewFunc()); e != nil {
 			return e
 		}
 	}
 	r.syncBoundWidgets()
-	r.Revision = oldRevision + 1
-	r.modelRev = oldModelRev + 1
+	r.Revision = snap.rt.Revision + 1
+	r.modelRev = snap.rt.modelRev + 1
 	r.layoutValid = false
 	pendingEffects := r.stagedEffects
 	r.stagedEffects = nil
@@ -645,18 +751,7 @@ func (r *Runtime) executeAction(name string, event map[string]any) error {
 			effectErr = fmt.Errorf("action committed; clipboard write: %w", err)
 		}
 	}
-	if len(r.StateObservers) > 0 {
-		for k, v := range r.Data {
-			if oldVal, exists := oldData[k]; !exists || !state.EqualValue(oldVal, v) {
-				r.notifyState(k, oldVal, v)
-			}
-		}
-		for k, oldVal := range oldData {
-			if _, exists := r.Data[k]; !exists {
-				r.notifyState(k, oldVal, nil)
-			}
-		}
-	}
+	r.notifyStateDiff(snap.rt.Data)
 	if !quitRequested && len(pendingEffects) > 0 {
 		if err := r.runEffects(pendingEffects); err != nil {
 			effectErr = errors.Join(effectErr, fmt.Errorf("action committed; starting effects: %w", err))
@@ -699,10 +794,16 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 			return nil
 		}
 		if r.ViewFunc != nil {
-			if err := r.reconcileRoot(r.ViewFunc(r)); err != nil {
-				restoreBound()
+			committed := false
+			defer func() {
+				if !committed {
+					restoreBound()
+				}
+			}()
+			if err := r.reconcileRoot(r.renderViewFunc()); err != nil {
 				return err
 			}
+			committed = true
 		} else {
 			r.syncBoundWidgets()
 			r.Revision++

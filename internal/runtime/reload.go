@@ -62,7 +62,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 	}
 	nextRoot := r.Root
 	if candidate.ViewFunc != nil {
-		nextRoot = candidate.ViewFunc(candidate)
+		nextRoot = candidate.renderViewFunc()
 		if nextRoot == nil {
 			return nil, errors.New("view function returned nil root")
 		}
@@ -136,6 +136,9 @@ func (r *Runtime) AgentReply(data []byte) []byte {
 func (r *Runtime) ApplyJSON(data []byte) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return protocol.Wrap(protocol.CodeValidationError, ErrMutationDuringRender)
 	}
 	if r.inAction {
 		return protocol.Wrap(protocol.CodeValidationError, errors.New("apply is not allowed inside an action"))

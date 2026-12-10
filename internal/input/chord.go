@@ -1,6 +1,7 @@
 package input
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,12 @@ func (s *ChordState) effectiveTimeout() time.Duration {
 		return s.Timeout
 	}
 	return DefaultChordTimeout
+}
+
+func (s ChordState) Clone() ChordState {
+	s.history = slices.Clone(s.history)
+	s.tokens = slices.Clone(s.tokens)
+	return s
 }
 
 func (s *ChordState) Active() bool {

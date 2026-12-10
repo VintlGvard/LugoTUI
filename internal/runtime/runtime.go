@@ -23,8 +23,9 @@ import (
 )
 
 var (
-	ErrQuit      = errors.New("lugotui: quit")
-	ErrNoProgram = errors.New("lugotui: runtime has no active terminal program")
+	ErrQuit                 = errors.New("lugotui: quit")
+	ErrNoProgram            = errors.New("lugotui: runtime has no active terminal program")
+	ErrMutationDuringRender = errors.New("mutation during render")
 )
 
 type GoActionFunc = func(rt *Runtime, payload map[string]any) error
@@ -106,6 +107,8 @@ type Runtime struct {
 	title                                     string
 	closed                                    bool
 	inAction                                  bool
+	inRender                                  bool
+	observerDepth                             int
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
 	inlineActionKeys                          map[string]struct{}
 	AllowHostActions                          bool
@@ -207,7 +210,7 @@ func (r *Runtime) SetClock(c core.Clock) {
 }
 
 func (r *Runtime) SetLeader(key string, timeout time.Duration) {
-	if r == nil {
+	if r == nil || r.inRender {
 		return
 	}
 	r.leaderKey = key
@@ -226,7 +229,7 @@ func (r *Runtime) PendingChord() string {
 }
 
 func (r *Runtime) ResetChord() {
-	if r != nil {
+	if r != nil && !r.inRender {
 		r.chord.Reset()
 	}
 }
@@ -266,7 +269,7 @@ func (r *Runtime) recompileKeymap() {
 }
 
 func (r *Runtime) RegisterKeyBindings(bindings ...core.KeyBinding) {
-	if r == nil || len(bindings) == 0 {
+	if r == nil || r.inRender || len(bindings) == 0 {
 		return
 	}
 	if r.keyBindings == nil {
@@ -285,7 +288,7 @@ func (r *Runtime) KeyBindings() []core.KeyBinding {
 }
 
 func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
-	if r == nil || r.keyBindings == nil {
+	if r == nil || r.inRender || r.keyBindings == nil {
 		return false
 	}
 	changed := r.keyBindings.SetEnabled(action, enabled)
@@ -296,6 +299,11 @@ func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
 }
 
 func (r *Runtime) notifyState(key string, oldVal, newVal any) {
+	if len(r.StateObservers) == 0 {
+		return
+	}
+	r.observerDepth++
+	defer func() { r.observerDepth-- }()
 	state.Notify(r.StateObservers, key, oldVal, newVal)
 }
 
@@ -404,7 +412,7 @@ func (r *Runtime) HoveredID() string {
 }
 
 func (r *Runtime) ClearHover() {
-	if r != nil {
+	if r != nil && !r.inRender {
 		r.hoveredID = ""
 	}
 }
@@ -434,14 +442,14 @@ func (r *Runtime) Selection() core.SelectionState {
 }
 
 func (r *Runtime) ClearSelection() {
-	if r != nil {
+	if r != nil && !r.inRender {
 		r.selection.Clear()
 		r.selecting = false
 	}
 }
 
 func (r *Runtime) SetCopyOnSelect(enabled bool) {
-	if r != nil {
+	if r != nil && !r.inRender {
 		r.copyOnSelect = enabled
 	}
 }
@@ -449,6 +457,9 @@ func (r *Runtime) SetCopyOnSelect(enabled bool) {
 func (r *Runtime) CopySelection() (string, error) {
 	if r.isClosed() {
 		return "", errors.New("runtime closed")
+	}
+	if r.inRender {
+		return "", ErrMutationDuringRender
 	}
 	if r.selection.Empty() {
 		return "", nil
@@ -485,7 +496,7 @@ func (r *Runtime) SetTitleState(clean string) {
 }
 
 func (r *Runtime) SetTitle(title string) {
-	if r.isClosed() {
+	if r.isClosed() || r.inRender {
 		return
 	}
 	clean := terminal.SanitizeTitle(title)
@@ -504,7 +515,7 @@ func (r *Runtime) SetMouseState(enabled bool) {
 }
 
 func (r *Runtime) SetMouse(enabled bool) {
-	if r.isClosed() {
+	if r.isClosed() || r.inRender {
 		return
 	}
 	v := enabled
@@ -751,6 +762,9 @@ func (r *Runtime) EnqueueEvent(action string, payload any) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.inRender {
+		return ErrMutationDuringRender
+	}
 	if action == "" {
 		return errors.New("empty event action")
 	}
@@ -766,7 +780,7 @@ func (r *Runtime) EnqueueEvent(action string, payload any) error {
 }
 
 func (r *Runtime) Emit(action string, payload any) {
-	if r.isClosed() || action == "" || len(r.Events) >= maxHostEvents {
+	if r.isClosed() || r.inRender || action == "" || len(r.Events) >= maxHostEvents {
 		return
 	}
 	r.Events = append(r.Events, HostEvent{Action: action, Payload: core.CopyValue(payload)})

@@ -179,6 +179,12 @@ func (r *Runtime) validateActions() error {
 	return nil
 }
 
+func (r *Runtime) renderViewFunc() *widgets.Node {
+	r.inRender = true
+	defer func() { r.inRender = false }()
+	return r.ViewFunc(r)
+}
+
 func (r *Runtime) reconcileRoot(next *widgets.Node) error {
 	return r.reconcileWithPrevious(next, r)
 }
@@ -255,6 +261,9 @@ func (r *Runtime) syncBoundWidgets() {
 func (r *Runtime) ReconcileTree(next *widgets.Node) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.inRender {
+		return ErrMutationDuringRender
 	}
 	return r.reconcileRoot(next)
 }

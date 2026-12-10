@@ -141,6 +141,7 @@ var (
 	ErrExecSandbox                = tui.ErrExecSandbox
 	ErrCallFromOwner              = tui.ErrCallFromOwner
 	ErrNoProgram                  = tui.ErrNoProgram
+	ErrMutationDuringRender       = tui.ErrMutationDuringRender
 	ErrClipboardSandboxDisabled   = tui.ErrClipboardSandboxDisabled
 	ErrClipboardUnavailable       = tui.ErrClipboardUnavailable
 	ErrClipboardOversize          = tui.ErrClipboardOversize

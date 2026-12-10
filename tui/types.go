@@ -15,12 +15,13 @@ import (
 )
 
 var (
-	ErrPanicRecovered   = runner.ErrPanicRecovered
-	ErrQuit             = runtime.ErrQuit
-	ErrAlreadySuspended = runner.ErrAlreadySuspended
-	ErrExecSandbox      = runner.ErrExecSandbox
-	ErrCallFromOwner    = runner.ErrCallFromOwner
-	ErrNoProgram        = runner.ErrNoProgram
+	ErrPanicRecovered       = runner.ErrPanicRecovered
+	ErrQuit                 = runtime.ErrQuit
+	ErrAlreadySuspended     = runner.ErrAlreadySuspended
+	ErrExecSandbox          = runner.ErrExecSandbox
+	ErrCallFromOwner        = runner.ErrCallFromOwner
+	ErrNoProgram            = runner.ErrNoProgram
+	ErrMutationDuringRender = runtime.ErrMutationDuringRender
 )
 
 type Node = widgets.Node
