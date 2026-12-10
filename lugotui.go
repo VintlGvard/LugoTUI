@@ -267,6 +267,7 @@ var (
 	Tree             = tui.Tree
 	RichTree         = tui.RichTree
 	Viewport         = tui.Viewport
+	VirtualList      = tui.VirtualList
 	Filepicker       = tui.Filepicker
 	Spinner          = tui.Spinner
 	Progress         = tui.Progress

@@ -26,8 +26,11 @@ func PlainText(n *Node) string {
 
 func cachedLineSpans(n *Node, txt string, width int, wrap bool, limit int, writable bool) []utext.WrappedLine {
 	if n != nil && n.Cache.LinesCacheValid && n.Cache.LinesCacheText == txt && n.Cache.LinesCacheWidth == width && n.Cache.LinesCacheWrap == wrap && n.Cache.LinesCacheLimit == limit {
-		if lines, ok := n.Cache.LinesCacheData.([]utext.WrappedLine); ok {
+		switch lines := n.Cache.LinesCacheData.(type) {
+		case []utext.WrappedLine:
 			return lines
+		case *placedTextCache:
+			return lines.lines
 		}
 	}
 	lines := utext.WrapLines(txt, width, wrap, limit)
@@ -87,15 +90,26 @@ func putStyledCluster(screen tcell.Screen, cb terminal.CellWriter, isBuf bool, x
 }
 
 func PaintText(screen tcell.Screen, n *Node, txt string, base tcell.Style, cr, clip core.Rect) {
+	paintText(screen, n, txt, base, cr, clip, max(0, clip.Y+clip.H-cr.Y), false)
+}
+
+func PaintPlacedText(screen tcell.Screen, n *Node, txt string, base tcell.Style, cr, clip core.Rect) {
+	paintText(screen, n, txt, base, cr, clip, cr.H, true)
+}
+
+func paintText(screen tcell.Screen, n *Node, txt string, base tcell.Style, cr, clip core.Rect, limit int, placed bool) {
 	txt, styles, ends := resolveNodeSpans(screen, n, txt, base)
 	spanIndex := 0
 	cb, isBuf := screen.(terminal.CellWriter)
-	for y, wl := range cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y), true) {
-		if y >= cr.H {
-			break
-		}
+	lines := cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", limit, true)
+	for y, end := max(0, clip.Y-cr.Y), min(len(lines), cr.H, clip.Y+clip.H-cr.Y); y < end; y++ {
+		wl := lines[y]
 		if len(styles) == 0 {
-			terminal.Put(screen, cr.X, cr.Y+y, wl.Text, base, clip)
+			if placed && isBuf && y < maxPlacedCachedLines && len(wl.Text) <= maxPlacedCachedBytesPerLine && !utext.IsASCII(wl.Text) {
+				paintPlacedLine(cb, n, lines, y, cr.X, cr.Y+y, base, clip)
+			} else {
+				terminal.Put(screen, cr.X, cr.Y+y, wl.Text, base, clip)
+			}
 			continue
 		}
 		offset := wl.StartByte
@@ -128,10 +142,9 @@ func PaintTextWithSelection(screen tcell.Screen, n *Node, txt string, base, selS
 	txt, styles, ends := resolveNodeSpans(screen, n, txt, base)
 	spanIndex := 0
 	cb, isBuf := screen.(terminal.CellWriter)
-	for y, wl := range cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y), true) {
-		if y >= cr.H {
-			break
-		}
+	lines := cachedLineSpans(n, txt, cr.W, Str(n, "wrap", "") != "none", max(0, clip.Y+clip.H-cr.Y), true)
+	for y, end := max(0, clip.Y-cr.Y), min(len(lines), cr.H, clip.Y+clip.H-cr.Y); y < end; y++ {
+		wl := lines[y]
 		offset := wl.StartByte
 		x := cr.X
 		col := 0

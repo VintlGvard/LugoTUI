@@ -306,6 +306,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"themeRev":           true,
 		"overlayIndex":       true,
 		"hasAnchors":         true,
+		"hasVirtualLists":    true,
 		"hasCursorAnchors":   true,
 		"modelRev":           true,
 		"structureRev":       true,

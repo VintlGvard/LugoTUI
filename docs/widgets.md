@@ -41,6 +41,7 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
   - `Table(columns []TableColumn, rows [][]string) *Node` — Data table with columns and cell alignment.
   - `Tree(items ...TreeItem) *Node` — Hierarchical tree widget with collapsible branches.
   - `Viewport(text string, highlights ...HighlightSpan) *Node` — Scrollable text view with Vim navigation.
+  - `VirtualList(count int, renderItem ...func(index, width int) *Node) *Node` — Fixed- or variable-height virtual collection.
   - `Filepicker(entries ...FileEntry) *Node` — Host-supplied filesystem picker.
 - **Conditional & List Utilities**:
   - `If(cond bool, node *Node) *Node` — Renders `node` if true, nil otherwise (containers automatically ignore nil children).
@@ -297,6 +298,7 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).
 - **`ui.list`:** Plain or grouped list with [rich items, fuzzy filtering and status messages](#rich-list).
 - **`ui.viewport`:** Scrollable text view with Vim bindings (`j` / `k`, `d` / `u`, `g` / `G`, `h` / `l`). Supports `soft_wrap`, `show_line_numbers`, and `highlights`.
+- **`ui.virtual_list`:** [Virtual collection](#virtuallist) with lazy row templates and stable scroll anchors.
 
 ### Viewport
 
@@ -305,6 +307,30 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 `StickyBottom(true)` / `sticky_bottom=true` starts at the end and follows appends while at the end. Scrolling up pauses following; reaching the end resumes it. Reflow preserves the logical line and grapheme at the top, to the nearest wrapped row, while reading above the end. `ShowScrollbar(true)` / `show_scrollbar=true` reserves a vertical rail; Lua or `.Prop("show_scrollbar", "auto")` reserves it only when needed. Main-body scroll works with keyboard and mouse; clicking the rail jumps to a relative position. `ScrollX(n)` / `scroll_x=n` sets the initial horizontal offset in cells when unwrapped. The existing `ScrollTo`, `ScrollToBottom`, and `IsAtBottom` methods (Lua `ui.scroll_to`, `ui.scroll_to_bottom`, `ui.is_at_bottom`) accept a Viewport ID.
 
 Mouse drag selects text by default; use `Selectable(false)` / `selectable=false` to opt out. `CopyOnSelect(true)` / `copy_on_select=true` copies on release; `Ctrl+C` copies through the configured clipboard when not reserved by the application. Copies preserve graphemes and hard line breaks (CRLF becomes LF), not soft wraps. Resize keeps the logical selection. Replacing content clears it; appends keep ranges on unchanged lines. Plain `Text` still requires opt-in selection.
+
+### VirtualList
+
+```go
+tui.VirtualList(50_000, func(i, width int) *tui.Node {
+    return tui.Textf("Message %d", i+1).Wrap(true)
+}).SetID("history").EstimateHeight(2).Overscan(3).StickyBottom(true).ShowScrollbar(true)
+```
+
+```lua
+ui.virtual_list {
+  id = "history", source = "messages", estimate_height = 2, overscan = 3,
+  sticky_bottom = true, show_scrollbar = "auto", empty_text = "No messages",
+  render_item = function(i, width, item)
+    return ui.text {text = item.text, wrap = "word"}
+  end,
+}
+```
+
+- The list needs an ID. It reads `source`, inline `items` (`.Items` / `.ListItems` in Go), or `count`, in that order. A missing source is empty. Strings and count-only items have positional identity. For prepend and reorder, use records `{id, text, ...}` with unique IDs; `text` is optional if the template supplies it. Plain strings and the record text are drawn as wrapped text when there is no template. The item limit is 100,000, separate from the UI node limit; inline and model data retain the 1 MiB budget.
+- The default estimated height is 1 cell. `EstimateHeight` / `estimate_height` seeds unknown heights; the widget measures the materialized rows at the usable width. `ItemHeight` / `item_height` instead fixes the height and skips dynamic measurement. Heights are capped at 10,000 cells; a row taller than the viewport is clipped, not stretched. `Overscan` / `overscan` specifies extra items on each side (default 2, 0–32), subject to the shared node and text limits.
+- The top item's ID and its in-row cell offset keep the reading position when heights, width or data change. If the ID is removed, the list uses the nearest valid ordinal. Width changes invalidate widths and measurements; append and prepend may reuse unaffected rows. Use `ItemVersion` / `item_version` to invalidate templates and measurements that depend on data outside the item or on changed renderer inputs. `StickyBottom` / `sticky_bottom` follows while at the end, not while reading above it. The scrollbar accepts `true` or `"auto"`; click the rail to seek. `ScrollTo` is in cells; `ScrollToIndex` is zero-based in Go, `ui.scroll_to_index` is one-based in Lua. The index is validated against the committed data.
+- Go callbacks receive `(index, width)` with a zero-based index; Lua receives `(index, width, item)` with a one-based index and the source item, or `nil` in count mode. The returned view is passive (text, containers, or a Go Canvas). It cannot bind, take focus, handle events, or create anchors or overlays outside the row. Lua templates run with a shared preparation deadline, no UI writes, and restored Lua globals/upvalues. Bad templates produce `Item unavailable` and a diagnostic. Renderers should be side-effect-free: they may be called again after eviction, resize or invalidation.
+- Up/Down or `j`/`k`, Home/End and PageUp/PageDown navigate; the wheel scrolls without moving the selection. The list owns focus, not its rendered row nodes. Eviction retains the logical selection even offscreen; Enter activates that ID, and navigation reveals the next selection. If the ID is missing, Enter does nothing until it returns or the user picks another row. `on_select` (Enter or row click) and `on_change` (keyboard selection change) get `id`, one-based source `index`, `item_id` (empty for positional items), and raw `value` (nil in count mode).
 
 #### Rich List
 

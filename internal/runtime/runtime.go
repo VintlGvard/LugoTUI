@@ -138,6 +138,7 @@ type Runtime struct {
 	devDiagnostic                             string
 	anchorDiagnostic                          string
 	hasAnchors, hasCursorAnchors              bool
+	hasVirtualLists                           bool
 	layoutSizeKnown                           bool
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
 	inlineActionKeys                          map[string]struct{}
@@ -684,6 +685,7 @@ func (r *Runtime) Layout(w, h int) error {
 	if r.hasAnchors {
 		r.ReconcileFocus()
 	}
+	r.prepareVirtualLists()
 	return nil
 }
 
@@ -733,6 +735,7 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 		r.placeLayout(w, h)
 	}
 	r.ReconcileFocus()
+	virtualDiagnostic := r.prepareVirtualLists()
 	if r.cellBuf == nil {
 		r.cellBuf = &render.CellBuffer{}
 	}
@@ -740,10 +743,14 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if diagnostic == "" {
 		diagnostic = r.anchorDiagnostic
 	}
+	if diagnostic == "" {
+		diagnostic = virtualDiagnostic
+	}
 	paintedModal := render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
 	if r.hasCursorAnchors && r.cellBuf.CustomCursorChanged {
 		r.placeLayout(w, h)
 		r.ReconcileFocus()
+		r.prepareVirtualLists()
 		ctx = r.visualContext()
 		paintedModal = render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
 	}

@@ -115,7 +115,7 @@ func ChildViewport(n *Node) core.Rect {
 }
 
 func ScrollTarget(n *Node) bool {
-	return n != nil && (n.Type == "scroll" || n.Type == "viewport")
+	return n != nil && (n.Type == "scroll" || n.Type == "viewport" || n.Type == "virtual_list")
 }
 
 func (n *Node) StickyBottom(v bool) *Node  { return n.Prop("sticky_bottom", v) }

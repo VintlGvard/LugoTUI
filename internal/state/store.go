@@ -102,6 +102,7 @@ func ClonePrimitiveState(s *PrimitiveState) *PrimitiveState {
 type ScrollIntent struct {
 	X, Y         int
 	SetX, Bottom bool
+	ItemIndex    int
 }
 
 type ScrollState struct {

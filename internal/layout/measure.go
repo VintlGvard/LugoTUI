@@ -88,7 +88,7 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		h = 1
 	} else {
 		switch n.Type {
-		case "textarea", "list", "scroll", "table", "viewport", "tree", "filepicker":
+		case "textarea", "list", "scroll", "table", "viewport", "virtual_list", "tree", "filepicker":
 			h = 3
 		}
 	}

@@ -27,7 +27,7 @@ type StateSnapshot struct {
 	upvalues  map[*glua.Upvalue]glua.LValue
 }
 
-func Snapshot(L *glua.LState, actions *glua.LTable) (StateSnapshot, error) {
+func Snapshot(L *glua.LState, actions *glua.LTable, extra ...glua.LValue) (StateSnapshot, error) {
 	if L == nil || L.G == nil || L.G.Global == nil {
 		return StateSnapshot{}, nil
 	}
@@ -63,6 +63,9 @@ func Snapshot(L *glua.LState, actions *glua.LTable) (StateSnapshot, error) {
 	visit(L.G.Global)
 	visit(L.Env)
 	visit(actions)
+	for _, value := range extra {
+		visit(value)
+	}
 	for len(pending) > 0 && count <= maxSnapshotEntries {
 		last := len(pending) - 1
 		value := pending[last]

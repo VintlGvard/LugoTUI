@@ -20,9 +20,9 @@ type nodeLocation struct {
 }
 
 type treeIndex struct {
-	locations    map[string]nodeLocation
-	textBytes    int
-	hasAnonymous bool
+	locations map[string]nodeLocation
+	textBytes int
+	anonymous int
 }
 
 func indexCommittedTree(root *widgets.Node, size int) *treeIndex {
@@ -32,7 +32,7 @@ func indexCommittedTree(root *widgets.Node, size int) *treeIndex {
 		parent := n.ID
 		var anonymous []int
 		if n.ID == "" {
-			idx.hasAnonymous = true
+			idx.anonymous++
 			parent = location.parent
 			anonymous = append(slices.Clone(location.anonymous), location.slot)
 		} else {
@@ -153,7 +153,7 @@ func (e *treeEdit) patch(op widgets.Operation) bool {
 }
 
 func (e *treeEdit) replace(op widgets.Operation, last bool) bool {
-	if e.index.hasAnonymous || widgets.CheckTreeShape(op.Tree) != nil {
+	if e.index.anonymous != 0 || widgets.CheckTreeShape(op.Tree) != nil {
 		return false
 	}
 	if !e.ownsLocations {
@@ -338,8 +338,8 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 }
 
 func (r *Runtime) validateEditedFeatures(previous *Runtime) bool {
-	if previous.hasAnchors || previous.focusLifecycle.hasAuto || previous.focusLifecycle.hasEvents {
-		r.hasAnchors, r.hasCursorAnchors = false, false
+	if previous.hasAnchors || previous.hasVirtualLists || previous.focusLifecycle.hasAuto || previous.focusLifecycle.hasEvents {
+		r.hasAnchors, r.hasCursorAnchors, r.hasVirtualLists = false, false, false
 		r.focusLifecycle.hasAuto, r.focusLifecycle.hasEvents = false, false
 		for node := range widgets.Ordered(r.Root) {
 			r.inspectNodeFeatures(node)

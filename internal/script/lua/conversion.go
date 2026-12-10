@@ -38,6 +38,10 @@ func LuaPlain(v glua.LValue, depth int) (any, error) {
 }
 
 func LuaPlainBudget(v glua.LValue, depth int, budget *Budget) (any, error) {
+	return plainValue(v, depth, budget, core.MaxNodes, "")
+}
+
+func plainValue(v glua.LValue, depth int, budget *Budget, arrayLimit int, largeArrayField string) (any, error) {
 	if err := budget.take(v); err != nil {
 		return nil, err
 	}
@@ -57,7 +61,7 @@ func LuaPlainBudget(v glua.LValue, depth int, budget *Budget) (any, error) {
 		}
 		return float64(x), nil
 	case *glua.LTable:
-		if x.Len() > core.MaxNodes {
+		if x.Len() > arrayLimit {
 			return nil, errors.New("table too large")
 		}
 		if x.Len() > 0 {
@@ -107,7 +111,11 @@ func LuaPlainBudget(v glua.LValue, depth int, budget *Budget) (any, error) {
 				return
 			}
 			var value any
-			value, err = LuaPlainBudget(v, depth+1, budget)
+			if largeArrayField != "" && string(s) == largeArrayField {
+				value, err = plainValue(v, depth+1, budget, core.MaxVirtualItems, "")
+			} else {
+				value, err = LuaPlainBudget(v, depth+1, budget)
+			}
 			if err == nil {
 				m[string(s)] = value
 			}
@@ -166,6 +174,13 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 		}
 		switch string(key) {
 		case "type", "id", "children":
+		case widgets.RenderItemKey:
+			fn, ok := v.(*glua.LFunction)
+			if n.Type != "virtual_list" || !ok {
+				err = errors.New("render_item requires a virtual list function")
+				return
+			}
+			n.InlineActions = map[string]any{widgets.RenderItemKey: fn}
 		default:
 			if slices.Contains(arrayPropKeys, string(key)) {
 				if table, ok := v.(*glua.LTable); ok && table.Len() == 0 {
@@ -179,7 +194,11 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 					}
 				}
 			}
-			n.Props[string(key)], err = LuaPlainBudget(v, 0, budget)
+			if n.Type == "virtual_list" && key == "items" {
+				n.Props[string(key)], err = plainValue(v, 0, budget, core.MaxVirtualItems, "")
+			} else {
+				n.Props[string(key)], err = LuaPlainBudget(v, 0, budget)
+			}
 			if err != nil {
 				err = fmt.Errorf("node id=%q type=%q property %q: %w", n.ID, n.Type, key, err)
 			}

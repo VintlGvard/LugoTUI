@@ -29,6 +29,13 @@ func (r *Runtime) ScrollToBottom(id string) error {
 	return r.requestScroll(id, state.ScrollIntent{Bottom: true})
 }
 
+func (r *Runtime) ScrollToIndex(id string, index int) error {
+	if index < 0 || index >= core.MaxVirtualItems {
+		return errors.New("virtual list index out of range")
+	}
+	return r.requestScroll(id, state.ScrollIntent{ItemIndex: index + 1})
+}
+
 func (r *Runtime) IsAtBottom(id string) bool {
 	if r.isClosed() {
 		return false
@@ -63,6 +70,18 @@ func (r *Runtime) applyScrollRequest(request scrollRequest) error {
 	if !widgets.ScrollTarget(node) || st == nil {
 		return fmt.Errorf("scroll target %q is not a scroll container", request.id)
 	}
+	if index := request.intent.ItemIndex; index > 0 {
+		if node.Type != "virtual_list" {
+			return fmt.Errorf("scroll target %q is not a virtual list", request.id)
+		}
+		_, count, err := widgets.VirtualItems(node, r.Data)
+		if err != nil {
+			return err
+		}
+		if index > count {
+			return fmt.Errorf("virtual list %q index out of range", request.id)
+		}
+	}
 	if r.inAction {
 		st = state.CloneWidgetState(st)
 		r.State[request.id] = st
@@ -75,6 +94,8 @@ func (r *Runtime) applyScrollRequest(request scrollRequest) error {
 		intent.X, intent.SetX = prior.X, true
 	}
 	st.ScrollBox.Pending = &intent
-	r.layoutValid = false
+	if node.Type != "virtual_list" {
+		r.layoutValid = false
+	}
 	return nil
 }

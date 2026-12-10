@@ -9,6 +9,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/virtual"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -86,6 +87,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 	cursorVisible := false
 	cursorX, cursorY := -1, -1
 	cursorStyle := tcell.CursorStyleDefault
+	virtualRow, selectedRow := false, false
 	var paint func(*widgets.Node, tcell.Style, *widgets.Node)
 	paint = func(n *widgets.Node, bgStyle tcell.Style, entryRoot *widgets.Node) {
 		if n == nil || widgets.Hidden(n) || n.Clip.W == 0 || n.Clip.H == 0 {
@@ -108,8 +110,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				cb.BlendRect(screenRect, terminal.ResolveColor(scrimSpec, cap), resolvedTheme.ScrimAlpha)
 			}
 		}
-		st := ThemeStyleWithCapabilities(ctx.Theme, n, ctx.Focus == n.ID, cap)
-		if ctx.Hovered != "" && ctx.Hovered == n.ID && !widgets.Flag(n, "disabled") {
+		st := ThemeStyleWithCapabilities(ctx.Theme, n, !virtualRow && ctx.Focus == n.ID, cap)
+		if selectedRow {
+			st = resolveSelectionStyle(st, ctx.Theme, cap)
+		}
+		if !virtualRow && ctx.Hovered != "" && ctx.Hovered == n.ID && !widgets.Flag(n, "disabled") {
 			if hfg := widgets.Str(n, "hover_fg", ""); hfg != "" {
 				st = st.Foreground(terminal.ResolveColor(hfg, cap))
 			}
@@ -148,12 +153,12 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 				}
 			}
 			if sides.Left {
-				for y := y0; y <= y1; y++ {
+				for y := max(y0, n.Clip.Y); y <= min(y1, n.Clip.Y+n.Clip.H-1); y++ {
 					terminal.PutRune(target, x0, y, bg.Left, borderSt, n.Clip)
 				}
 			}
 			if sides.Right && (!sides.Left || rect.W >= 2) {
-				for y := y0; y <= y1; y++ {
+				for y := max(y0, n.Clip.Y); y <= min(y1, n.Clip.Y+n.Clip.H-1); y++ {
 					terminal.PutRune(target, x1, y, bg.Right, borderSt, n.Clip)
 				}
 			}
@@ -186,24 +191,38 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if n.Cache.Scrollbar && ws != nil && ws.ScrollBox != nil {
 			paintScrollbar(target, cr, clip, st, ws.Scroll, ws.ScrollBox.MaxY)
 		}
+		if n.Type == "virtual_list" {
+			if frame := virtual.VisibleFrame(ws); frame != nil {
+				if len(frame.Rows) == 0 && frame.Err == nil {
+					terminal.Put(target, frame.Body.X, frame.Body.Y, widgets.Str(n, "empty_text", "No items"), st, frame.Body.Intersect(clip))
+				}
+				virtualRow = true
+				for _, row := range frame.Rows {
+					selectedRow = ctx.Focus == n.ID && ws.Selected == row.Index
+					paint(row.Node, st, row.Node)
+				}
+				virtualRow, selectedRow = false, false
+			}
+			return
+		}
 		if n.CustomPaint != nil {
 			cb.canvas = canvasImpl{
 				screen:  target,
 				cb:      cb,
 				cr:      cr,
 				clip:    clip,
-				focused: ctx.Focus == n.ID,
+				focused: !virtualRow && ctx.Focus == n.ID,
 				baseSt:  st,
 			}
 			n.CustomPaint(&cb.canvas)
 			cursorSet := cb.canvas.cursorSet && !cb.canvas.cursorHidden
-			if cursorSet != n.Cache.CustomCursorSet || cursorSet &&
-				(cb.canvas.cursorX != n.Cache.CustomCursorX || cb.canvas.cursorY != n.Cache.CustomCursorY) {
+			if !virtualRow && (cursorSet != n.Cache.CustomCursorSet || cursorSet &&
+				(cb.canvas.cursorX != n.Cache.CustomCursorX || cb.canvas.cursorY != n.Cache.CustomCursorY)) {
 				cb.CustomCursorChanged = true
 				n.Cache.CustomCursorSet = cursorSet
 				n.Cache.CustomCursorX, n.Cache.CustomCursorY = cb.canvas.cursorX, cb.canvas.cursorY
 			}
-			if cb.canvas.cursorSet && !cb.canvas.cursorHidden && ctx.Focus == n.ID && n.ID != "" && widgets.NodeInSubtree(modalScope, n) {
+			if !virtualRow && cb.canvas.cursorSet && !cb.canvas.cursorHidden && ctx.Focus == n.ID && n.ID != "" && widgets.NodeInSubtree(modalScope, n) {
 				gx, gy := cr.X+cb.canvas.cursorX, cr.Y+cb.canvas.cursorY
 				if gx >= clip.X && gx < clip.X+clip.W && gy >= clip.Y && gy < clip.Y+clip.H {
 					cursorVisible = true
@@ -227,7 +246,9 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if n.Type == "viewport" {
 			paintViewport(ctx, cb, n, ws, st, clip)
 		} else if handled {
-			if !ctx.Selection.Empty() && ctx.ValidTextSelection(n) {
+			if virtualRow && n.Type == "text" {
+				widgets.PaintPlacedText(target, n, ctx.Text(n), st, cr, clip)
+			} else if !virtualRow && !ctx.Selection.Empty() && ctx.ValidTextSelection(n) {
 				widgets.PaintTextWithSelection(target, n, ctx.Text(n), st, resolveSelectionStyle(st, ctx.Theme, cap), ctx.Selection.Range, cr, clip)
 			} else {
 				def.Paint(target, n, ctx.Text(n), st, cr, clip)

@@ -108,6 +108,9 @@ func validateNodeProps(n *widgets.Node) error {
 		}
 	}
 	for _, k := range []string{"filterable", "query", "page_size", "show_title", "show_status", "show_help", "show_pagination", "multi_select", "item_height"} {
+		if k == "item_height" && n.Type == "virtual_list" {
+			continue
+		}
 		if _, ok := n.Props[k]; ok && n.Type != "list" && n.Type != "filepicker" && n.Type != "table" && n.Type != "tree" {
 			return fmt.Errorf("%s requires collection", k)
 		}
@@ -118,6 +121,9 @@ func validateNodeProps(n *widgets.Node) error {
 func Validate(n *widgets.Node) error {
 	if err := validateNodeProps(n); err != nil {
 		return err
+	}
+	if n.Type == "virtual_list" {
+		return widgets.ValidateVirtualList(n)
 	}
 	if !IsCollection(n) {
 		return nil

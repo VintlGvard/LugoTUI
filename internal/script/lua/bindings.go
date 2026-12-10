@@ -12,6 +12,7 @@ import (
 
 type Host struct {
 	ViewportSize   func() (int, int)
+	ReadOnly       func() bool
 	StagedCount    func() int
 	StagePatch     func(id string, props map[string]any) error
 	StageReplace   func(id string, tree *widgets.Node) error
@@ -22,6 +23,7 @@ type Host struct {
 	FocusPrev      func() string
 	ScrollTo       func(id string, offset ...int) error
 	ScrollToBottom func(id string) error
+	ScrollToIndex  func(id string, index int) error
 	IsAtBottom     func(id string) bool
 	EditorSpans    func(id string) []core.EditorSpan
 	Dispatch       func(action string, payload any, replace bool) error
@@ -75,6 +77,11 @@ func RegisterBindings(L *glua.LState, host Host) {
 		}))
 	}
 	ui := L.NewTable()
+	checkWritable := func(L *glua.LState) {
+		if host.ReadOnly != nil && host.ReadOnly() {
+			L.RaiseError("host mutation is unavailable during render")
+		}
+	}
 	for _, kind := range widgetConstructors {
 		kind := kind
 		L.SetField(ui, kind, L.NewFunction(func(L *glua.LState) int {
@@ -112,7 +119,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		if host.StagedCount != nil {
 			count = host.StagedCount()
 		}
-		v, err := LuaPlain(tbl, 0)
+		v, err := plainValue(tbl, 0, &Budget{}, core.MaxNodes, "items")
 		if err != nil {
 			L.RaiseError("operations[%d] patch %q: %s", count+1, id, err)
 		}
@@ -132,6 +139,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		}
 	}
 	patchFn := L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		if L.GetTop() == 1 {
 			tbl := L.CheckTable(1)
 			var iterErr error
@@ -171,6 +179,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 1
 	}))
 	L.SetField(ui, "scroll_to", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		id := L.CheckString(1)
 		if host.ScrollTo == nil {
 			return 0
@@ -190,9 +199,23 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 0
 	}))
 	L.SetField(ui, "scroll_to_bottom", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		id := L.CheckString(1)
 		if host.ScrollToBottom != nil {
 			if err := host.ScrollToBottom(id); err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+		return 0
+	}))
+	L.SetField(ui, "scroll_to_index", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
+		id, index := L.CheckString(1), L.CheckInt(2)
+		if index < 1 || index > core.MaxVirtualItems || L.Get(2) != glua.LNumber(index) {
+			L.RaiseError("virtual list index out of range")
+		}
+		if host.ScrollToIndex != nil {
+			if err := host.ScrollToIndex(id, index-1); err != nil {
 				L.RaiseError("%s", err)
 			}
 		}
@@ -204,6 +227,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 1
 	}))
 	L.SetField(ui, "replace", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		id := L.CheckString(1)
 		count := 0
 		if host.StagedCount != nil {
@@ -221,6 +245,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 0
 	}))
 	L.SetField(ui, "focus", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		if host.SetFocus != nil {
 			host.SetFocus(L.CheckString(1))
 		}
@@ -247,6 +272,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 1
 	}
 	L.SetField(ui, "focus_direction", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		dir := strings.ToLower(L.CheckString(1))
 		if host.FocusDirection == nil {
 			return pushFocusResult("")
@@ -254,12 +280,14 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return pushFocusResult(host.FocusDirection(dir))
 	}))
 	L.SetField(ui, "focus_next", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		if host.FocusNext == nil {
 			return pushFocusResult("")
 		}
 		return pushFocusResult(host.FocusNext())
 	}))
 	L.SetField(ui, "focus_prev", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		if host.FocusPrev == nil {
 			return pushFocusResult("")
 		}
@@ -267,6 +295,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 	}))
 	hostTbl := L.NewTable()
 	L.SetField(hostTbl, "dispatch", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		action := L.CheckString(1)
 		v, err := LuaPlain(L.Get(2), 0)
 		if err != nil {
@@ -309,11 +338,12 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 1
 	}))
 	L.SetField(ui, "set", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		key := L.CheckString(1)
 		if key == "" {
 			L.RaiseError("empty model key")
 		}
-		v, e := LuaPlain(L.Get(2), 0)
+		v, e := plainValue(L.Get(2), 0, &Budget{}, core.MaxVirtualItems, "")
 		if e != nil {
 			L.RaiseError("%s", e)
 		}
@@ -323,6 +353,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 0
 	}))
 	L.SetField(ui, "clipboard_get", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		var text string
 		var err error
 		if host.ClipboardGet != nil {
@@ -335,6 +366,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		return 1
 	}))
 	L.SetField(ui, "clipboard_set", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		text := L.CheckString(1)
 		if host.ClipboardSet != nil {
 			if err := host.ClipboardSet(text); err != nil {
@@ -343,13 +375,15 @@ func RegisterBindings(L *glua.LState, host Host) {
 		}
 		return 0
 	}))
-	L.SetField(ui, "enter_alt_screen", L.NewFunction(func(_ *glua.LState) int {
+	L.SetField(ui, "enter_alt_screen", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		if host.EnterAltScreen != nil {
 			host.EnterAltScreen()
 		}
 		return 0
 	}))
-	L.SetField(ui, "exit_alt_screen", L.NewFunction(func(_ *glua.LState) int {
+	L.SetField(ui, "exit_alt_screen", L.NewFunction(func(L *glua.LState) int {
+		checkWritable(L)
 		if host.ExitAltScreen != nil {
 			host.ExitAltScreen()
 		}

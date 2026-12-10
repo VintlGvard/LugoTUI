@@ -27,7 +27,7 @@ func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {
 		applyScrollOffset(n, st, viewport)
 		if st.Scroll != 0 || st.ScrollX != 0 {
 			for _, child := range n.Children {
-				translateScroll(child, viewport.Intersect(n.Clip), st.ScrollX, st.Scroll)
+				TranslateScrolled(child, viewport.Intersect(n.Clip), st.ScrollX, st.Scroll)
 			}
 		}
 	}
@@ -44,18 +44,18 @@ func applyViewportScroll(n *widgets.Node, st *state.WidgetState) {
 	old := widgets.CachedViewport(st)
 	p := widgets.PrepareViewport(n, st, cr.W, cr.H)
 	n.Cache.ScrollExtent, n.Cache.ScrollExtentX = p.Len(), p.Width()
-	if box := st.ScrollBox; box != nil && box.Measured && box.Pending == nil && !followsBottom(n, st) {
+	if box := st.ScrollBox; box != nil && box.Measured && box.Pending == nil && !FollowsBottom(n, st) {
 		st.Scroll = p.RetainAnchor(old, st.Scroll)
 	}
 	applyScrollOffset(n, st, widgets.ViewportBody(n, p))
 }
 
-func followsBottom(n *widgets.Node, st *state.WidgetState) bool {
+func FollowsBottom(n *widgets.Node, st *state.WidgetState) bool {
 	box := st.ScrollBox
-	return widgets.Flag(n, "sticky_bottom") && (!box.Measured || box.Following && st.Scroll == box.MaxY)
+	return widgets.Flag(n, "sticky_bottom") && (box == nil || !box.Measured || box.Following && st.Scroll == box.MaxY)
 }
 
-func translateScroll(n *widgets.Node, parentClip core.Rect, x, y int) {
+func TranslateScrolled(n *widgets.Node, parentClip core.Rect, x, y int) {
 	if widgets.IsPortalNode(n) || widgets.Flag(n, "hidden") {
 		return
 	}
@@ -64,7 +64,7 @@ func translateScroll(n *widgets.Node, parentClip core.Rect, x, y int) {
 	n.Clip = n.Rect.Intersect(parentClip)
 	clip := widgets.ChildViewport(n).Intersect(n.Clip)
 	for _, child := range n.Children {
-		translateScroll(child, clip, x, y)
+		TranslateScrolled(child, clip, x, y)
 	}
 }
 
@@ -73,8 +73,8 @@ func applyScrollOffset(n *widgets.Node, st *state.WidgetState, viewport core.Rec
 		st.ScrollBox = &state.ScrollState{}
 	}
 	box := st.ScrollBox
-	maxY := max(0, n.Cache.ScrollExtent-viewport.H)
-	maxX := max(0, n.Cache.ScrollExtentX-viewport.W)
+	maxY := ScrollLimit(n.Cache.ScrollExtent, viewport.H)
+	maxX := ScrollLimit(n.Cache.ScrollExtentX, viewport.W)
 	propX := int(widgets.Num(n, "scroll_x", 0))
 	if !box.Measured || box.PropX != propX {
 		st.ScrollX = propX
@@ -88,11 +88,28 @@ func applyScrollOffset(n *widgets.Node, st *state.WidgetState, viewport core.Rec
 			st.Scroll = maxY
 		}
 		box.Pending = nil
-	} else if followsBottom(n, st) {
+	} else if FollowsBottom(n, st) {
 		st.Scroll = maxY
 	}
+	commitScrollLimits(st, maxX, maxY, propX)
+}
+
+func ScrollLimit(extent, viewport int) int { return max(0, extent-viewport) }
+
+func ApplyLeafScroll(n *widgets.Node, st *state.WidgetState, viewport core.Rect, extent, offset int) {
+	if st.ScrollBox == nil {
+		st.ScrollBox = &state.ScrollState{}
+	}
+	n.Cache.ScrollExtent, n.Cache.ScrollExtentX = extent, viewport.W
+	st.Scroll, st.ScrollX = offset, 0
+	st.ScrollBox.Pending = nil
+	commitScrollLimits(st, 0, ScrollLimit(extent, viewport.H), 0)
+}
+
+func commitScrollLimits(st *state.WidgetState, maxX, maxY, propX int) {
 	st.Scroll = min(maxY, max(0, st.Scroll))
 	st.ScrollX = min(maxX, max(0, st.ScrollX))
+	box := st.ScrollBox
 	box.MaxX, box.MaxY = maxX, maxY
 	box.PropX, box.Measured, box.Following = propX, true, st.Scroll == maxY
 }

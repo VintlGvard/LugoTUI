@@ -11,6 +11,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/primitives"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/virtual"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -255,7 +256,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 				}
 			}
 		}
-		if (n.Type == "table" || n.Type == "list" || n.Type == "scroll" || n.Type == "viewport" || n.Type == "tree") && (dir == "left" || dir == "right") {
+		if (n.Type == "table" || n.Type == "list" || n.Type == "scroll" || n.Type == "viewport" || n.Type == "tree" || n.Type == "virtual_list") && (dir == "left" || dir == "right") {
 			if widgets.Flag(n, "spatial_nav") || opts.SpatialNav {
 				if FocusDirection(ctx, opts.Focus, dir) {
 					return nil
@@ -264,6 +265,9 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		}
 	}
 	s := ctx.State[n.ID]
+	if handled, err := virtual.HandleKey(ctx, n, e); handled || err != nil {
+		return err
+	}
 	if handled, err := collections.HandleKey(ctx, n, e); handled || err != nil {
 		return err
 	}

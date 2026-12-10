@@ -117,6 +117,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_expand"}, Props: []string{"items", "source", "selected", "branch_indent", "open_char", "close_char", "show_icons", "filterable", "query", "empty_text", "spatial_nav", "on_select", "on_change", "on_expand"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "sticky_bottom", "show_scrollbar", "scroll_x", "selectable", "copy_on_select", "spatial_nav", "on_change"}},
+	{Type: "virtual_list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"count", "items", "source", "render_item", "item_height", "estimate_height", "overscan", "item_version", "selected", "sticky_bottom", "show_scrollbar", "empty_text", "on_select", "on_change"}},
 }
 
 var componentSchemaMap = func() map[string]ComponentSchema {
@@ -304,6 +305,19 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 	case "item_height":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 1 || f > 1e6 || math.Trunc(f) != f {
 			return errors.New("invalid item_height")
+		}
+	case "count", "estimate_height", "overscan", "item_version":
+		lo, hi := 0, MaxVirtualItems
+		switch k {
+		case "estimate_height":
+			lo, hi = 1, MaxVirtualItemHeight
+		case "overscan":
+			hi = MaxVirtualOverscan
+		case "item_version":
+			hi = 1<<31 - 1
+		}
+		if f, ok := FloatVal(v); !ok || !Finite(f) || f < float64(lo) || f > float64(hi) || math.Trunc(f) != f {
+			return fmt.Errorf("invalid %s", k)
 		}
 	case "show_scrollbar":
 		if _, ok := v.(bool); !ok && v != "auto" {

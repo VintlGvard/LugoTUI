@@ -11,6 +11,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/editors"
+	"github.com/VintlGvard/LugoTUI/internal/widgets/virtual"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -447,6 +448,14 @@ func HandleMouse(ctx *widgets.Context, st *State, e *tcell.EventMouse) error {
 		}
 	}
 
+	if allowFocus && hit.Type == "virtual_list" && (leftPressed || ev.Action == core.MouseWheel) {
+		if handled, err := virtual.HandleMouse(ctx, hit, ev); handled || err != nil {
+			if err != nil {
+				return err
+			}
+			return hoverErr
+		}
+	}
 	if ev.Action == core.MouseWheel && hit.Type != "list" && hit.Type != "table" && hit.Type != "viewport" && hit.Type != "tree" && hit.Type != "filepicker" && hitScroll != nil {
 		hit = hitScroll
 	}

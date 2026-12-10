@@ -106,6 +106,7 @@ func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goAc
 func (r *Runtime) luaHost() scriptlua.Host {
 	return scriptlua.Host{
 		ViewportSize: r.ViewportSize,
+		ReadOnly:     func() bool { return r.inRender },
 		StagedCount:  func() int { return len(r.Staged) },
 		StagePatch: func(id string, props map[string]any) error {
 			r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props})
@@ -132,6 +133,12 @@ func (r *Runtime) luaHost() scriptlua.Host {
 				return errors.New("scroll mutation requires an action")
 			}
 			return r.ScrollToBottom(id)
+		},
+		ScrollToIndex: func(id string, index int) error {
+			if !r.inAction {
+				return errors.New("scroll mutation requires an action")
+			}
+			return r.ScrollToIndex(id, index)
 		},
 		IsAtBottom:  r.IsAtBottom,
 		EditorSpans: r.EditorSpans,
@@ -654,6 +661,7 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 		r.refreshAnchors()
 	}
 	r.refreshTextSelectionLayout()
+	r.refreshVirtualInput()
 	r.ClipboardAdapter()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
@@ -700,6 +708,7 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 		r.refreshAnchors()
 	}
 	r.refreshTextSelectionLayout()
+	r.refreshVirtualInput()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)
 	ctx.BackdropClick = func(id string) error {

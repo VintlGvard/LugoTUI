@@ -303,7 +303,11 @@ func (r *Runtime) ScrollTo(id string, offset ...int) error {
 }
 
 func (r *Runtime) ScrollToBottom(id string) error { return r.runtime.ScrollToBottom(id) }
-func (r *Runtime) IsAtBottom(id string) bool      { return r.runtime.IsAtBottom(id) }
+
+func (r *Runtime) ScrollToIndex(id string, index int) error {
+	return r.runtime.ScrollToIndex(id, index)
+}
+func (r *Runtime) IsAtBottom(id string) bool { return r.runtime.IsAtBottom(id) }
 
 func (r *Runtime) Action(name string, event map[string]any) error {
 	return r.runtime.Action(name, event)

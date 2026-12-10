@@ -129,6 +129,12 @@ func bindNodeInline(n *widgets.Node, register func(string, GoActionFunc)) error 
 		if raw == nil {
 			continue
 		}
+		if prop == widgets.RenderItemKey {
+			if n.Type != "virtual_list" || !validItemRenderer(raw) {
+				return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: prop, Err: errors.New("render_item requires a virtual list renderer")}
+			}
+			continue
+		}
 		fn, supported := wrapInlineAction(raw)
 		if !supported {
 			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: prop, Err: fmt.Errorf("unsupported inline action type %T", raw)}
@@ -163,18 +169,21 @@ func (r *Runtime) inspectNodeFeatures(n *widgets.Node) {
 	f := featuresOf(n)
 	r.hasAnchors = r.hasAnchors || f.anchors
 	r.hasCursorAnchors = r.hasCursorAnchors || f.cursorAnchors
+	r.hasVirtualLists = r.hasVirtualLists || f.virtualLists
 	r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || f.autoFocus
 	r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents || f.focusEvents
 }
 
 type treeFeatures struct {
 	anchors, cursorAnchors, autoFocus, focusEvents bool
+	virtualLists                                   bool
 }
 
 func featuresOf(n *widgets.Node) treeFeatures {
 	f := treeFeatures{
-		autoFocus:   widgets.Flag(n, "auto_focus"),
-		focusEvents: widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != "",
+		virtualLists: n.Type == "virtual_list",
+		autoFocus:    widgets.Flag(n, "auto_focus"),
+		focusEvents:  widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != "",
 	}
 	if widgets.HasAnchor(n) {
 		f.anchors = true
@@ -187,7 +196,7 @@ func featuresOf(n *widgets.Node) treeFeatures {
 func (r *Runtime) validateActions() error {
 	r.focusLifecycle.hasAuto = false
 	r.focusLifecycle.hasEvents = false
-	r.hasAnchors, r.hasCursorAnchors = false, false
+	r.hasAnchors, r.hasCursorAnchors, r.hasVirtualLists = false, false, false
 	for n := range widgets.Ordered(r.Root) {
 		if !widgets.HasAnchor(n) {
 			n.Cache.AnchorUnresolved = false

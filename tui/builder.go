@@ -156,6 +156,10 @@ func Viewport(text string, highlights ...HighlightSpan) *Node {
 	return widgets.Viewport(text, highlights...)
 }
 
+func VirtualList(count int, renderItem ...func(index, width int) *Node) *Node {
+	return widgets.VirtualList(count, renderItem...)
+}
+
 func Filepicker(entries ...FileEntry) *Node {
 	return widgets.Filepicker(entries...)
 }
