@@ -163,13 +163,9 @@ func Validation(n *widgets.Node, value string) string {
 
 func Graphemes(n *widgets.Node, s *state.WidgetState) []string {
 	g := s.EditorClusters()
-	echo := widgets.Str(n, "echo", "normal")
-	if echo == "normal" {
+	mask, masked := echoMask(n)
+	if !masked {
 		return g
-	}
-	mask := widgets.Str(n, "echo_character", "*")
-	if echo == "none" {
-		mask = ""
 	}
 	displayed := make([]string, len(g))
 	for i, cluster := range g {
@@ -212,7 +208,7 @@ func Suggestions(n *widgets.Node, s *state.WidgetState) []string {
 		return nil
 	}
 	var out []string
-	prefix := len(text.Graphemes(s.Value))
+	prefix := len(s.EditorClusters())
 	for _, v := range values {
 		if strings.HasPrefix(v, s.Value) && v != s.Value {
 			gs := text.Graphemes(v)
@@ -226,7 +222,7 @@ func Suggestions(n *widgets.Node, s *state.WidgetState) []string {
 
 func Suggestion(n *widgets.Node, s *state.WidgetState) string {
 	matches := Suggestions(n, s)
-	if len(matches) == 0 || s.Cursor != len(text.Graphemes(s.Value)) || (s.Anchor >= 0 && s.Anchor != s.Cursor) {
+	if len(matches) == 0 || s.Cursor != len(s.EditorClusters()) || (s.Anchor >= 0 && s.Anchor != s.Cursor) {
 		return ""
 	}
 	index := ((s.Selected % len(matches)) + len(matches)) % len(matches)
@@ -275,7 +271,7 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 	if s == nil {
 		return false, nil
 	}
-	g := text.Graphemes(s.Value)
+	g := s.EditorClusters()
 	s.Cursor = max(0, min(s.Cursor, len(g)))
 	old := s.Cursor
 	alt := e.Modifiers()&tcell.ModAlt != 0

@@ -303,7 +303,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		case "input", "textarea":
 			if ws != nil {
 				focused := ctx.Focus == n.ID && widgets.NodeInSubtree(modalScope, n)
-				if x, y, visible := paintEditor(ctx, target, n, ws, st, cr, focused); visible {
+				if x, y, visible := paintEditor(ctx, cb, n, ws, st, cr, focused); visible {
 					cursorVisible = true
 					cursorX, cursorY = x, y
 					cursorStyle = resolveNodeCursorStyle(n, !ctx.WindowUnfocused)

@@ -758,10 +758,16 @@ func (r *Runtime) dispatchCommand(cmd core.Command) error {
 	if cmd.ID == "" {
 		return nil
 	}
-	if err := r.authorizeCommand(cmd); err != nil {
-		return err
+	var privateEditor *widgets.Node
+	if cmd.Origin == core.OriginWidget {
+		if _, ok := cmd.Payload["value"].(string); ok {
+			privateEditor = r.Nodes[cmd.NodeID]
+		}
 	}
-	return r.executeAction(cmd.ID, cmd.Payload)
+	if err := r.authorizeCommand(cmd); err != nil {
+		return maskEditorError(privateEditor, err)
+	}
+	return maskEditorError(privateEditor, r.executeAction(cmd.ID, cmd.Payload))
 }
 
 func (r *Runtime) authorizeCommand(cmd core.Command) error {
@@ -1011,7 +1017,7 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 				}
 			}()
 			if err := r.commitView(r); err != nil {
-				return err
+				return maskEditorError(n, err)
 			}
 			committed = true
 		} else {

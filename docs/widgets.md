@@ -128,6 +128,8 @@ Atomic spans cannot overlap each other. Keyboard movement skips their interiors,
 
 Use `rt.EditorSpans("edit")` in Go or `ui.editor_spans("edit")` in Lua for a copy of the live spans. Patch `editor_spans` to replace the declaration; use an empty array to clear it. An identical declaration on a retained editor leaves its live spans alone. Replacing bound text externally clears live spans and their history rather than assigning stale ranges to new text. Apply a new declaration to style the replacement. Invalid declarations fail transactionally. Spans on password or hidden-echo editors are not exposed by the accessor or painted.
 
+`Echo("password")` (`echo = "password"`) renders one mask grapheme per input grapheme and uses that mask for layout and selection. `echo = "none"` hides glyphs entirely. Neither mode copies or cuts editor text, including after a mouse drag. Snapshots omit editor values; errors from masked editor change/submit callbacks are reported without the original message. The underlying error is still available to trusted Go code via error unwrapping. Editing, bindings and callbacks still receive the real value: do not log it or render it in a separate widget.
+
 ### Memoizing a subtree in a Go `ViewFunc`
 
 Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.

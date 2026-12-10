@@ -73,9 +73,13 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		txt = primitive
 	}
 	w, h := 0, 0
-	for line := range strings.SplitSeq(txt, "\n") {
-		w = max(w, text.TextWidth(line))
-		h++
+	if (n.Type == "input" || n.Type == "textarea") && widgets.IsSensitiveNode(n) {
+		w, h = editors.MaskedSize(n, m.editors[n.ID], txt)
+	} else {
+		for line := range strings.SplitSeq(txt, "\n") {
+			w = max(w, text.TextWidth(line))
+			h++
+		}
 	}
 	if autoHeightEditor(n) {
 		w += editors.PrefixWidth(n, txt)

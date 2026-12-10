@@ -84,7 +84,6 @@ func commitReplacement(ctx *widgets.Context, n *widgets.Node, s *state.WidgetSta
 		return nil
 	}
 	next := state.CloneWidgetState(s)
-	next.Clusters, next.Indexed = s.Clusters, s.Indexed
 	changed, err := replace(n, next, a, b, value)
 	if err != nil || !changed {
 		return err

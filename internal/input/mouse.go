@@ -18,7 +18,7 @@ const doubleClickWindow = 400 * time.Millisecond
 
 func MouseCursor(n *widgets.Node, s *state.WidgetState, x, y int) {
 	cr := editors.Rect(n, s)
-	lines := editors.Visual(n, s, cr.W, false)
+	lines := editors.Visual(n, s, cr.W, true)
 	dx, dy := lines.Origin(cr, s)
 	row := y - cr.Y + dy
 	if !editors.VisualRows(n) {

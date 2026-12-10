@@ -119,9 +119,6 @@ func CloneWidgetState(s *WidgetState) *WidgetState {
 	cp.Redo = append([]string(nil), s.Redo...)
 	cp.Collection = CloneCollectionState(s.Collection)
 	cp.Primitive = ClonePrimitiveState(s.Primitive)
-	cp.Clusters = nil
-	cp.Positions = nil
-	cp.Indexed = false
 	return &cp
 }
 

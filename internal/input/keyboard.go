@@ -35,7 +35,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 	if s == nil {
 		return false, nil
 	}
-	g := text.Graphemes(s.Value)
+	g := s.EditorClusters()
 	old := max(0, min(s.Cursor, len(g)))
 	target := old
 	shift := e.Modifiers()&tcell.ModShift != 0
@@ -65,7 +65,7 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 		if e.Key() == tcell.KeyDown {
 			step = 1
 		}
-		lines := editors.Visual(n, s, editors.Rect(n, s).W, false)
+		lines := editors.Visual(n, s, editors.Rect(n, s).W, true)
 		target = lines.MoveVertical(old, step, n.Type == "textarea" && e.Modifiers()&tcell.ModAlt != 0)
 	case tcell.KeyCtrlA:
 		s.Anchor = 0
@@ -114,11 +114,15 @@ func HandleEditorControlKey(ctx *widgets.Context, st *State, n *widgets.Node, e 
 	default:
 		return false, nil
 	}
-	if target != old {
-		s.MoveEditorCursor(target, shift)
-		return true, nil
+	switch e.Key() {
+	case tcell.KeyLeft, tcell.KeyRight, tcell.KeyHome, tcell.KeyEnd:
+	default:
+		if target == old {
+			return false, nil
+		}
 	}
-	return e.Key() == tcell.KeyLeft || e.Key() == tcell.KeyRight || e.Key() == tcell.KeyHome || e.Key() == tcell.KeyEnd, nil
+	s.MoveEditorCursor(target, shift)
+	return true, nil
 }
 
 func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {

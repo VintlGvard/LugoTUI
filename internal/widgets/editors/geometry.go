@@ -43,23 +43,51 @@ type VisualLayout struct {
 	Clusters []string
 }
 
-func Visual(n *widgets.Node, s *state.WidgetState, width int, cache bool) *VisualLayout {
-	key := visualKey{value: s.Value, width: max(1, width), wrap: WrapMode(n), multiline: n.Type == "textarea"}
+func echoMask(n *widgets.Node) (string, bool) {
 	switch widgets.Str(n, "echo", "normal") {
 	case "password":
-		key.masked, key.mask = true, widgets.Str(n, "echo_character", "*")
+		return widgets.Str(n, "echo_character", "*"), true
 	case "none":
-		key.masked = true
+		return "", true
 	}
+	return "", false
+}
+
+func MaskedSize(n *widgets.Node, s *state.WidgetState, value string) (width, height int) {
+	mask, _ := echoMask(n)
+	if s == nil || s.Value != value {
+		s = &state.WidgetState{Value: value}
+	}
+	clusters := s.EditorClusters()
+	cellWidth := text.TextWidth(mask)
+	if n.Type == "input" {
+		return len(clusters) * cellWidth, 1
+	}
+	maxLength, length := 0, 0
+	height = 1
+	for _, g := range clusters {
+		if text.IsLineBreak(g) {
+			maxLength, length = max(maxLength, length), 0
+			height++
+		} else {
+			length++
+		}
+	}
+	return max(maxLength, length) * cellWidth, height
+}
+
+func Visual(n *widgets.Node, s *state.WidgetState, width int, cache bool) *VisualLayout {
+	mask, masked := echoMask(n)
+	key := visualKey{value: s.Value, width: max(1, width), wrap: WrapMode(n), multiline: n.Type == "textarea", mask: mask, masked: masked}
 	if previous, ok := n.Cache.LinesCacheData.(*VisualLayout); ok && previous.key == key {
 		return previous
 	}
 	clusters := s.EditorClusters()
-	var mask *string
+	var maskGlyph *string
 	if key.masked {
-		mask = &key.mask
+		maskGlyph = &key.mask
 	}
-	l := &VisualLayout{key: key, Clusters: clusters, EditorLines: text.WrapEditorLines(clusters, key.width, key.multiline, key.wrap, mask)}
+	l := &VisualLayout{key: key, Clusters: clusters, EditorLines: text.WrapEditorLines(clusters, key.width, key.multiline, key.wrap, maskGlyph)}
 	if cache {
 		n.Cache.LinesCacheData = l
 	}

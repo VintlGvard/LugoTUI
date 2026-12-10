@@ -1,6 +1,8 @@
 package render
 
 import (
+	"unicode/utf8"
+
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
@@ -11,7 +13,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-func paintEditor(ctx *widgets.Context, target tcell.Screen, n *widgets.Node, ws *state.WidgetState, st tcell.Style, outer core.Rect, focused bool) (int, int, bool) {
+func paintEditor(ctx *widgets.Context, target *CellBuffer, n *widgets.Node, ws *state.WidgetState, st tcell.Style, outer core.Rect, focused bool) (int, int, bool) {
 	cr := editors.Rect(n, ws)
 	clip, prefixClip := cr.Intersect(n.Clip), outer.Intersect(n.Clip)
 	lines := editors.Visual(n, ws, cr.W, true)
@@ -30,8 +32,18 @@ func paintEditor(ctx *widgets.Context, target tcell.Screen, n *widgets.Node, ws 
 		if cr.X > outer.X {
 			terminal.Put(target, outer.X, y, lines.LinePrefix(n, line.Number), st, prefixClip)
 		}
+		if y < clip.Y || y >= clip.Y+clip.H {
+			continue
+		}
 		start, end := lines.VisibleColumns(line, clip.X-cr.X+dx, clip.X+clip.W-cr.X+dx)
+		x := cr.X + lines.Column(line.Start, start) - dx
 		for i := start; i < end; i++ {
+			w := lines.Column(i, i+1)
+			left := x
+			x += w
+			if w == 0 || left < clip.X || x > clip.X+clip.W {
+				continue
+			}
 			style := st
 			for _, span := range spans {
 				if i >= span.Start && i < span.End {
@@ -41,8 +53,9 @@ func paintEditor(ctx *widgets.Context, target tcell.Screen, n *widgets.Node, ws 
 			if a >= 0 && i >= a && i < b {
 				style = style.Reverse(true)
 			}
-			x := cr.X + lines.Column(line.Start, i) - dx
-			terminal.Put(target, x, y, lines.Glyph(i), style, clip)
+			glyph := lines.Glyph(i)
+			first, size := utf8.DecodeRuneInString(glyph)
+			target.PutCellWidth(left, y, first, glyph[size:], w, style)
 		}
 	}
 	if ws.Value == "" {
