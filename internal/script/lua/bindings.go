@@ -11,28 +11,30 @@ import (
 )
 
 type Host struct {
-	ViewportSize   func() (int, int)
-	ReadOnly       func() bool
-	StagedCount    func() int
-	StagePatch     func(id string, props map[string]any) error
-	StageReplace   func(id string, tree *widgets.Node) error
-	SetFocus       func(id string)
-	Focused        func() string
-	FocusDirection func(dir string) string
-	FocusNext      func() string
-	FocusPrev      func() string
-	ScrollTo       func(id string, offset ...int) error
-	ScrollToBottom func(id string) error
-	ScrollToIndex  func(id string, index int) error
-	IsAtBottom     func(id string) bool
-	EditorSpans    func(id string) []core.EditorSpan
-	Dispatch       func(action string, payload any, replace bool) error
-	GetData        func(key string) any
-	SetData        func(key string, val any)
-	ClipboardGet   func() (string, error)
-	ClipboardSet   func(text string) error
-	EnterAltScreen func()
-	ExitAltScreen  func()
+	ViewportSize        func() (int, int)
+	ReadOnly            func() bool
+	StagedCount         func() int
+	StagePatch          func(id string, props map[string]any) error
+	StageReplace        func(id string, tree *widgets.Node) error
+	SetFocus            func(id string)
+	Focused             func() string
+	FocusDirection      func(dir string) string
+	FocusNext           func() string
+	FocusPrev           func() string
+	ScrollTo            func(id string, offset ...int) error
+	ScrollToBottom      func(id string) error
+	ScrollToIndex       func(id string, index int) error
+	IsAtBottom          func(id string) bool
+	EditorSpans         func(id string) []core.EditorSpan
+	BeginFormValidation func(id string) (string, error)
+	ApplyFormValidation func(id, ticket string, messages map[string]string) (bool, error)
+	Dispatch            func(action string, payload any, replace bool) error
+	GetData             func(key string) any
+	SetData             func(key string, val any)
+	ClipboardGet        func() (string, error)
+	ClipboardSet        func(text string) error
+	EnterAltScreen      func()
+	ExitAltScreen       func()
 }
 
 var widgetConstructors = slices.DeleteFunc(core.KnownComponentTypes(), func(kind string) bool { return kind == "custom" })
@@ -179,6 +181,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		L.Push(editorSpansToLua(L, spans))
 		return 1
 	}))
+	registerFormBindings(L, ui, host, checkWritable)
 	L.SetField(ui, "scroll_to", L.NewFunction(func(L *glua.LState) int {
 		checkWritable(L)
 		id := L.CheckString(1)

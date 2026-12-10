@@ -36,7 +36,7 @@ func TestHoverEnterLeaveScopeCleanup(t *testing.T) {
 			"dlg":  modal,
 		},
 		State: map[string]*state.WidgetState{"a": {}, "b": {}},
-		Command: func(cmd core.Command) error {
+		Command: func(cmd widgets.WidgetCommand) error {
 			log = append(log, cmd.ID+":"+cmd.NodeID)
 			return nil
 		},

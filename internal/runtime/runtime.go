@@ -376,9 +376,14 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 			*st = *r.inputState()
 		}
 	}
-	ctx.Command = func(cmd core.Command) error {
+	ctx.Command = func(cmd widgets.WidgetCommand) error {
 		syncOut()
-		err := r.DispatchCommand(cmd)
+		var err error
+		if cmd.Control != nil {
+			err = r.changeControl(cmd.Control, cmd.Property, cmd.Value)
+		} else {
+			err = r.DispatchCommand(cmd.Command)
+		}
 		syncIn()
 		return err
 	}
@@ -391,12 +396,6 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 	ctx.Changed = func(n *widgets.Node, s *state.WidgetState) error {
 		syncOut()
 		err := r.changed(n, s)
-		syncIn()
-		return err
-	}
-	ctx.ChangeControl = func(n *widgets.Node, prop string, value any) error {
-		syncOut()
-		err := r.changeControl(n, prop, value)
 		syncIn()
 		return err
 	}

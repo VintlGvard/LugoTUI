@@ -23,7 +23,7 @@ func TestBuiltinDefinitionsPaintAndActivate(t *testing.T) {
 		n := NewNode(kind).SetID(kind).Text("Lugo").OnClick("ok")
 		r := core.Rect{W: 20, H: 1}
 		var command core.Command
-		ctx := &Context{Command: func(c core.Command) error { command = c; return nil }}
+		ctx := &Context{Command: func(c WidgetCommand) error { command = c.Command; return nil }}
 		def.Paint(screen, n, ctx.Text(n), tcell.StyleDefault, r, r)
 		column := 0
 		if kind == "button" {

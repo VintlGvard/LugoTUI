@@ -9,7 +9,8 @@ import (
 )
 
 func TestBadgeMonochromeStillDistinguishesSeverity(t *testing.T) {
-	ctx := &Context{Theme: core.DefaultTheme(), Capabilities: terminal.CapabilityProfile{Known: true}}
+	theme := core.DefaultTheme()
+	mono := terminal.CapabilityProfile{Known: true}
 	screen := tcell.NewSimulationScreen("")
 	if err := screen.Init(); err != nil {
 		t.Fatal(err)
@@ -20,7 +21,8 @@ func TestBadgeMonochromeStillDistinguishesSeverity(t *testing.T) {
 		severity string
 		mark     rune
 	}{{"neutral", '-'}, {"info", 'i'}, {"success", '+'}, {"warn", '!'}, {"error", 'x'}} {
-		paintBadge(ctx, screen, Badge("界", tc.severity), tcell.StyleDefault, cell, cell)
+		badge := Badge("界", tc.severity)
+		paintBadge(screen, badge, "", BadgeStyle(badge, &theme, tcell.StyleDefault, mono), cell, cell)
 		ch, _, style, width := screen.GetContent(0, 0)
 		fg, _, _ := style.Decompose()
 		if ch != tc.mark || width != 1 || fg != tcell.ColorDefault {

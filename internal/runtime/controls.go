@@ -7,6 +7,10 @@ import (
 )
 
 func (r *Runtime) changeControl(n *widgets.Node, prop string, value any) error {
+	if prop == "form_action" {
+		role, _ := value.(string)
+		return r.formButton(n, role)
+	}
 	if n.Type == "select" {
 		if prop == "open" {
 			open, _ := value.(bool)

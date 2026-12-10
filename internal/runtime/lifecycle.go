@@ -142,7 +142,19 @@ func (r *Runtime) luaHost() scriptlua.Host {
 		},
 		IsAtBottom:  r.IsAtBottom,
 		EditorSpans: r.EditorSpans,
-		SetFocus:    func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
+		BeginFormValidation: func(id string) (string, error) {
+			if !r.inAction {
+				return "", errors.New("form validation requires an action")
+			}
+			return r.BeginFormValidation(id)
+		},
+		ApplyFormValidation: func(id, ticket string, messages map[string]string) (bool, error) {
+			if !r.inAction {
+				return false, errors.New("form validation requires an action")
+			}
+			return r.ApplyFormValidation(id, ticket, messages)
+		},
+		SetFocus: func(id string) { r.stagedFocus = &focusIntent{id: id, strict: true} },
 		Focused: func() string {
 			if r.stagedFocus != nil {
 				return r.stagedFocus.id

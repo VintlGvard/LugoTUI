@@ -351,6 +351,9 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 		}
 	}
 	property = ""
+	if err := ValidateFormProps(n); err != nil {
+		return err
+	}
 	for _, validate := range validators {
 		if validate != nil {
 			if err := validate(n); err != nil {

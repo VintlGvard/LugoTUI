@@ -14,8 +14,8 @@ func InvalidateMeasure(n *widgets.Node) {
 
 func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*state.WidgetState) bool {
 	textChanged := false
-	var bindText func(*widgets.Node, bool)
-	bindText = func(n *widgets.Node, inactivePane bool) {
+	var bindText func(*widgets.Node, bool, *state.FormReport)
+	bindText = func(n *widgets.Node, inactivePane bool, form *state.FormReport) {
 		if n == nil {
 			return
 		}
@@ -25,7 +25,21 @@ func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*
 			n.Cache.PaneInactive = inactivePane
 			textChanged = true
 		}
-		if n.Type == "text" || n.Type == "button" || n.Type == "viewport" {
+		if n.Type == "form" {
+			form = widgets.FormReport(n, data, states)
+		}
+		formDisplay := false
+		if form != nil && n.Type == "text" {
+			if id := widgets.Str(n, "field_error", ""); id != "" {
+				bound, formDisplay = form.Errors[id], true
+			} else if widgets.Flag(n, "form_summary") {
+				bound, formDisplay = form.Summary, true
+			}
+		}
+		n.Cache.FormDisplay = formDisplay
+		if formDisplay {
+			isBound = true
+		} else if n.Type == "text" || n.Type == "button" || n.Type == "viewport" {
 			if key := widgets.Str(n, "bind", ""); key != "" {
 				bound, isBound = data[key].(string)
 			}
@@ -42,15 +56,15 @@ func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*
 		if n.Type == "tabs" {
 			active := widgets.TabIndex(n, widgets.ResolveControlValue(n, "active", data, states[n.ID]))
 			for i, child := range n.Children {
-				bindText(child, i != active)
+				bindText(child, i != active, form)
 			}
 			return
 		}
 		for _, child := range n.Children {
-			bindText(child, false)
+			bindText(child, false, form)
 		}
 	}
-	bindText(root, false)
+	bindText(root, false, nil)
 	return textChanged
 }
 

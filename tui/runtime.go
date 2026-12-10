@@ -298,6 +298,14 @@ func (r *Runtime) EditorSpans(id string) []EditorSpan {
 	return r.runtime.EditorSpans(id)
 }
 
+func (r *Runtime) BeginFormValidation(id string) (string, error) {
+	return r.runtime.BeginFormValidation(id)
+}
+
+func (r *Runtime) ApplyFormValidation(id, ticket string, messages map[string]string) (bool, error) {
+	return r.runtime.ApplyFormValidation(id, ticket, messages)
+}
+
 func (r *Runtime) ScrollTo(id string, offset ...int) error {
 	return r.runtime.ScrollTo(id, offset...)
 }

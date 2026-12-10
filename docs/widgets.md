@@ -321,6 +321,37 @@ Focus the divider with Tab or a primary click, then resize with Left/Right or Up
 
 `Divider("Overview")` / `ui.divider {title="Overview"}` draws a horizontal rule with an optional title; `.Axis("vertical")` / `axis="vertical"` turns it upright. The rule remains visible when the title cannot fit. `Badge("Offline", "warn")` / `ui.badge {text="Offline", severity="warn"}` uses the theme's semantic foreground unless an explicit style overrides it. `neutral`, `info`, `success`, `warn` and `error` have distinct marks (`-`, `i`, `+`, `!`, `x`), including in monochrome and at one cell wide. Neither component takes focus by default.
 
+### Form
+
+```go
+Form(
+    Input("name").SetID("name").Required(true),
+    FieldError("name"),
+    Input("secret").SetID("secret").Echo("password").Required(true),
+    FieldError("secret"),
+    FormSummary(),
+    Row(FormSubmit("Save"), FormCancel("Cancel")),
+).SetID("profile").Gap(1).OnSubmit("save").OnCancel("cancel")
+```
+
+```lua
+ui.form { id="profile", gap=1, on_submit="save", on_cancel="cancel",
+  ui.input {id="name", bind="name", required=true},
+  ui.text {field_error="name"},
+  ui.input {id="secret", bind="secret", echo="password", required=true},
+  ui.text {field_error="secret"},
+  ui.text {form_summary=true},
+  ui.row {
+    ui.button {id="save_button", text="Save", form_action="submit"},
+    ui.button {id="cancel_button", text="Cancel", form_action="cancel"},
+  },
+}
+```
+
+The nearest form owns its buttons and visible, enabled bound fields. Nested forms are independent. `required` checks non-blank Input/Textarea, true Checkbox/Switch, or an enabled RadioGroup/Select choice. Editors also honor `validation_pattern` / `validation_error`. Submit via a form button with Enter, Space or mouse; it either invokes `on_submit` once or shows the per-field messages and summary, then focuses the first invalid focusable field. Reports are displayed only while their field configuration and bound values match. Cancel clears the report and pending validation without changing bound values; use `on_cancel` if the app should reset them. Both callbacks receive only the form `id`; trusted handlers read bound values from the runtime. For masked fields the report uses `Invalid value` instead of caller-provided details, and submit/cancel failures from a form containing a masked editor have a redacted diagnostic.
+
+For asynchronous validation call `rt.BeginFormValidation("profile")` and carry the returned ticket through an existing task or staged effect. On the runtime owner, call `rt.ApplyFormValidation("profile", ticket, map[string]string{"name": "Already used"})`. The Lua action equivalents are `ui.begin_form_validation("profile")` and `ui.apply_form_validation("profile", ticket, {name="Already used"})`. A ticket is single-use, starts from the current committed revision (the action's resulting revision when issued in an action), and is superseded by a newer request. A different revision, form snapshot or cancelled request returns `false` without changing UI state. This is conservative: an unrelated commit also makes a ticket stale, so issue a new request if needed. An empty map clears the report; a validation result never auto-submits the form.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).

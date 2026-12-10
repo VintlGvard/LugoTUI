@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
@@ -127,7 +126,7 @@ func TestChordResetsOnScopeSwitchAndEsc(t *testing.T) {
 		Nodes: nodes,
 		State: map[string]*state.WidgetState{"main_btn": {}, "m_btn": {}},
 		Focus: "main_btn",
-		Command: func(cmd core.Command) error {
+		Command: func(cmd widgets.WidgetCommand) error {
 			dispatched = append(dispatched, cmd.ID)
 			return nil
 		},
@@ -171,7 +170,7 @@ func TestChordPersistsAcrossHandleKeyWithNamedRoot(t *testing.T) {
 		Nodes: map[string]*widgets.Node{"root": root, "btn": widgets.FindNode(root, "btn")},
 		State: map[string]*state.WidgetState{"btn": {}},
 		Focus: "btn",
-		Command: func(cmd core.Command) error {
+		Command: func(cmd widgets.WidgetCommand) error {
 			actions = append(actions, cmd.ID)
 			return nil
 		},

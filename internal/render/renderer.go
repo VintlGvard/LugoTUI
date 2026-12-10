@@ -246,8 +246,11 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		if n.Type == "viewport" {
 			paintViewport(ctx, cb, n, ws, st, clip)
 		} else if def.PaintState != nil {
-			def.PaintState(ctx, target, n, st, cr, clip)
+			def.PaintState(widgets.PaintState{Data: ctx.Data, Widget: ws}, target, n, st, cr, clip)
 		} else if handled {
+			if n.Type == "badge" {
+				st = widgets.BadgeStyle(n, &ctx.Theme, st, cap)
+			}
 			if virtualRow && n.Type == "text" {
 				widgets.PaintPlacedText(target, n, ctx.Text(n), st, cr, clip)
 			} else if !virtualRow && !ctx.Selection.Empty() && ctx.ValidTextSelection(n) {

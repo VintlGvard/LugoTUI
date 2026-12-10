@@ -33,6 +33,12 @@ func Tab(id, label string, children ...*Node) *Node     { return widgets.Tab(id,
 func Divider(title ...string) *Node                     { return widgets.Divider(title...) }
 func Badge(text string, severity ...string) *Node       { return widgets.Badge(text, severity...) }
 
+func Form(children ...*Node) *Node    { return widgets.Form(children...) }
+func FormSubmit(label string) *Node   { return widgets.FormSubmit(label) }
+func FormCancel(label string) *Node   { return widgets.FormCancel(label) }
+func FieldError(fieldID string) *Node { return widgets.FieldError(fieldID) }
+func FormSummary() *Node              { return widgets.FormSummary() }
+
 type BorderGlyphs = core.BorderGlyphs
 
 type BorderSides = core.BorderSides

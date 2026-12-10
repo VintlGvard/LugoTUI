@@ -192,8 +192,8 @@ func pointerSplit(ctx *Context, n *Node, ev core.MouseEvent) (bool, error) {
 	return true, nil
 }
 
-func paintSplit(ctx *Context, screen tcell.Screen, n *Node, style tcell.Style, bounds, clip core.Rect) {
-	_, divider, _ := SplitRects(n, ctx.State[n.ID], bounds)
+func paintSplit(state PaintState, screen tcell.Screen, n *Node, style tcell.Style, bounds, clip core.Rect) {
+	_, divider, _ := SplitRects(n, state.Widget, bounds)
 	glyph := '│'
 	if Str(n, "axis", "") == "vertical" {
 		glyph = '─'

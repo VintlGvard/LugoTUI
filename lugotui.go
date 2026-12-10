@@ -268,6 +268,11 @@ var (
 	Split            = tui.Split
 	Divider          = tui.Divider
 	Badge            = tui.Badge
+	Form             = tui.Form
+	FormSubmit       = tui.FormSubmit
+	FormCancel       = tui.FormCancel
+	FieldError       = tui.FieldError
+	FormSummary      = tui.FormSummary
 	Input            = tui.Input
 	Textarea         = tui.Textarea
 	List             = tui.List

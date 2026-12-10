@@ -73,12 +73,12 @@ func pointerTabs(ctx *Context, n *Node, ev core.MouseEvent) (bool, error) {
 	return pointerOption(ctx, n, tabOptions(n), TabIndex(n, ctx.ControlValue(n, "active")), bar, ev.LocalX, ev.LocalY)
 }
 
-func paintTabs(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
+func paintTabs(state PaintState, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
 	bar, _ := TabRects(n, cr)
 	p := tabOptions(n)
 	if len(p.options) == 0 {
 		terminal.Put(screen, bar.X, bar.Y, "No tabs", st.Dim(true), bar.Intersect(clip))
 		return
 	}
-	paintOptions(screen, n, p, TabIndex(n, ctx.ControlValue(n, "active")), st, bar, clip, "    ", ">   ")
+	paintOptions(screen, n, p, TabIndex(n, state.ControlValue(n, "active")), st, bar, clip, "    ", ">   ")
 }

@@ -95,33 +95,34 @@ type ComponentSchema struct {
 var componentSchemaList = []ComponentSchema{
 	{Type: "badge", Category: "primitive", Props: []string{"text", "severity"}},
 	{Type: "box", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "focusable", "keymap", "on_key", "flex_wrap"}},
-	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key"}},
-	{Type: "checkbox", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change"}},
+	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key", "form_action"}},
+	{Type: "checkbox", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change", "required"}},
 	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed", "cursor_style"}},
 	{Type: "custom", Category: "primitive", Props: []string{"focusable", "keymap", "on_key"}},
 	{Type: "divider", Category: "primitive", Props: []string{"axis", "title"}},
 	{Type: "filepicker", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_navigate"}, Props: []string{"items", "source", "current_dir", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "show_size", "show_permissions", "selected", "on_select", "on_change", "on_navigate"}},
+	{Type: "form", Category: "container", RequiresID: true, Events: []string{"on_submit", "on_cancel"}, Props: []string{"gap", "padding", "on_submit", "on_cancel"}},
 	{Type: "grid", Category: "container", Props: []string{"grid_columns", "grid_rows", "gap", "align", "padding", "margin", "keymap", "on_key"}},
 	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
-	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "auto_height", "echo", "echo_character", "char_limit", "editor_spans", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
+	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "auto_height", "echo", "echo_character", "char_limit", "editor_spans", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit", "required"}},
 	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_highlight"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "always_filter", "query", "loading", "empty_text", "error_text", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change", "on_highlight"}},
 	{Type: "overlay", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
 	{Type: "panel", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "progress", Category: "primitive", RequiresID: true, Props: []string{"percent", "animated", "duration", "gradient", "show_percentage", "percent_format", "fill", "empty"}},
-	{Type: "radio_group", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "bind", "options", "value", "on_change"}},
+	{Type: "radio_group", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "bind", "options", "value", "on_change", "required"}},
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
-	{Type: "select", Category: "composite", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"bind", "options", "value", "placeholder", "filterable", "on_change"}},
+	{Type: "select", Category: "composite", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"bind", "options", "value", "placeholder", "filterable", "on_change", "required"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "split", Category: "container", Focusable: true, RequiresID: true, Props: []string{"axis", "ratio", "split_size", "min_size"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
-	{Type: "switch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change"}},
+	{Type: "switch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change", "required"}},
 	{Type: "tabs", Category: "container", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"axis", "active", "bind", "on_change"}},
 	{Type: "table", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"columns", "rows", "source", "show_header", "selected", "spatial_nav", "sortable", "sort_column", "sort_desc", "multi_select", "empty_text", "on_select", "on_change"}},
-	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg"}},
-	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "editor_spans", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit"}},
+	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg", "field_error", "form_summary"}},
+	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "editor_spans", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "validation_pattern", "validation_error", "on_change", "on_submit", "required"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_expand"}, Props: []string{"items", "source", "selected", "branch_indent", "open_char", "close_char", "show_icons", "filterable", "query", "empty_text", "spatial_nav", "on_select", "on_change", "on_expand"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "sticky_bottom", "show_scrollbar", "scroll_x", "selectable", "copy_on_select", "spatial_nav", "on_change"}},
@@ -250,6 +251,14 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		default:
 			return errors.New("severity must be neutral, info, success, warn or error")
 		}
+	case "form_action":
+		if v != "submit" && v != "cancel" {
+			return errors.New("form_action must be submit or cancel")
+		}
+	case "field_error":
+		if id, ok := v.(string); !ok || len(id) == 0 || len(id) > MaxIDBytes {
+			return errors.New("field_error requires a field ID up to 128 bytes")
+		}
 	case "ratio":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1 {
 			return errors.New("ratio must be between 0 and 1")
@@ -262,7 +271,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if _, err := ParseChoiceOptions(v); err != nil {
 			return err
 		}
-	case "active", "value", "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
+	case "active", "value", "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_cancel", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
 		s, ok := v.(string)
 		if !ok {
 			return fmt.Errorf("%s must be string", k)
@@ -326,7 +335,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if _, ok := v.(BorderGlyphs); !ok {
 			return errors.New("border_glyphs must be BorderGlyphs")
 		}
-	case "checked", "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
+	case "required", "form_summary", "checked", "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
 		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x", "flex_wrap", "auto_height", "submit_on_enter", "always_filter", "loading", "sortable", "sort_desc":
 		if _, ok := v.(bool); !ok {

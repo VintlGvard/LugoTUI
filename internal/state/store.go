@@ -92,6 +92,7 @@ type PrimitiveState struct {
 	Control                        *ControlValue
 	PopupOpen                      bool
 	Split                          *SplitState
+	Form                           *FormState
 }
 
 type SplitSpec struct {

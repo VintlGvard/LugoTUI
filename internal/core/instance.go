@@ -2,31 +2,32 @@ package core
 
 type Instance struct {
 	LayoutText          string
-	LayoutBound         bool
 	LastPropText        string
 	LayoutDigest        uint64
 	BoundTextDigest     uint64
 	IntrinsicCache      [2]float64
-	IntrinsicValid      bool
 	MeasuredWidth       int
 	MeasuredHeightCache float64
-	MeasuredValid       bool
 	ScrollExtent        int
 	ScrollExtentX       int
+	PopupOwner          string
+	CustomCursorX       int
+	CustomCursorY       int
+	LinesCacheText      string
+	LinesCacheWidth     int
+	LinesCacheLimit     int
+	LinesCacheData      any
+	LayoutBound         bool
+	FormDisplay         bool
+	IntrinsicValid      bool
+	MeasuredValid       bool
 	Scrollbar           bool
 	AnchorUnresolved    bool
 	PaneInactive        bool
 	PopupFilter         bool
-	PopupOwner          string
-	CustomCursorX       int
-	CustomCursorY       int
 	CustomCursorSet     bool
-	LinesCacheText      string
-	LinesCacheWidth     int
-	LinesCacheLimit     int
 	LinesCacheWrap      bool
 	LinesCacheValid     bool
-	LinesCacheData      any
 }
 
 func (in *Instance) ResetMeasurement() {

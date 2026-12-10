@@ -80,13 +80,13 @@ func measureSelect(n *Node) (int, int) {
 	return max(choiceOptions(n).width-2, text.TextWidth(Str(n, "placeholder", "Select…"))+2), 1
 }
 
-func paintSelect(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
+func paintSelect(state PaintState, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
 	if Flag(n, "disabled") {
 		st = st.Dim(true)
 	}
 	p := choiceOptions(n)
 	label := Str(n, "placeholder", "Select…")
-	if i := p.index(ctx.ControlValue(n, "value")); i >= 0 {
+	if i := p.index(state.ControlValue(n, "value")); i >= 0 {
 		label = p.options[i].Label
 	}
 	terminal.Put(screen, cr.X, cr.Y, "▾", st, clip)
@@ -101,7 +101,7 @@ func handleSelect(ctx *Context, n *Node, e *tcell.EventKey) (bool, error) {
 }
 
 func activateSelect(ctx *Context, n *Node) error {
-	if !Focusable(n) || !ResolveOverlayIndex(ctx).InScope(n) || ctx.ChangeControl == nil {
+	if !Focusable(n) || !ResolveOverlayIndex(ctx).InScope(n) {
 		return nil
 	}
 	return ctx.ChangeControl(n, "open", true)

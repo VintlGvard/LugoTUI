@@ -90,7 +90,7 @@ func measureRadio(n *Node) (int, int) {
 }
 
 func chooseOption(ctx *Context, n *Node, p *optionLayout, index int) error {
-	if index < 0 || index >= len(p.options) || p.options[index].Disabled || ctx.ChangeControl == nil || !Focusable(n) {
+	if index < 0 || index >= len(p.options) || p.options[index].Disabled || !Focusable(n) {
 		return nil
 	}
 	value, prop := p.options[index].Value, ControlProperty(n)
@@ -164,13 +164,13 @@ func pointerOption(ctx *Context, n *Node, p *optionLayout, selected int, cr core
 	return true, chooseOption(ctx, n, p, i)
 }
 
-func paintRadio(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
+func paintRadio(state PaintState, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
 	p := choiceOptions(n)
 	if len(p.options) == 0 {
 		terminal.Put(screen, cr.X, cr.Y, "No options", st.Dim(true), clip)
 		return
 	}
-	selected := p.index(ctx.ControlValue(n, "value"))
+	selected := p.index(state.ControlValue(n, "value"))
 	paintOptions(screen, n, p, selected, st, cr, clip, "( ) ", "(*) ")
 }
 

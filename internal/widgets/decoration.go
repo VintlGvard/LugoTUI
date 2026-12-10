@@ -68,7 +68,7 @@ func paintRule(screen tcell.Screen, bounds, clip core.Rect, glyph rune, style tc
 	}
 }
 
-func paintDivider(_ *Context, screen tcell.Screen, n *Node, style tcell.Style, bounds, clip core.Rect) {
+func paintDivider(screen tcell.Screen, n *Node, _ string, style tcell.Style, bounds, clip core.Rect) {
 	label := measureDecorationLabel(n, "title")
 	if Str(n, "axis", "") == "vertical" {
 		x := bounds.X + bounds.W/2
@@ -102,26 +102,32 @@ func measureBadge(n *Node) (int, int) {
 	return width + 2, 1
 }
 
-func badgeMark(theme core.Theme, severity string) (rune, string) {
-	switch severity {
+func badgeSeverity(n *Node) int {
+	switch Str(n, "severity", "neutral") {
 	case "info":
-		return 'i', theme.InfoForeground
+		return 1
 	case "success":
-		return '+', theme.SuccessForeground
+		return 2
 	case "warn":
-		return '!', theme.WarningForeground
+		return 3
 	case "error":
-		return 'x', theme.ErrorForeground
+		return 4
 	default:
-		return '-', theme.MutedForeground
+		return 0
 	}
 }
 
-func paintBadge(ctx *Context, screen tcell.Screen, n *Node, style tcell.Style, bounds, clip core.Rect) {
-	mark, color := badgeMark(ctx.Theme, Str(n, "severity", "neutral"))
+func BadgeStyle(n *Node, theme *core.Theme, style tcell.Style, cap terminal.CapabilityProfile) tcell.Style {
+	colors := [...]string{theme.MutedForeground, theme.InfoForeground, theme.SuccessForeground, theme.WarningForeground, theme.ErrorForeground}
+	color := colors[badgeSeverity(n)]
 	if _, authored := core.StyleFromProps(n.Props).Foreground(); !authored && color != "" {
-		style = style.Foreground(terminal.ResolveColor(color, ctx.Capabilities))
+		return style.Foreground(terminal.ResolveColor(color, cap))
 	}
+	return style
+}
+
+func paintBadge(screen tcell.Screen, n *Node, _ string, style tcell.Style, bounds, clip core.Rect) {
+	mark := rune("-i+!x"[badgeSeverity(n)])
 	clip = bounds.Intersect(clip)
 	terminal.PutRune(screen, bounds.X, bounds.Y, mark, style, clip)
 	terminal.Put(screen, bounds.X+2, bounds.Y, measureDecorationLabel(n, "text").text, style, clip)

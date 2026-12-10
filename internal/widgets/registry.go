@@ -14,6 +14,13 @@ type PrimitiveFlagWriter interface {
 	SetPrimitiveFlag(ctx *Context, id, key string, value bool, next state.PrimitiveState) func()
 }
 
+type WidgetCommand struct {
+	core.Command
+	Control  *Node
+	Property string
+	Value    any
+}
+
 type Context struct {
 	BackdropClick     func(id string) error
 	Root              *Node
@@ -36,14 +43,16 @@ type Context struct {
 	Clipboard         terminal.Clipboard
 	Clock             core.Clock
 	RequestPaste      func(targetID string) error
-	Command           func(cmd core.Command) error
+	Command           func(cmd WidgetCommand) error
 	Action            func(name string, payload map[string]any) error
 	Changed           func(n *Node, s *state.WidgetState) error
-	ChangeControl     func(n *Node, prop string, value any) error
 	PrimitiveFlags    PrimitiveFlagWriter
 }
 
 func (c *Context) Text(n *Node) string {
+	if n.Cache.FormDisplay {
+		return n.Cache.LayoutText
+	}
 	if key := Str(n, "bind", ""); key != "" {
 		if value, ok := c.Data[key].(string); ok {
 			return value
@@ -72,18 +81,34 @@ func (c *Context) Dispatch(origin, nodeID, action string, payload map[string]any
 		return nil
 	}
 	if c.Command != nil {
-		return c.Command(core.Command{
+		return c.Command(WidgetCommand{Command: core.Command{
 			ID:      action,
 			Origin:  origin,
 			NodeID:  nodeID,
 			Focus:   c.Focus,
 			Payload: payload,
-		})
+		}})
 	}
 	if c.Action != nil {
 		return c.Action(action, payload)
 	}
 	return nil
+}
+
+func (c *Context) ChangeControl(n *Node, prop string, value any) error {
+	if c.Command == nil {
+		return nil
+	}
+	return c.Command(WidgetCommand{Control: n, Property: prop, Value: value})
+}
+
+type PaintState struct {
+	Data   map[string]any
+	Widget *state.WidgetState
+}
+
+func (s PaintState) ControlValue(n *Node, prop string) any {
+	return ResolveControlValue(n, prop, s.Data, s.Widget)
 }
 
 type Definition struct {
@@ -93,7 +118,7 @@ type Definition struct {
 	SingleLine   bool
 	WrapHeight   bool
 	Paint        func(screen tcell.Screen, n *Node, label string, st tcell.Style, cr, clip core.Rect)
-	PaintState   func(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect)
+	PaintState   func(state PaintState, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect)
 	Handle       func(ctx *Context, n *Node, e *tcell.EventKey) (bool, error)
 	Pointer      func(ctx *Context, n *Node, ev core.MouseEvent) (bool, error)
 	Activate     func(ctx *Context, n *Node) error
@@ -146,10 +171,10 @@ var defaultRegistry = func() *Registry {
 			def.Pointer = pointerSplit
 		case "divider":
 			def.Measure = measureDivider
-			def.PaintState = paintDivider
+			def.Paint = paintDivider
 		case "badge":
 			def.Measure = measureBadge
-			def.PaintState = paintBadge
+			def.Paint = paintBadge
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"
@@ -175,6 +200,9 @@ func (r *Registry) Types() []string {
 func editorInitialValue(n *Node) string { return Str(n, "text", "") }
 
 func activateButton(ctx *Context, n *Node) error {
+	if role := Str(n, "form_action", ""); role != "" && ctx.Command != nil {
+		return ctx.ChangeControl(n, "form_action", role)
+	}
 	return ctx.Dispatch(core.OriginWidget, n.ID, Str(n, "on_click", ""), map[string]any{"id": n.ID})
 }
 

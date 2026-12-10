@@ -60,8 +60,8 @@ func ResolveControlValue(n *Node, prop string, data map[string]any, s *state.Wid
 	return ControlDefault(n, prop)
 }
 
-func toggleValue(c *Context, n *Node) bool {
-	if checked, ok := c.ControlValue(n, "checked").(bool); ok {
+func toggleValue(n *Node, value any) bool {
+	if checked, ok := value.(bool); ok {
 		return checked
 	}
 	return Flag(n, "checked")
@@ -79,10 +79,10 @@ func handleToggle(ctx *Context, n *Node, e *tcell.EventKey) (bool, error) {
 }
 
 func activateToggle(ctx *Context, n *Node) error {
-	if !Focusable(n) || !ResolveOverlayIndex(ctx).InScope(n) || ctx.ChangeControl == nil {
+	if !Focusable(n) || !ResolveOverlayIndex(ctx).InScope(n) {
 		return nil
 	}
-	return ctx.ChangeControl(n, "checked", !toggleValue(ctx, n))
+	return ctx.ChangeControl(n, "checked", !toggleValue(n, ctx.ControlValue(n, "checked")))
 }
 
 func toggleMark(n *Node, checked bool) string {
@@ -105,11 +105,11 @@ func measureToggleLabel(n *Node, label string) string {
 	return toggleMark(n, false)
 }
 
-func paintToggle(ctx *Context, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
+func paintToggle(state PaintState, screen tcell.Screen, n *Node, st tcell.Style, cr, clip core.Rect) {
 	if Flag(n, "disabled") {
 		st = st.Dim(true)
 	}
-	mark := toggleMark(n, toggleValue(ctx, n))
+	mark := toggleMark(n, toggleValue(n, state.ControlValue(n, "checked")))
 	terminal.Put(screen, cr.X, cr.Y, mark, st, clip)
 	terminal.Put(screen, cr.X+len(mark)+1, cr.Y, Str(n, "label", Str(n, "text", "")), st, clip)
 }
