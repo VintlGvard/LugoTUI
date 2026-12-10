@@ -42,6 +42,10 @@ func truncateUTF8Suffix(s string, maxBytes int) string {
 }
 
 func FormatGeneratedID(parentID, nodeType string, props map[string]any, idx int, used map[string]bool) string {
+	return ReserveGeneratedID(GeneratedIDBase(parentID, nodeType, props, idx), used)
+}
+
+func GeneratedIDBase(parentID, nodeType string, props map[string]any, idx int) string {
 	base := "root"
 	if parentID != "" {
 		suffix := fmt.Sprintf("%s_%d", nodeType, idx)
@@ -58,6 +62,10 @@ func FormatGeneratedID(parentID, nodeType string, props map[string]any, idx int,
 	if len(base) > maxBaseBytes {
 		base = truncateUTF8Suffix(base, maxBaseBytes)
 	}
+	return base
+}
+
+func ReserveGeneratedID(base string, used map[string]bool) string {
 	candidate := base
 	for seq := 2; used[candidate]; seq++ {
 		candidate = fmt.Sprintf("%s_%d", base, seq)

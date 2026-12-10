@@ -67,6 +67,26 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
   - `.OnRawKey(func(e *tcell.EventKey) bool)` — low-level keyboard event interception (returns true to consume)
   - `.OnPaint(func(c Canvas))` — custom canvas drawing pass
 
+### Memoizing a subtree in a Go `ViewFunc`
+
+Use `rt.Memo(key, build)` to skip building a section on subsequent renders with the same key. In this example, changing the heading does not rebuild the summary. Update `summary` and `summary_version` together when the summary changes.
+
+```go
+func view(rt *tui.Runtime) *tui.Node {
+    key := fmt.Sprintf("summary:%d", rt.Int("summary_version"))
+    panel := rt.Memo(key, func() *tui.Node {
+        return tui.Panel("Summary", tui.Text(rt.String("summary"))).SetID("summary")
+    })
+    return tui.Column(tui.Text(rt.String("heading")), panel)
+}
+```
+
+- The key must be 1–128 bytes and unique across the render, including nested memos. Mount the result at most once. Call `Memo` only during a `ViewFunc` (otherwise it panics), and apply setters such as `.SetID()` inside the builder, not to the returned placeholder.
+- Change the key whenever a value used to build the subtree or captured by an inline callback changes. Use a section prefix and a version when the input is large. Inline callbacks keep the closures created by the cached build, not new closures from later renders. Keep builders free of side effects: hits never call them.
+- A memo key is not a widget ID. Use stable `.SetID()` values for reordered or dynamic children. Generated IDs still follow the normal parent/position rules. If those IDs change, the runtime updates the affected memo section without rerunning its builder.
+- Hits reuse the owned subtree and unchanged widget state. Layout still reacts to new dimensions, ancestors and anchor targets. `Bind` reads the current model (including bound text and editor values) without changing the key.
+- Only keys mounted in the last successful render stay cached. Failed renders and rolled-back batches keep the previous entries. A reload starts with an empty memo cache; normal widget state migration by ID and type still applies.
+
 ### Custom Canvas API (`Canvas`)
 Widgets created with `Custom(paintFn)` or nodes with `.OnPaint(paintFn)` receive a `Canvas` interface with local coordinates `(0, 0)` at content top-left:
 - `c.Width() int`, `c.Height() int`, `c.Bounds() Rect`
@@ -101,6 +121,7 @@ The embedded module is loaded via `local ui = require('ui')`.
 - If `view` is a function, it runs **once** when `Load` or `Reload` reaches view construction (including attempts that later fail validation).
 - A table is also accepted directly as `view`.
 - `ui.set` does **not** re-invoke `view`; changing model data alone does not rebuild node properties or child hierarchies.
+- `ui.memo(key, fn)` runs `fn` on every call and returns its node table. The key must be a string of 1–128 bytes. The result goes through normal Lua node conversion with sandbox limits, and mounting it still requires normal validation. There is no subtree cache in retained Lua mode.
 
 ### Explicit Update Paths
 

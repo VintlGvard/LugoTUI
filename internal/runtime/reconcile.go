@@ -29,13 +29,20 @@ func validateTree(root *widgets.Node) (map[string]*widgets.Node, error) {
 
 func sanitizeGoTreeProps(root *widgets.Node) error {
 	for node := range widgets.Ordered(root) {
-		for key, value := range node.Props {
-			cloned, err := core.CloneValue(value)
-			if err != nil {
-				return &core.NodeError{NodeID: node.ID, NodeType: node.Type, NodeRef: node, Property: key, Err: err}
-			}
-			node.Props[key] = cloned
+		if err := sanitizeGoNodeProps(node); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func sanitizeGoNodeProps(node *widgets.Node) error {
+	for key, value := range node.Props {
+		cloned, err := core.CloneValue(value)
+		if err != nil {
+			return &core.NodeError{NodeID: node.ID, NodeType: node.Type, NodeRef: node, Property: key, Err: err}
+		}
+		node.Props[key] = cloned
 	}
 	return nil
 }
@@ -86,6 +93,16 @@ func wrapInlineAction(raw any) (GoActionFunc, bool) {
 }
 
 func (r *Runtime) bindInlineActions(root *widgets.Node) error {
+	r.resetInlineActions()
+	for node := range widgets.Ordered(root) {
+		if err := bindNodeInline(node, r.registerInlineAction); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Runtime) resetInlineActions() {
 	if r.GoActions == nil {
 		r.GoActions = map[string]GoActionFunc{}
 	}
@@ -94,15 +111,14 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 	}
 	r.inlineActionKeys = make(map[string]struct{})
 	r.inlineActionsDirty = false
-	for node := range widgets.Ordered(root) {
-		if err := r.bindNodeInline(node, true); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
-func (r *Runtime) bindNodeInline(n *widgets.Node, register bool) error {
+func (r *Runtime) registerInlineAction(name string, fn GoActionFunc) {
+	r.GoActions[name] = fn
+	r.inlineActionKeys[name] = struct{}{}
+}
+
+func bindNodeInline(n *widgets.Node, register func(string, GoActionFunc)) error {
 	if len(n.InlineActions) == 0 {
 		return nil
 	}
@@ -137,23 +153,36 @@ func (r *Runtime) bindNodeInline(n *widgets.Node, register bool) error {
 		} else {
 			n.Props[prop] = action
 		}
-		if register {
-			r.GoActions[action] = fn
-			r.inlineActionKeys[action] = struct{}{}
+		if register != nil {
+			register(action, fn)
 		}
 	}
 	return nil
 }
 
 func (r *Runtime) inspectNodeFeatures(n *widgets.Node) {
-	if widgets.HasAnchor(n) {
-		r.hasAnchors = true
-		spec, _ := n.Props["anchor"].(map[string]any)
-		r.hasCursorAnchors = r.hasCursorAnchors || spec["placement"] == core.AnchorCursor
+	f := featuresOf(n)
+	r.hasAnchors = r.hasAnchors || f.anchors
+	r.hasCursorAnchors = r.hasCursorAnchors || f.cursorAnchors
+	r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || f.autoFocus
+	r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents || f.focusEvents
+}
+
+type treeFeatures struct {
+	anchors, cursorAnchors, autoFocus, focusEvents bool
+}
+
+func featuresOf(n *widgets.Node) treeFeatures {
+	f := treeFeatures{
+		autoFocus:   widgets.Flag(n, "auto_focus"),
+		focusEvents: widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != "",
 	}
-	r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || widgets.Flag(n, "auto_focus")
-	r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents ||
-		widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != ""
+	if widgets.HasAnchor(n) {
+		f.anchors = true
+		spec, _ := n.Props["anchor"].(map[string]any)
+		f.cursorAnchors = spec["placement"] == core.AnchorCursor
+	}
+	return f
 }
 
 func (r *Runtime) validateActions() error {
@@ -169,6 +198,10 @@ func (r *Runtime) validateActions() error {
 			return err
 		}
 	}
+	return r.validateKeymapActions()
+}
+
+func (r *Runtime) validateKeymapActions() error {
 	for key, action := range r.keymap {
 		if !r.hasAction(action) {
 			return fmt.Errorf("unknown keymap action: %s (key %q)", action, key)
@@ -203,14 +236,31 @@ func (r *Runtime) validateNodeActions(n *widgets.Node) error {
 	return nil
 }
 
-func (r *Runtime) renderViewFunc() *widgets.Node {
+func (r *Runtime) renderViewFunc() (*widgets.Node, *memoRender) {
 	r.inRender = true
-	defer func() { r.inRender = false }()
-	return r.ViewFunc(r)
+	defer func() { r.inRender = false; r.memoRender = nil }()
+	next := r.ViewFunc(r)
+	return next, r.memoRender
 }
 
-func (r *Runtime) reconcileRoot(next *widgets.Node) error {
-	return r.reconcileWithPrevious(next, r)
+func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
+	next, memo := r.renderViewFunc()
+	if memo != nil {
+		return r.reconcileMemo(next, memo, prev)
+	}
+	if next == nil {
+		return memoCache{}, errors.New("view function returned nil root")
+	}
+	return memoCache{}, r.reconcileWithPrevious(next, prev)
+}
+
+func (r *Runtime) commitView(prev *Runtime) error {
+	cache, err := r.reconcileView(prev)
+	if err != nil {
+		return err
+	}
+	r.memo = cache
+	return nil
 }
 
 func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error {
@@ -241,13 +291,20 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 		return err
 	}
 	candidate.Nodes = ids
-	candidate.State = map[string]*state.WidgetState{}
+	return r.commitReconciled(candidate, prev, false)
+}
+
+func (r *Runtime) commitReconciled(candidate Runtime, prev *Runtime, reuse bool) error {
 	candidate.Data = state.CloneData(r.Data)
-	candidate.restore(prev)
+	candidate.restoreState(prev, reuse)
 	if err := core.ValidateModel(candidate.Data); err != nil {
 		return err
 	}
-	candidate.reconcileTreeFocus(prev)
+	if reuse && candidate.hasAnchors && candidate.layoutSizeKnown && !candidate.inAction {
+		candidate.reconcilePreviewFocus(prev, nil)
+	} else {
+		candidate.reconcileTreeFocus(prev)
+	}
 	baseRev := r.Revision
 	if prev != nil {
 		baseRev = prev.Revision
@@ -307,7 +364,15 @@ func (r *Runtime) ReconcileTree(next *widgets.Node) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
-	return r.focusEvent(func() error { return r.reconcileRoot(next) })
+	return r.focusEvent(func() error {
+		if err := r.reconcileWithPrevious(next, r); err != nil {
+			return err
+		}
+		if !r.inAction {
+			r.memo = memoCache{}
+		}
+		return nil
+	})
 }
 
 func (r *Runtime) snapshotBoundStates() map[string]*state.WidgetState {
@@ -320,7 +385,7 @@ func (r *Runtime) snapshotBoundStates() map[string]*state.WidgetState {
 			if snap == nil {
 				snap = make(map[string]*state.WidgetState)
 			}
-			snap[id] = state.CloneWidgetState(r.State[id])
+			snap[id] = r.State[id]
 		}
 	}
 	return snap
@@ -333,32 +398,52 @@ func (r *Runtime) restoreBoundStates(snap map[string]*state.WidgetState) {
 }
 
 func (r *Runtime) restore(old *Runtime) {
+	r.restoreState(old, false)
+}
+
+func (r *Runtime) restoreState(old *Runtime, reuse bool) {
+	r.State = make(map[string]*state.WidgetState, len(r.Nodes))
 	for id, n := range r.Nodes {
-		s := initialWidgetState(n)
-		if old != nil && old.Nodes[id] != nil && old.Nodes[id].Type == n.Type && old.State[id] != nil {
-			s = state.CloneWidgetState(old.State[id])
-			if n.Type == "custom" {
-				cache := &old.Nodes[id].Cache
-				n.Cache.CustomCursorX, n.Cache.CustomCursorY = cache.CustomCursorX, cache.CustomCursorY
-				n.Cache.CustomCursorSet = cache.CustomCursorSet
-			}
+		var before *widgets.Node
+		if old != nil {
+			before = old.Nodes[id]
 		}
-		r.State[id] = s
+		var s *state.WidgetState
+		shared := false
+		if before != nil && before.Type == n.Type && old.State[id] != nil {
+			shared = reuse && before == n
+			s = old.State[id]
+			if !shared {
+				s = state.CloneWidgetState(s)
+			}
+			if !reuse && n.Type == "custom" {
+				inheritCustomCursor(n, before)
+			}
+		} else {
+			s = initialWidgetState(n)
+		}
 		if b := widgets.Str(n, "bind", ""); b != "" {
 			if v, ok := r.Data[b].(string); ok {
 				if v != s.Value {
+					if shared {
+						s = state.CloneWidgetState(s)
+					}
 					setBoundValue(s, v)
 				}
 			} else if _, exists := r.Data[b]; !exists {
-				if old != nil && old.Nodes[id] != nil && widgets.Str(old.Nodes[id], "bind", "") == b {
-					s.Value = ""
-					s.Cursor = 0
-					s.Anchor = -1
+				if widgets.Str(before, "bind", "") == b {
+					if s.Value != "" || s.Cursor != 0 || s.Anchor != -1 {
+						if shared {
+							s = state.CloneWidgetState(s)
+						}
+						s.Value, s.Cursor, s.Anchor = "", 0, -1
+					}
 				} else {
 					r.Data[b] = s.Value
 				}
 			}
 		}
+		r.State[id] = s
 	}
 	if old != nil {
 		r.Focus = old.Focus
@@ -371,5 +456,12 @@ func (r *Runtime) restore(old *Runtime) {
 		}
 		r.Focus = n.ID
 		break
+	}
+}
+
+func inheritCustomCursor(node, before *widgets.Node) {
+	if before != nil && before.Type == node.Type {
+		node.Cache.CustomCursorX, node.Cache.CustomCursorY = before.Cache.CustomCursorX, before.Cache.CustomCursorY
+		node.Cache.CustomCursorSet = before.Cache.CustomCursorSet
 	}
 }

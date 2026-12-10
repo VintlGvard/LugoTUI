@@ -93,11 +93,7 @@ func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goAc
 		AllowHostActions: allowHostActions,
 		ViewFunc:         viewFn,
 	}
-	root := r.renderViewFunc()
-	if root == nil {
-		return nil, errors.New("view function returned nil root")
-	}
-	if err := r.reconcileRoot(root); err != nil {
+	if err := r.commitView(r); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -335,6 +331,7 @@ func loadRuntime(source, chunkName string, old *Runtime) (*Runtime, error) {
 
 func (r *Runtime) Close() {
 	r.closed = true
+	r.memo = memoCache{}
 	r.RequestPasteFn = nil
 	r.RequestExecFn = nil
 	r.RequestSuspendFn = nil

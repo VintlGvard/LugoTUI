@@ -278,57 +278,16 @@ func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node
 	ids := map[string]*Node{}
 	count, total := 0, 0
 	var walk func(*Node, int) error
-	walk = func(n *Node, d int) (err error) {
-		property := ""
-		defer func() {
-			var contextual *core.NodeError
-			if err != nil && !errors.As(err, &contextual) {
-				id, typ := "", ""
-				if n != nil {
-					id, typ = n.ID, n.Type
-				}
-				err = &core.NodeError{NodeID: id, NodeType: typ, NodeRef: n, Property: property, Err: err}
-			}
-		}()
+	walk = func(n *Node, d int) error {
 		if n == nil {
-			return errors.New("nil node")
+			return &core.NodeError{Err: errors.New("nil node")}
 		}
 		count++
 		if count > core.MaxNodes || d > core.MaxDepth {
-			return errors.New("tree exceeds limits")
+			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Err: errors.New("tree exceeds limits")}
 		}
-		if !core.IsKnownComponentType(n.Type) {
-			return fmt.Errorf("unknown component %q", n.Type)
-		}
-		if n.ID != "" {
-			if len(n.ID) > core.MaxIDBytes {
-				return errors.New("id exceeds 128 bytes")
-			}
-			if ids[n.ID] != nil {
-				return fmt.Errorf("duplicate id %q", n.ID)
-			}
-			ids[n.ID] = n
-		}
-		if core.RequiresNodeID(n.Type, n.Props, Focusable(n)) && n.ID == "" {
-			return fmt.Errorf("%s requires id", n.Type)
-		}
-		for k, v := range n.Props {
-			property = k
-			if err := core.ValidateProp(n.ID, k, v, &total); err != nil {
-				return err
-			}
-		}
-		property = ""
-		for _, validate := range validators {
-			if validate == nil {
-				continue
-			}
-			if err := validate(n); err != nil {
-				return err
-			}
-		}
-		if total > core.MaxText {
-			return errors.New("tree text exceeds 1 MiB")
+		if err := validateNode(n, ids, &total, validators...); err != nil {
+			return err
 		}
 		for _, c := range n.Children {
 			if e := walk(c, d+1); e != nil {
@@ -338,6 +297,53 @@ func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node
 		return nil
 	}
 	return ids, walk(root, 0)
+}
+
+func ValidateNode(n *Node, textBytes *int, validators ...func(*Node) error) error {
+	return validateNode(n, nil, textBytes, validators...)
+}
+
+func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...func(*Node) error) (err error) {
+	property := ""
+	defer func() {
+		var contextual *core.NodeError
+		if err != nil && !errors.As(err, &contextual) {
+			err = &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: property, Err: err}
+		}
+	}()
+	if !core.IsKnownComponentType(n.Type) {
+		return fmt.Errorf("unknown component %q", n.Type)
+	}
+	if len(n.ID) > core.MaxIDBytes {
+		return errors.New("id exceeds 128 bytes")
+	}
+	if ids != nil && n.ID != "" {
+		if ids[n.ID] != nil {
+			return fmt.Errorf("duplicate id %q", n.ID)
+		}
+		ids[n.ID] = n
+	}
+	if core.RequiresNodeID(n.Type, n.Props, Focusable(n)) && n.ID == "" {
+		return fmt.Errorf("%s requires id", n.Type)
+	}
+	for key, value := range n.Props {
+		property = key
+		if err := core.ValidateProp(n.ID, property, value, textBytes); err != nil {
+			return err
+		}
+	}
+	property = ""
+	for _, validate := range validators {
+		if validate != nil {
+			if err := validate(n); err != nil {
+				return err
+			}
+		}
+	}
+	if *textBytes > core.MaxText {
+		return errors.New("tree text exceeds 1 MiB")
+	}
+	return nil
 }
 
 func (n *Node) SetID(id string) *Node {

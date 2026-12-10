@@ -62,6 +62,10 @@ func (r *Runtime) applyScrollRequest(request scrollRequest) error {
 	if node == nil || node.Type != "scroll" || st == nil {
 		return fmt.Errorf("scroll target %q is not a scroll container", request.id)
 	}
+	if r.inAction {
+		st = state.CloneWidgetState(st)
+		r.State[request.id] = st
+	}
 	if st.ScrollBox == nil {
 		st.ScrollBox = &state.ScrollState{}
 	}

@@ -83,6 +83,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		}))
 	}
 	L.SetField(ui, "textinput", L.GetField(ui, "input"))
+	L.SetField(ui, "memo", L.NewFunction(luaMemo))
 	L.SetField(ui, "key", L.NewFunction(func(L *glua.LState) int {
 		L.Push(L.CheckTable(1))
 		return 1
@@ -335,4 +336,26 @@ func RegisterBindings(L *glua.LState, host Host) {
 		L.Push(ui)
 		return 1
 	}))
+}
+
+func luaMemo(L *glua.LState) int {
+	key, ok := L.Get(1).(glua.LString)
+	if !ok || len(key) == 0 || len(key) > core.MaxIDBytes {
+		L.RaiseError("memo key must be a non-empty string of at most 128 bytes")
+	}
+	build, ok := L.Get(2).(*glua.LFunction)
+	if !ok {
+		L.RaiseError("ui.memo %q: builder must be a function", key)
+	}
+	if err := L.CallByParam(glua.P{Fn: build, NRet: 1, Protect: true}); err != nil {
+		L.RaiseError("ui.memo %q: %s", key, err)
+	}
+	result, ok := L.Get(-1).(*glua.LTable)
+	if !ok {
+		L.RaiseError("ui.memo %q: builder must return a node table", key)
+	}
+	if _, err := ParseNode(result, 0); err != nil {
+		L.RaiseError("ui.memo %q: %s", key, err)
+	}
+	return 1
 }

@@ -64,14 +64,11 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 		RequestSuspendFn: r.RequestSuspendFn,
 		CommandGuard:     r.CommandGuard,
 	}
-	nextRoot := r.Root
 	if candidate.ViewFunc != nil {
-		nextRoot = candidate.renderViewFunc()
-		if nextRoot == nil {
-			return nil, errors.New("view function returned nil root")
+		if err := candidate.commitView(r); err != nil {
+			return nil, err
 		}
-	}
-	if err := candidate.reconcileWithPrevious(nextRoot, r); err != nil {
+	} else if err := candidate.reconcileWithPrevious(r.Root, r); err != nil {
 		return nil, err
 	}
 	candidate.recompileKeymap()

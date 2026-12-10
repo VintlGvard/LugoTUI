@@ -99,6 +99,8 @@ func Demo() string { return assets.DemoSource }
 
 func (r *Runtime) Revision() uint64 { return r.runtime.Revision }
 
+func (r *Runtime) Memo(key string, build func() *Node) *Node { return r.runtime.Memo(key, build) }
+
 func (r *Runtime) Focus() string { return r.runtime.Focus }
 
 func (r *Runtime) HoveredID() string { return r.runtime.HoveredID() }

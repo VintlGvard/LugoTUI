@@ -221,7 +221,7 @@ func (r *Runtime) set(key string, value any) error {
 	}
 	r.syncBoundWidgets()
 	if r.ViewFunc != nil {
-		if err := r.reconcileRoot(r.renderViewFunc()); err != nil {
+		if err := r.commitView(r); err != nil {
 			return err
 		}
 	} else {
@@ -302,7 +302,7 @@ func (r *Runtime) update(patch map[string]any) error {
 	}
 	r.syncBoundWidgets()
 	if r.ViewFunc != nil {
-		if err := r.reconcileRoot(r.renderViewFunc()); err != nil {
+		if err := r.commitView(r); err != nil {
 			return err
 		}
 	} else {
@@ -856,10 +856,12 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 			return e
 		}
 	}
+	var memo memoCache
 	if r.ViewFunc != nil {
 		r.syncBoundWidgets()
-		if e := r.reconcileRoot(r.renderViewFunc()); e != nil {
-			return e
+		memo, err = r.reconcileView(r)
+		if err != nil {
+			return err
 		}
 	}
 	r.syncBoundWidgets()
@@ -878,10 +880,16 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	}
 	r.stagedScroll = nil
 	var previousTree *Runtime
-	if r.Root != snap.rt.Root {
+	previewMemo := len(memo.entries) != 0 && r.hasAnchors && r.layoutSizeKnown
+	if r.Root != snap.rt.Root || previewMemo {
 		previousTree = &snap.rt
 	}
-	focusErr, focusRollbackErr := r.finalizeFocus(intent, previousTree)
+	var focusErr, focusRollbackErr error
+	if previewMemo {
+		focusErr, focusRollbackErr = r.reconcilePreviewFocus(previousTree, intent)
+	} else {
+		focusErr, focusRollbackErr = r.finalizeFocus(intent, previousTree)
+	}
 	if focusRollbackErr != nil {
 		return focusRollbackErr
 	}
@@ -893,12 +901,15 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	clipboardText := r.stagedClipboard
 	r.stagedClipboard = nil
 	r.lastTxnHadEffects = !quitRequested && len(pendingEffects) > 0
+	if r.ViewFunc != nil {
+		r.memo = memo
+	}
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil
 	if r.hasAnchors && r.layoutSizeKnown {
 		r.refreshAnchors()
-		if previousTree != nil && intent == nil {
+		if !previewMemo && previousTree != nil && intent == nil {
 			r.reconcileFocusMounts(previousTree)
 		}
 	}
@@ -992,7 +1003,7 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 					restoreBound()
 				}
 			}()
-			if err := r.reconcileRoot(r.renderViewFunc()); err != nil {
+			if err := r.commitView(r); err != nil {
 				return err
 			}
 			committed = true

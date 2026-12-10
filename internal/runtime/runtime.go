@@ -126,6 +126,9 @@ type Runtime struct {
 	closed                                    bool
 	inAction                                  bool
 	inRender                                  bool
+	memoRender                                *memoRender
+	memo                                      memoCache
+	actionsRev                                uint64
 	observerDepth                             int
 	nestedTxnErr                              error
 	closeLatch                                closeLatch
@@ -212,6 +215,7 @@ func (r *Runtime) RegisterAction(name string, fn func(*Runtime, map[string]any) 
 		delete(r.inlineActionKeys, name)
 	}
 	r.GoActions[name] = fn
+	r.actionsRev++
 }
 
 func (r *Runtime) ClipboardAdapter() terminal.Clipboard {
@@ -337,6 +341,9 @@ func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
 func (r *Runtime) notifyState(key string, oldVal, newVal any) {
 	if len(r.StateObservers) == 0 {
 		return
+	}
+	if len(r.memo.entries) != 0 {
+		r.refreshAnchors()
 	}
 	r.observerDepth++
 	defer func() { r.observerDepth-- }()

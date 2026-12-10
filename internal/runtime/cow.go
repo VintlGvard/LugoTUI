@@ -288,7 +288,7 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 			delete(candidate.State, id)
 			continue
 		}
-		if len(next.InlineActions) != 0 && candidate.bindNodeInline(next, false) != nil {
+		if len(next.InlineActions) != 0 && bindNodeInline(next, nil) != nil {
 			return false
 		}
 		if !widgets.HasAnchor(next) {
