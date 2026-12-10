@@ -734,6 +734,18 @@ func cloneValue(v any, depth int) (any, error) {
 			items[i] = cloned
 		}
 		return items, nil
+	case TableRow:
+		return cloneValue(map[string]any{"id": value.ID, "cells": value.Cells}, depth)
+	case []TableRow:
+		rows := make([]any, len(value))
+		for i, row := range value {
+			cloned, err := cloneValue(row, depth+1)
+			if err != nil {
+				return nil, err
+			}
+			rows[i] = cloned
+		}
+		return rows, nil
 	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle, Layer:
 		return v, nil
 	case nil, string, bool, int, int64, float32, float64:

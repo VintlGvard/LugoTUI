@@ -26,27 +26,6 @@ func ViewportGutter(txt string, width int, showLineNumbers bool) (int, int) {
 	return gutterW, max(1, width-gutterW)
 }
 
-func TableTotalWidth(n *widgets.Node) int {
-	columns, _ := Array(n.Props["columns"])
-	total, count := 0, 0
-	for _, v := range columns {
-		m, ok := v.(map[string]any)
-		if !ok {
-			continue
-		}
-		width, ok := Number(m["width"])
-		if !ok {
-			continue
-		}
-		total += width
-		count++
-	}
-	if count > 1 {
-		total += count - 1
-	}
-	return total
-}
-
 type viewportLinesCache struct {
 	text  string
 	width int
@@ -87,61 +66,6 @@ func ViewportLines(txt string, width int, wrap bool) []ViewportLine {
 		x += w
 	}
 	return lines
-}
-
-func paintTableRow(screen tcell.Screen, n *widgets.Node, value any, header bool, x, y int, st tcell.Style, clip core.Rect, offset int) {
-	columns, _ := Array(n.Props["columns"])
-	cells, _ := Array(value)
-	x -= offset
-	for i, v := range columns {
-		m, ok := v.(map[string]any)
-		if !ok {
-			continue
-		}
-		width, ok := Number(m["width"])
-		if !ok {
-			continue
-		}
-		txt := ""
-		cellStyle := st
-		align, _ := m["align"].(string)
-		if align == "" {
-			align = "left"
-		}
-		if header {
-			txt, _ = m["title"].(string)
-		} else if i < len(cells) {
-			if s, ok := cells[i].(string); ok {
-				txt = s
-			} else if cm, ok := cells[i].(map[string]any); ok {
-				txt, _ = cm["text"].(string)
-				if a, ok := cm["align"].(string); ok && a != "" {
-					align = a
-				}
-				if fg, ok := cm["fg"].(string); ok && fg != "" {
-					cellStyle = cellStyle.Foreground(tcell.GetColor(fg))
-				}
-				if bg, ok := cm["bg"].(string); ok && bg != "" {
-					cellStyle = cellStyle.Background(tcell.GetColor(bg))
-				}
-				if bold, ok := cm["bold"].(bool); ok && bold {
-					cellStyle = cellStyle.Bold(true)
-				}
-			}
-		}
-		drawX := x
-		if align != "left" {
-			if tw := text.TextWidth(txt); tw < width {
-				if align == "right" {
-					drawX = x + (width - tw)
-				} else if align == "center" {
-					drawX = x + (width-tw)/2
-				}
-			}
-		}
-		terminal.Put(screen, drawX, y, txt, cellStyle, clip.Intersect(core.Rect{X: x, Y: y, W: width, H: 1}))
-		x += width + 1
-	}
 }
 
 func paintViewport(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, s *state.WidgetState, c *state.CollectionState, st tcell.Style, cr, clip core.Rect) {
@@ -211,11 +135,14 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 		return false
 	}
 	s, c := State(ctx, n)
-	if n.Type == "list" {
+	switch n.Type {
+	case "list":
 		paintList(ctx, screen, n, s, c, st, cr, clip)
 		return true
-	}
-	if n.Type == "viewport" {
+	case "table":
+		paintTable(ctx, screen, n, s, c, st, cr, clip)
+		return true
+	case "viewport":
 		paintViewport(ctx, screen, n, s, c, st, cr, clip)
 		return true
 	}
@@ -224,12 +151,6 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 	stride := Stride(n, items)
 	page := VisiblePage(n, body, stride)
 	Reveal(s, len(items), page)
-	if n.Type == "table" {
-		c.X = max(0, min(c.X, max(0, TableTotalWidth(n)-body.W)))
-		if Option(n, "show_header", true) {
-			paintTableRow(screen, n, nil, true, cr.X, cr.Y, st.Bold(true), clip, c.X)
-		}
-	}
 	if n.Type == "filepicker" {
 		y := cr.Y
 		if Option(n, "show_title", true) && widgets.Str(n, "title", "") != "" {
@@ -268,10 +189,6 @@ func Paint(ctx *widgets.Context, screen tcell.Screen, n *widgets.Node, st tcell.
 			style = style.Dim(true)
 		}
 		terminal.Fill(screen, core.Rect{X: body.X, Y: y, W: body.W, H: min(stride, body.Y+body.H-y)}.Intersect(clip), style)
-		if n.Type == "table" {
-			paintTableRow(screen, n, it.Value, false, body.X, y, style, body.Intersect(clip), c.X)
-			continue
-		}
 		label := it.Text
 		if cursorPrefix != "" {
 			if s.Scroll+row == s.Selected {

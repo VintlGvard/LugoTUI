@@ -18,8 +18,11 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 		return true, nil
 	}
 	s, c := State(ctx, n)
-	if n.Type == "list" {
+	switch n.Type {
+	case "list":
 		return handleListKey(ctx, n, s, c, e)
+	case "table":
+		return handleTableKey(ctx, n, s, c, e)
 	}
 	items := Items(ctx, n, c)
 	body := Body(n, widgets.ContentRect(n))
@@ -191,14 +194,6 @@ func HandleKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey) (bool, 
 			return true, ctx.Dispatch(core.OriginWidget, n.ID, widgets.Str(n, "on_navigate", ""), map[string]any{"id": n.ID, "path": parent})
 		}
 	case tcell.KeyLeft, tcell.KeyRight:
-		if n.Type == "table" {
-			maxX := max(0, TableTotalWidth(n)-body.W)
-			if e.Key() == tcell.KeyRight {
-				c.X = min(maxX, c.X+1)
-			} else {
-				c.X = max(0, c.X-1)
-			}
-		}
 		if n.Type == "tree" && len(items) > 0 {
 			it := items[s.Selected]
 			expanded := Expanded(c, it)
@@ -251,8 +246,11 @@ func HandleMouse(ctx *widgets.Context, n *widgets.Node, e *tcell.EventMouse) (bo
 		return true, nil
 	}
 	s, c := State(ctx, n)
-	if n.Type == "list" {
+	switch n.Type {
+	case "list":
 		return handleListMouse(ctx, n, s, c, e)
+	case "table":
+		return handleTableMouse(ctx, n, s, c, e)
 	}
 	x, y := e.Position()
 	body := Body(n, widgets.ContentRect(n))

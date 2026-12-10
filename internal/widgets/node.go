@@ -576,14 +576,35 @@ func (n *Node) EmptyText(text string) *Node            { return n.Prop("empty_te
 func (n *Node) ErrorText(text string) *Node            { return n.Prop("error_text", text) }
 func (n *Node) ListItems(items ...core.ListItem) *Node { return n.Prop("items", items) }
 func (n *Node) MultiSelect(v bool) *Node               { return n.Prop("multi_select", v) }
-func (n *Node) ItemHeight(h int) *Node                 { return n.Prop("item_height", h) }
-func (n *Node) ShowIcons(v bool) *Node                 { return n.Prop("show_icons", v) }
-func (n *Node) ShowHidden(v bool) *Node                { return n.Prop("show_hidden", v) }
-func (n *Node) CurrentDir(dir string) *Node            { return n.Prop("current_dir", dir) }
-func (n *Node) NavUp(id string) *Node                  { return n.Prop("nav_up", id) }
-func (n *Node) NavDown(id string) *Node                { return n.Prop("nav_down", id) }
-func (n *Node) NavLeft(id string) *Node                { return n.Prop("nav_left", id) }
-func (n *Node) NavRight(id string) *Node               { return n.Prop("nav_right", id) }
+func (n *Node) Sortable(v bool) *Node                  { return n.Prop("sortable", v) }
+func (n *Node) SortColumn(column int) *Node            { return n.Prop("sort_column", column) }
+func (n *Node) SortDesc(v bool) *Node                  { return n.Prop("sort_desc", v) }
+
+func (n *Node) TableColumns(columns ...TableColumnSpec) *Node {
+	values := make([]any, len(columns))
+	for i, column := range columns {
+		width := column.Width
+		if width == nil {
+			width = "auto"
+		}
+		fields := map[string]any{"title": column.Title, "width": width}
+		if column.Align != "" {
+			fields["align"] = column.Align
+		}
+		values[i] = fields
+	}
+	return n.Prop("columns", values)
+}
+
+func (n *Node) TableRows(rows ...core.TableRow) *Node { return n.Prop("rows", rows) }
+func (n *Node) ItemHeight(h int) *Node                { return n.Prop("item_height", h) }
+func (n *Node) ShowIcons(v bool) *Node                { return n.Prop("show_icons", v) }
+func (n *Node) ShowHidden(v bool) *Node               { return n.Prop("show_hidden", v) }
+func (n *Node) CurrentDir(dir string) *Node           { return n.Prop("current_dir", dir) }
+func (n *Node) NavUp(id string) *Node                 { return n.Prop("nav_up", id) }
+func (n *Node) NavDown(id string) *Node               { return n.Prop("nav_down", id) }
+func (n *Node) NavLeft(id string) *Node               { return n.Prop("nav_left", id) }
+func (n *Node) NavRight(id string) *Node              { return n.Prop("nav_right", id) }
 
 func (n *Node) Nav(up, down, left, right string) *Node {
 	if up != "" {

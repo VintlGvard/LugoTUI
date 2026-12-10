@@ -293,7 +293,7 @@ Widgets use LugoTUI nodes, Lua actions, and retained state. No secondary event l
 - `ui.overlay`: Floating container placed above standard layout flow.
 
 ### Collections
-- **`ui.table`:** Data table with `columns = {{ title = 'Name', width = 20, align = 'left'|'center'|'right' }}` and `rows = {{ 'Example' }}` or cell objects `{{ { text = '42', align = 'right', fg = 'green', bg = 'black', bold = true } }}`. Supports horizontal scrolling, Vim keys (`j` / `k` / `g` / `G`), `on_select` (row activation), and `on_change` (row selection change).
+- **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree widget with nested `{ id, text, children, expanded }` items, Vim/arrow key navigation, `on_select`, and `on_change`.
 - **`ui.list`:** Plain or grouped list with [rich items, fuzzy filtering and status messages](#rich-list).
 - **`ui.viewport`:** Scrollable text view with Vim bindings (`j` / `k`, `d` / `u`, `g` / `G`, `h` / `l`). Supports `soft_wrap` and `show_line_numbers`.
@@ -320,6 +320,29 @@ ui.list {
 - `Filterable(true)` / `filterable` opens the query with `/`; Enter or Escape leaves query editing. `AlwaysFilter(true)` / `always_filter` accepts typing and clipboard paste without `/`; Enter activates, Escape clears a non-empty query. Matching is case-insensitive over Unicode text, description and `search_terms`. Positive `boost` improves rank among matches; ties retain source order. Groups follow first appearance in the ranked results. Headers and disabled items are skipped by navigation and cannot be activated.
 - `.Loading(true)` / `loading` or `.ErrorText(message)` / `error_text` replaces the rows and blocks activation. Error text takes precedence; `.EmptyText(message)` / `empty_text` is used when no items match. On narrow terminals the main label has priority over `detail`.
 - `OnHighlight` / `on_highlight` fires on user-driven changes of the highlighted item, not on paint or passive model updates. `OnHighlightItem(func(index int, value any))` is the typed Go helper. Activation and highlight callbacks include `item_id` for an item with an ID; `index` is the original one-based source index. With an explicit item `value` the callbacks receive that value; otherwise they receive the legacy item. `on_highlight` includes `query` and supersedes the legacy movement form of `on_change`; query edits still send `on_change`.
+
+#### Table
+
+```go
+tui.RichTable([]tui.TableColumnSpec{
+    {Title: "Name", Width: "auto"}, {Title: "Notes", Width: "1fr"},
+}, []tui.TableRow{
+    {ID: "kyiv", Cells: []any{"Київ", "Capital"}},
+}).SetID("cities").Sortable(true).SortColumn(1).MultiSelect(true).OnSelect("open")
+```
+
+```lua
+ui.table {
+  id = "cities", sortable = true, sort_column = 1, multi_select = true, on_select = "open",
+  columns = {{title = "Name", width = "auto"}, {title = "Notes", width = "1fr"}},
+  rows = {{id = "kyiv", cells = {"Київ", "Capital"}}}
+}
+```
+
+- Widths are positive integer cells, percentages of the available column viewport, `auto` (widest cell or heading), or positive fractions such as `1fr` of the remaining width. An omitted width in a new column spec means `auto`. Cells can be text or `{text, align, fg, bg, bold}` objects; `align` accepts `left`, `center`, and `right`. The legacy Go `Table([]TableColumn, [][]string)` and Lua row arrays still work.
+- `SortColumn` / `sort_column` is one-based (`0` for source order); `SortDesc(true)` / `sort_desc` sets descending order. `Sortable(true)` / `sortable` lets users sort by clicking a header, toggle direction with `s`, or switch columns with `Alt+Left`/`Alt+Right`. Sorting compares Unicode lowercase text, not numbers; equal keys retain source order in either direction. Arrow keys or `j`/`k` navigate rows; `Left`/`Right` or a horizontal wheel scroll the columns. `‹`/`›` indicate hidden columns. `EmptyText` / `empty_text` replaces the default `No rows`.
+- Prefer unique IDs in row objects, including rows supplied by `Source(key)` / `source` (Go `[]tui.TableRow` or Lua row objects). A highlighted ID survives sorting and data replacement; Enter does not submit a different row if that ID is temporarily missing. For `MultiSelect(true)` / `multi_select`, Space, Ctrl-click or a click in the mark gutter toggles a row mark without activating it. The separate marks survive reorder by ID; rows without IDs keep marks only for the same source array.
+- `on_select` (Enter or ordinary row click) and `on_change` (highlight movement) keep the original one-based source `index` and raw row `value`, adding `row_id` for ID rows. With multiple selection they also provide `selected_ids` and `selected_indices` for marked rows present in the current source, in source order. The highlight is independent of the marks.
 
 ### Motion & Indicators
 - **`ui.cursor`:** Configurable blinking, static, or hidden cursor modes with customizable blink rates.

@@ -8,6 +8,8 @@ import (
 )
 
 type TableColumn = widgets.TableColumn
+type TableColumnSpec = widgets.TableColumnSpec
+type TableRow = core.TableRow
 
 type TreeItem = widgets.TreeItem
 
@@ -135,6 +137,10 @@ func RichList(items ...ListItem) *Node {
 
 func Table(columns []TableColumn, rows [][]string) *Node {
 	return widgets.Table(columns, rows)
+}
+
+func RichTable(columns []TableColumnSpec, rows []TableRow) *Node {
+	return widgets.RichTable(columns, rows)
 }
 
 func Tree(items ...TreeItem) *Node {

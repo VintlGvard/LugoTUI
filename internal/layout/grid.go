@@ -62,6 +62,23 @@ func resolveGridTracks(tracks []gridTrack, extent int, gap float64) int {
 	return end
 }
 
+type TrackSpan struct {
+	Start, Size int
+}
+
+func ResolveTrackSpans(specs []core.GridTrack, natural []int, extent, gap int) ([]TrackSpan, int) {
+	tracks := make([]gridTrack, len(specs))
+	for i, spec := range specs {
+		tracks[i] = gridTrack{GridTrack: spec, natural: float64(natural[i])}
+	}
+	total := resolveGridTracks(tracks, extent, float64(gap))
+	spans := make([]TrackSpan, len(tracks))
+	for i, track := range tracks {
+		spans[i] = TrackSpan{Start: track.start, Size: track.size}
+	}
+	return spans, total
+}
+
 type gridGeometry struct {
 	columns, rows []gridTrack
 	width, height int

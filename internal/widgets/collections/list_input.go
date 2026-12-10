@@ -134,23 +134,6 @@ func selectListItem(ctx *widgets.Context, n *widgets.Node, s *state.WidgetState,
 	return nil
 }
 
-type savedChoice struct {
-	selected, scroll int
-	id, query        string
-	hasChoice        bool
-}
-
-func saveChoice(s *state.WidgetState, c *state.CollectionState) savedChoice {
-	return savedChoice{s.Selected, s.Scroll, c.ChoiceID, c.Query, c.HasChoice}
-}
-
-func (p savedChoice) restore(ctx *widgets.Context, id string) {
-	if s := ctx.State[id]; s != nil && s.Collection != nil {
-		s.Selected, s.Scroll = p.selected, p.scroll
-		s.Collection.ChoiceID, s.Collection.HasChoice, s.Collection.Query = p.id, p.hasChoice, p.query
-	}
-}
-
 func liveList(ctx *widgets.Context, id string) *widgets.Node {
 	n := ctx.Nodes[id]
 	if n != nil && n.Type == "list" && !widgets.Flag(n, "disabled") && !widgets.Flag(n, "hidden") && !listUnavailable(n) {

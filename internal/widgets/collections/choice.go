@@ -148,3 +148,28 @@ func choicePayload(n *widgets.Node, item Item, value any) map[string]any {
 	}
 	return payload
 }
+
+type savedChoice struct {
+	selected, scroll int
+	id, query        string
+	hasChoice        bool
+}
+
+func saveChoice(s *state.WidgetState, c *state.CollectionState) savedChoice {
+	return savedChoice{s.Selected, s.Scroll, c.ChoiceID, c.Query, c.HasChoice}
+}
+
+func (p savedChoice) restore(ctx *widgets.Context, id string) {
+	if s := ctx.State[id]; s != nil && s.Collection != nil {
+		s.Selected, s.Scroll = p.selected, p.scroll
+		s.Collection.ChoiceID, s.Collection.HasChoice, s.Collection.Query = p.id, p.hasChoice, p.query
+	}
+}
+
+func liveChoiceNode(ctx *widgets.Context, id, kind string) *widgets.Node {
+	n := ctx.Nodes[id]
+	if n != nil && n.Type == kind && ctx.Focus == id && !widgets.Flag(n, "disabled") && !widgets.Flag(n, "hidden") {
+		return n
+	}
+	return nil
+}

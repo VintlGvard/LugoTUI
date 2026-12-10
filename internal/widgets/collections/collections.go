@@ -74,7 +74,7 @@ func checkKeys(m map[string]any, keys ...string) error {
 }
 
 func validateNodeProps(n *widgets.Node) error {
-	for _, k := range []string{"columns", "rows", "show_header"} {
+	for _, k := range []string{"columns", "rows", "show_header", "sortable", "sort_column", "sort_desc"} {
 		if _, ok := n.Props[k]; ok && n.Type != "table" {
 			return fmt.Errorf("%s requires table", k)
 		}
@@ -148,75 +148,7 @@ func Validate(n *widgets.Node) error {
 	case "list":
 		return validateListItems(n.Props["items"])
 	case "table":
-		cols, ok := Array(n.Props["columns"])
-		if !ok || len(cols) == 0 {
-			return fmt.Errorf("table columns must be a nonempty array")
-		}
-		for _, v := range cols {
-			m, ok := v.(map[string]any)
-			if !ok {
-				return fmt.Errorf("table column must be an object")
-			}
-			if err := checkKeys(m, "title", "width", "align"); err != nil {
-				return err
-			}
-			if _, ok := m["title"].(string); !ok {
-				return fmt.Errorf("table column title must be string")
-			}
-			if _, ok := Number(m["width"]); !ok {
-				return fmt.Errorf("table column width must be a positive integer")
-			}
-			if a, ok := m["align"]; ok {
-				if as, ok := a.(string); !ok || (as != "left" && as != "right" && as != "center") {
-					return fmt.Errorf("table column align must be left, right, or center")
-				}
-			}
-		}
-		rows, ok := Array(n.Props["rows"])
-		if !ok {
-			return fmt.Errorf("table rows must be an array")
-		}
-		for _, v := range rows {
-			row, ok := Array(v)
-			if !ok || len(row) != len(cols) {
-				return fmt.Errorf("table row must have %d cells", len(cols))
-			}
-			for _, cell := range row {
-				if _, ok := cell.(string); ok {
-					continue
-				}
-				cm, ok := cell.(map[string]any)
-				if !ok {
-					return fmt.Errorf("table cells must be strings or cell objects")
-				}
-				if err := checkKeys(cm, "text", "fg", "bg", "align", "bold"); err != nil {
-					return err
-				}
-				if _, ok := cm["text"].(string); !ok {
-					return fmt.Errorf("table cell text must be string")
-				}
-				if a, ok := cm["align"]; ok {
-					if as, ok := a.(string); !ok || (as != "left" && as != "right" && as != "center") {
-						return fmt.Errorf("table cell align must be left, right, or center")
-					}
-				}
-				if fg, ok := cm["fg"]; ok {
-					if _, ok := fg.(string); !ok {
-						return fmt.Errorf("table cell fg must be string")
-					}
-				}
-				if bg, ok := cm["bg"]; ok {
-					if _, ok := bg.(string); !ok {
-						return fmt.Errorf("table cell bg must be string")
-					}
-				}
-				if bold, ok := cm["bold"]; ok {
-					if _, ok := bold.(bool); !ok {
-						return fmt.Errorf("table cell bold must be boolean")
-					}
-				}
-			}
-		}
+		return validateTable(n)
 	case "viewport":
 		if v, ok := n.Props["text"]; ok {
 			if _, ok := v.(string); !ok {
@@ -424,8 +356,11 @@ type itemsCache struct {
 }
 
 func Items(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState) []Item {
-	if n.Type == "list" {
+	switch n.Type {
+	case "list":
 		return listItems(ctx, n, c).items
+	case "table":
+		return tableItems(ctx, n, c).items
 	}
 	showHidden := widgets.Flag(n, "show_hidden")
 	if c != nil {
@@ -456,9 +391,6 @@ func Items(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState) []It
 
 func buildItems(ctx *widgets.Context, n *widgets.Node, c *state.CollectionState, showHidden bool) []Item {
 	values := ctx.Items(n)
-	if n.Type == "table" && widgets.Str(n, "source", "") == "" {
-		values, _ = Array(n.Props["rows"])
-	}
 	out := []Item{}
 	if n.Type == "tree" {
 		index := 0

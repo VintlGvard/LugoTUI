@@ -174,6 +174,12 @@ type TableColumn struct {
 	Align string
 }
 
+type TableColumnSpec struct {
+	Title string
+	Width any
+	Align string
+}
+
 type TreeItem struct {
 	ID       string
 	Text     string
@@ -358,6 +364,10 @@ func Table(columns []TableColumn, rows [][]string) *Node {
 		rawRows[i] = cells
 	}
 	return NewNode("table").Prop("columns", cols).Prop("rows", rawRows).ShowHeader(true)
+}
+
+func RichTable(columns []TableColumnSpec, rows []core.TableRow) *Node {
+	return NewNode("table").TableColumns(columns...).TableRows(rows...).ShowHeader(true)
 }
 
 func Tree(items ...TreeItem) *Node {

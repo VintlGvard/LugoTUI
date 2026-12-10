@@ -1,6 +1,7 @@
 package state
 
 import (
+	"maps"
 	"reflect"
 	"time"
 
@@ -21,6 +22,22 @@ type CollectionState struct {
 	HasChoice     bool
 	DeclaredQuery string
 	Projection    any
+	Table         *TableState
+}
+
+type TableOrder struct {
+	Column int
+	Desc   bool
+}
+
+type TableMark struct {
+	ID    string
+	Index int
+}
+
+type TableState struct {
+	Declared, Order TableOrder
+	Marks           map[TableMark]bool
 }
 
 func (c *CollectionState) SetExpanded(id string, expanded bool) {
@@ -47,6 +64,11 @@ func CloneCollectionState(s *CollectionState) *CollectionState {
 	c.Expanded = make(map[string]bool, len(s.Expanded))
 	for k, v := range s.Expanded {
 		c.Expanded[k] = v
+	}
+	if s.Table != nil {
+		table := *s.Table
+		table.Marks = maps.Clone(table.Marks)
+		c.Table = &table
 	}
 	return &c
 }
