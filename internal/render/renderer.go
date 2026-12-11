@@ -3,7 +3,6 @@ package render
 import (
 	"io"
 	"strings"
-	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
@@ -65,21 +64,9 @@ func resolveNodeCursorStyle(n *widgets.Node, allowBlink bool) tcell.CursorStyle 
 	return resolved
 }
 
-type OverlayPainter func(*CellBuffer, int, int)
-
-type FrameMetrics struct {
-	Paint, Flush time.Duration
-	DirtyCells   int
-}
-
-func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) bool {
-	return DrawFrame(ctx, cb, s, w, h, diagnostic, nil, nil)
-}
-
-func DrawFrame(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string, overlay OverlayPainter, metrics *FrameMetrics) (paintedModal bool) {
-	var started time.Time
-	if metrics != nil {
-		started = time.Now()
+func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) (paintedModal bool) {
+	if cb.inspection != nil {
+		cb.inspection.beginPaint()
 	}
 	cap := ctx.Capabilities
 	if !cap.Known && cap.Name == "" {
@@ -315,8 +302,8 @@ func DrawFrame(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, d
 			paint(entry.Node, tcell.StyleDefault, entry.Node)
 		}
 	}
-	if overlay != nil {
-		overlay(cb, w, h)
+	if cb.inspection != nil && cb.inspection.overlay != nil {
+		cb.inspection.overlay(cb, w, h)
 		cursorVisible, cursorX, cursorY, cursorStyle = false, -1, -1, tcell.CursorStyleDefault
 	} else if diagnostic != "" && h > 0 {
 		st := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorMaroon)
@@ -328,20 +315,16 @@ func DrawFrame(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, d
 			cursorStyle = tcell.CursorStyleDefault
 		}
 	}
-	var dirty *int
-	if metrics != nil {
-		now := time.Now()
-		metrics.Paint += now.Sub(started)
-		started = now
-		dirty = &metrics.DirtyCells
+	if cb.inspection != nil {
+		cb.inspection.beginFlush(cb)
 	}
-	cellsChanged := cb.flush(s, dirty)
+	cellsChanged := cb.Flush(s)
 	cursorChanged := cb.SyncCursorWithStyle(s, cursorVisible, cursorX, cursorY, cursorStyle, cap)
 	if cellsChanged || cursorChanged {
 		showScreen(s, cellsChanged && !ctx.Inline && cap.SyncOutput)
 	}
-	if metrics != nil {
-		metrics.Flush += time.Since(started)
+	if cb.inspection != nil {
+		cb.inspection.endFlush()
 	}
 	return paintedModal
 }

@@ -770,15 +770,14 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if r.isClosed() || r.inAction || r.inRender {
 		return
 	}
-	telemetry := r.devCapture()
-	var started time.Time
-	var layoutElapsed time.Duration
-	var metrics render.FrameMetrics
-	var measure *render.FrameMetrics
-	if telemetry != nil {
-		started = time.Now()
-		measure = &metrics
+	if telemetry := r.devCapture(); telemetry != nil {
+		r.drawInspected(s, diagnostic, telemetry)
+		return
 	}
+	r.drawScreen(s, diagnostic)
+}
+
+func (r *Runtime) drawScreen(s tcell.Screen, diagnostic string) {
 	var before focusTracker
 	if r.needsFocusLayout() {
 		before = r.currentFocus()
@@ -807,29 +806,13 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if diagnostic == "" {
 		diagnostic = virtualDiagnostic
 	}
-	var overlay render.OverlayPainter
-	if r.DevToolsOpen() {
-		overlay = r.drawDevTools
-	}
-	if measure != nil {
-		layoutElapsed = time.Since(started)
-	}
-	paintedModal := render.DrawFrame(&ctx, r.cellBuf, s, w, h, diagnostic, overlay, measure)
+	paintedModal := render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
 	if r.hasCursorAnchors && r.cellBuf.CustomCursorChanged {
-		if measure != nil {
-			started = time.Now()
-		}
 		r.placeLayout(w, h)
 		r.ReconcileFocus()
 		r.prepareVirtualLists()
 		ctx = r.visualContext()
-		if measure != nil {
-			layoutElapsed += time.Since(started)
-		}
-		paintedModal = render.DrawFrame(&ctx, r.cellBuf, s, w, h, diagnostic, overlay, measure)
-	}
-	if telemetry != nil {
-		telemetry.recordFrame(layoutElapsed, metrics, r.devNodeCount())
+		paintedModal = render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
 	}
 	if paintedModal && len(r.focusStack) > 1 {
 		r.focusStack[len(r.focusStack)-1].GuardPainted = true

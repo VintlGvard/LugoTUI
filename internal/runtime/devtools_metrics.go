@@ -2,10 +2,10 @@ package runtime
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/render"
+	"github.com/gdamore/tcell/v2"
 )
 
 const devEventLimit = 64
@@ -39,10 +39,22 @@ func (r *Runtime) devCapture() *devTelemetry {
 	return r.devTools.telemetry
 }
 
-func (d *devTelemetry) recordFrame(layout time.Duration, metrics render.FrameMetrics, nodes int) {
+func (r *Runtime) drawInspected(s tcell.Screen, diagnostic string, telemetry *devTelemetry) {
+	if r.cellBuf == nil {
+		r.cellBuf = &render.CellBuffer{}
+	}
+	var overlay render.OverlayPainter
+	if r.DevToolsOpen() {
+		overlay = r.drawDevTools
+	}
+	metrics := r.cellBuf.InspectFrame(overlay, func() { r.drawScreen(s, diagnostic) })
+	telemetry.recordFrame(metrics, r.devNodeCount())
+}
+
+func (d *devTelemetry) recordFrame(metrics render.FrameMetrics, nodes int) {
 	d.frame = devFrame{
 		Sequence: d.frame.Sequence + 1, NodeCount: nodes, DirtyCells: metrics.DirtyCells,
-		LayoutUs: layout.Microseconds(), PaintUs: metrics.Paint.Microseconds(), FlushUs: metrics.Flush.Microseconds(),
+		LayoutUs: metrics.Layout.Microseconds(), PaintUs: metrics.Paint.Microseconds(), FlushUs: metrics.Flush.Microseconds(),
 	}
 }
 
