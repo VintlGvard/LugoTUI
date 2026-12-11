@@ -25,11 +25,16 @@ func (b *Budget) take(v glua.LValue) error {
 	}
 	b.Values++
 	if s, ok := v.(glua.LString); ok {
-		if len(s) > core.MaxText-b.Text {
-			return errors.New("text exceeds 1 MiB")
-		}
-		b.Text += len(s)
+		return b.takeText(len(s))
 	}
+	return nil
+}
+
+func (b *Budget) takeText(bytes int) error {
+	if bytes > core.MaxText-b.Text {
+		return errors.New("text exceeds 1 MiB")
+	}
+	b.Text += bytes
 	return nil
 }
 
@@ -38,10 +43,10 @@ func LuaPlain(v glua.LValue, depth int) (any, error) {
 }
 
 func LuaPlainBudget(v glua.LValue, depth int, budget *Budget) (any, error) {
-	return plainValue(v, depth, budget, core.MaxNodes, "")
+	return plainValue(v, depth, budget, core.MaxNodes, false)
 }
 
-func plainValue(v glua.LValue, depth int, budget *Budget, arrayLimit int, largeArrayField string) (any, error) {
+func plainValue(v glua.LValue, depth int, budget *Budget, arrayLimit int, patch bool) (any, error) {
 	if err := budget.take(v); err != nil {
 		return nil, err
 	}
@@ -111,9 +116,12 @@ func plainValue(v glua.LValue, depth int, budget *Budget, arrayLimit int, largeA
 				return
 			}
 			var value any
-			if largeArrayField != "" && string(s) == largeArrayField {
-				value, err = plainValue(v, depth+1, budget, core.MaxVirtualItems, "")
-			} else {
+			switch {
+			case patch && s == "items":
+				value, err = plainValue(v, depth+1, budget, core.MaxVirtualItems, false)
+			case patch && s == "document":
+				value, err = readStyledDocument(v, budget)
+			default:
 				value, err = LuaPlainBudget(v, depth+1, budget)
 			}
 			if err == nil {
@@ -194,9 +202,12 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 					}
 				}
 			}
-			if n.Type == "virtual_list" && key == "items" {
-				n.Props[string(key)], err = plainValue(v, 0, budget, core.MaxVirtualItems, "")
-			} else {
+			switch {
+			case key == "document":
+				n.Props[string(key)], err = readStyledDocument(v, budget)
+			case n.Type == "virtual_list" && key == "items":
+				n.Props[string(key)], err = plainValue(v, 0, budget, core.MaxVirtualItems, false)
+			default:
 				n.Props[string(key)], err = LuaPlainBudget(v, 0, budget)
 			}
 			if err != nil {

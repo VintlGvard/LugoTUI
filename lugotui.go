@@ -192,6 +192,7 @@ var (
 	ResolveThemeTokens            = tui.ResolveThemeTokens
 	NewStyle                      = tui.NewStyle
 	NewStyledDocument             = tui.NewStyledDocument
+	RichView                      = tui.RichView
 	WrapStyledLines               = tui.WrapStyledLines
 	ParseANSI                     = tui.ParseANSI
 	DefaultReservedKeys           = tui.DefaultReservedKeys

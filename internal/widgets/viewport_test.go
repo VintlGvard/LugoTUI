@@ -32,6 +32,47 @@ func TestViewportProjectionReusesShapesAcrossAppendAndResize(t *testing.T) {
 	}
 }
 
+func TestRichViewportSharesMeasuredGeometryAndRetainsPrefix(t *testing.T) {
+	makeDocument := func(tail string, style core.Style) core.StyledDocument {
+		t.Helper()
+		doc, err := core.NewStyledDocument(
+			core.StyledLine{Spans: []core.StyledSpan{{Text: "界\t👩‍💻", Style: style}}},
+			core.StyledLine{Spans: []core.StyledSpan{{Text: tail}}},
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
+	initial := makeDocument("x", core.NewStyle().Bold(true))
+	n := Viewport("").SoftWrap(true).Prop("document", initial)
+	s := &state.WidgetState{}
+	if w := MeasureRichViewport(n, s, initial); w != 6 {
+		t.Fatalf("intrinsic width with tab = %d, want 6", w)
+	}
+	measured := n.Cache.ViewportMeasure.(viewportMeasure).doc
+	p := PrepareViewport(n, s, 4, 2)
+	if p.doc != measured || p.Len() != 3 || n.Cache.ViewportMeasure != nil {
+		t.Fatal("measurement and viewport did not share geometry")
+	}
+	restyled := makeDocument("x", core.NewStyle().Italic(true))
+	n.Prop("document", restyled)
+	if next := PrepareViewport(n, s, 4, 2); next != p {
+		t.Fatal("span-only update rebuilt projection")
+	}
+	updated := makeDocument("x🙂", core.Style{})
+	n.Prop("document", updated)
+	MeasureRichViewport(n, s, updated)
+	next := PrepareViewport(n, s, 4, 2)
+	if next.doc.lines[0].shaped != p.doc.lines[0].shaped || next.doc.lines[1].shaped == nil {
+		t.Fatal("append should retain the prefix and shape the changed tail")
+	}
+	span := core.TextRange{Anchor: core.TextPos{Col: 1}, Focus: core.TextPos{Line: 1, Col: 2}}
+	if got := next.CopyText(span); got != "\t👩‍💻\nx🙂" {
+		t.Fatalf("copy of tabs and wrapped graphemes = %q", got)
+	}
+}
+
 func BenchmarkViewport5000Projection(b *testing.B) {
 	base := strings.Repeat("event 界 👩‍💻 with a long message\n", 5000)
 	for _, mode := range []string{"cold", "append", "resize"} {

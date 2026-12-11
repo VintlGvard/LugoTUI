@@ -42,7 +42,7 @@ func viewportHighlights(n *widgets.Node) []viewportHighlight {
 	return merged
 }
 
-func paintViewport(ctx *widgets.Context, cb *CellBuffer, n *widgets.Node, st *state.WidgetState, style tcell.Style, clip core.Rect) {
+func paintViewport(ctx *widgets.Context, cb *CellBuffer, n *widgets.Node, st *state.WidgetState, style tcell.Style, clip core.Rect, cap terminal.CapabilityProfile) {
 	p := widgets.CachedViewport(st)
 	if p == nil {
 		return
@@ -53,11 +53,14 @@ func paintViewport(ctx *widgets.Context, cb *CellBuffer, n *widgets.Node, st *st
 	gutter.W = min(gutter.W, p.Gutter)
 	gutterClip := clip.Intersect(gutter)
 	highlights := viewportHighlights(n)
+	doc, rich := widgets.RichViewportDocument(n)
+	hasStyles := doc.HasStyles()
+	spanStyle, spanEnd := style, 0
 	var selection core.TextRange
 	var selectedStyle tcell.Style
 	if !ctx.Selection.Empty() && ctx.ValidTextSelection(n) {
 		selection = ctx.Selection.Range
-		selectedStyle = resolveSelectionStyle(style, ctx.Theme, ctx.Capabilities)
+		selectedStyle = resolveSelectionStyle(style, ctx.Theme, cap)
 	}
 	start, end := selection.Normalized()
 	for y := clip.Y; y < clip.Y+clip.H && st.Scroll+y-body.Y < p.Len(); y++ {
@@ -71,29 +74,39 @@ func paintViewport(ctx *widgets.Context, cb *CellBuffer, n *widgets.Node, st *st
 		left := textClip.X - body.X + st.ScrollX
 		first, last := p.VisibleColumns(row, left, left+textClip.W)
 		index := p.GlyphIndex(row, first)
-		span := sort.Search(len(highlights), func(i int) bool { return highlights[i].end > index })
+		highlight := sort.Search(len(highlights), func(i int) bool { return highlights[i].end > index })
 		inSelection := !selection.Empty() && row.Line >= start.Line && row.Line <= end.Line
 		x := body.X + p.Column(row, first) - st.ScrollX
-		if ascii, ok := p.ASCII(row); ok && !inSelection && (span == len(highlights) || highlights[span].start >= index+last-first) {
+		if ascii, ok := p.ASCII(row); ok && !hasStyles && !inSelection && (highlight == len(highlights) || highlights[highlight].start >= index+last-first) {
 			terminal.Put(cb, x, y, ascii[first-row.Span.Start:last-row.Span.Start], style, textClip)
 			continue
 		}
 		for i := first; i < last; i, index = i+1, index+1 {
-			glyph, w := p.Glyph(row, i)
+			glyph, w, offset := p.Glyph(row, i)
 			cellX := x
 			x += w
-			if w == 0 || cellX < textClip.X || x > textClip.X+textClip.W {
+			tab := rich && glyph == "\t"
+			if w == 0 || !tab && (cellX < textClip.X || x > textClip.X+textClip.W) {
 				continue
 			}
-			cellStyle := style
-			for span < len(highlights) && highlights[span].end <= index {
-				span++
+			if hasStyles && offset >= spanEnd {
+				var rendition core.Style
+				rendition, spanEnd = doc.SpanAt(offset)
+				spanStyle = terminal.ApplyStyle(style, rendition, cap)
 			}
-			if span < len(highlights) && highlights[span].start <= index {
+			cellStyle := spanStyle
+			for highlight < len(highlights) && highlights[highlight].end <= index {
+				highlight++
+			}
+			if highlight < len(highlights) && highlights[highlight].start <= index {
 				cellStyle = cellStyle.Reverse(true)
 			}
 			if inSelection && selection.Contains(core.TextPos{Line: row.Line, Col: i}) {
 				cellStyle = selectedStyle
+			}
+			if tab {
+				cb.FillRect((core.Rect{X: cellX, Y: y, W: w, H: 1}).Intersect(textClip), cellStyle)
+				continue
 			}
 			firstRune, bytes := utf8.DecodeRuneInString(glyph)
 			cb.PutCellWidth(cellX, y, firstRune, glyph[bytes:], w, cellStyle)

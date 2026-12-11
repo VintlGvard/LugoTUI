@@ -405,6 +405,27 @@ In Go, `NewStyledDocument(lines ...StyledLine)` takes hard lines of `StyledSpan{
 
 `ParseANSI(input)` converts untrusted ANSI text to a styled document. It accepts at most 1 MiB of input and interprets at most 4 KiB of payload per sequence. SGR supports standard and bright colors, indexed and RGB colors (semicolon and colon forms), bold, dim, italic, underline, reverse, strike, and resets. OSC8 opens and closes link metadata independently of SGR. Only absolute HTTP(S) targets with a host, no credentials, and no whitespace, bidi overrides, or control characters are kept (up to 2,048 bytes). Other control sequences, including OSC52, are discarded, as are incomplete sequences and malformed UTF-8 bytes. Tabs and newlines remain text; carriage returns do not move the cursor.
 
+#### RichView
+
+```go
+doc, err := tui.ParseANSI("\x1b[1;32mOK\x1b[0m\tёж 👩‍💻")
+if err != nil {
+    return err
+}
+view := tui.RichView(doc).SetID("log").SoftWrap(true).StickyBottom(true)
+```
+
+```lua
+local doc = ui.parse_ansi("\027[1;32mOK\027[0m\tёж 👩‍💻")
+return {view=ui.viewport{id="log", document=doc, soft_wrap=true, sticky_bottom=true}}
+```
+
+To render Go `[]StyledLine`, pass `lines...` to `NewStyledDocument` and give the resulting document to `RichView`. The Lua literal form is `ui.styled_document { {spans={{text="OK", style={fg="2", bold=true}}, {text=" tail"}}} }`. It returns an opaque immutable document, not a model value; Lua literal tables use the normal table and text limits.
+
+RichView is a Viewport with a `document` property. The document takes precedence over `text` and `bind`. To replace it, patch `document` with a new immutable value (`rt.Patch` / `ui.patch`). Build or parse the document once per update, outside the frame path. The Viewport paints only visible rows and reuses geometry when styles alone change, and finished hard-line geometry when the text grows by appending. `ParseANSI` is a one-shot parser, not an incremental stream decoder.
+
+Selection and the clipboard use the same logical graphemes as wrapping, preserving tabs and hard newlines without escape codes, link targets, or line numbers. Links come only from sanitized document spans. They are display metadata, never an application action; if the terminal does not support OSC8, the label and other styling remain visible without a link.
+
 ### VirtualList
 
 ```go

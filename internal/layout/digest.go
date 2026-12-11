@@ -106,6 +106,9 @@ func writeDigestValue(h *maphash.Hash, value any, depth int) bool {
 		return writeDigestSlice(h, v, 5, depth)
 	case []core.EditorSpan:
 		return writeDigestSlice(h, v, 6, depth)
+	case core.StyledDocument:
+		h.WriteByte(7)
+		writeDigestString(h, v.PlainText())
 	default:
 		return false
 	}

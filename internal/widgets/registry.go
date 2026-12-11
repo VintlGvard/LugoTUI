@@ -50,6 +50,9 @@ type Context struct {
 }
 
 func (c *Context) Text(n *Node) string {
+	if doc, ok := RichViewportDocument(n); ok {
+		return doc.PlainText()
+	}
 	if n.Cache.FormDisplay {
 		return n.Cache.LayoutText
 	}

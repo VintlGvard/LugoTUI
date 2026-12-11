@@ -20,3 +20,5 @@ func WrapStyledLines(document StyledDocument, width int) []StyledLine {
 }
 
 func ParseANSI(input string) (StyledDocument, error) { return text.ParseANSI(input) }
+
+func RichView(document StyledDocument) *Node { return Viewport("").Prop("document", document) }

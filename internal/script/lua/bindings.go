@@ -110,6 +110,8 @@ func RegisterBindings(L *glua.LState, host Host) {
 	L.SetField(ui, "confirm_dialog", L.NewFunction(func(L *glua.LState) int { return luaDialog(L, true) }))
 	L.SetField(ui, "command_palette", L.NewFunction(luaCommandPalette))
 	L.SetField(ui, "memo", L.NewFunction(luaMemo))
+	L.SetField(ui, "styled_document", L.NewFunction(luaStyledDocument))
+	L.SetField(ui, "parse_ansi", L.NewFunction(luaParseANSI))
 	viewportSize := func() (int, int) {
 		if host.ViewportSize == nil {
 			return 0, 0
@@ -136,7 +138,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		if host.StagedCount != nil {
 			count = host.StagedCount()
 		}
-		v, err := plainValue(tbl, 0, &Budget{}, core.MaxNodes, "items")
+		v, err := plainValue(tbl, 0, &Budget{}, core.MaxNodes, true)
 		if err != nil {
 			L.RaiseError("operations[%d] patch %q: %s", count+1, id, err)
 		}
@@ -361,7 +363,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 		if key == "" {
 			L.RaiseError("empty model key")
 		}
-		v, e := plainValue(L.Get(2), 0, &Budget{}, core.MaxVirtualItems, "")
+		v, e := plainValue(L.Get(2), 0, &Budget{}, core.MaxVirtualItems, false)
 		if e != nil {
 			L.RaiseError("%s", e)
 		}

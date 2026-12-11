@@ -244,7 +244,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		def, _ := widgets.DefaultRegistry().Lookup(n.Type)
 		handled := n.Type == "viewport" || def.Paint != nil || def.PaintState != nil
 		if n.Type == "viewport" {
-			paintViewport(ctx, cb, n, ws, st, clip)
+			paintViewport(ctx, cb, n, ws, st, clip, cap)
 		} else if def.PaintState != nil {
 			def.PaintState(widgets.PaintState{Data: ctx.Data, Widget: ws}, target, n, st, cr, clip)
 		} else if handled {

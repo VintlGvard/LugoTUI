@@ -17,6 +17,9 @@ func ThemeStyleWithCapabilities(theme core.Theme, n *widgets.Node, focused bool,
 	var style core.Style
 	if n != nil {
 		style = core.StyleFromProps(n.Props)
+		if _, rich := widgets.RichViewportDocument(n); rich {
+			style = style.ResetURL()
+		}
 	}
 	return terminal.ResolveNodeStyle(theme, style, focused, cap)
 }

@@ -41,8 +41,11 @@ func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*
 		if formDisplay {
 			isBound = true
 		} else if n.Type == "text" || n.Type == "button" || n.Type == "viewport" {
-			if key := widgets.Str(n, "bind", ""); key != "" {
-				bound, isBound = data[key].(string)
+			if _, rich := widgets.RichViewportDocument(n); !rich {
+				key := widgets.Str(n, "bind", "")
+				if key != "" {
+					bound, isBound = data[key].(string)
+				}
 			}
 		} else if autoHeightEditor(n) {
 			if editor := states[n.ID]; editor != nil {

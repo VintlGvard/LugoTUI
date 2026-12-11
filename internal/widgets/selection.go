@@ -85,8 +85,8 @@ func (c *Context) AdvanceTextSelectionSource(n *Node) {
 	previous := c.SelectionSource.text
 	if current != previous {
 		c.SelectionSource.lastLine += strings.Count(current[len(previous):], "\n")
-		c.SelectionSource.text = current
 	}
+	c.SelectionSource.text = current
 }
 
 func (c *Context) StartTextSelectionAt(n *Node, x, y int) bool {

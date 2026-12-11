@@ -15,13 +15,13 @@ func (p *ViewportProjection) ASCII(row ViewportRow) (string, bool) {
 	return p.doc.source[line.start+row.Span.Start : line.start+row.Span.End], true
 }
 
-func (p *ViewportProjection) Glyph(row ViewportRow, i int) (string, int) {
+func (p *ViewportProjection) Glyph(row ViewportRow, i int) (glyph string, width, offset int) {
 	line := p.doc.lines[row.Line]
 	if line.shaped != nil {
 		from, to := line.shaped.Offset(i), line.shaped.Offset(i+1)
-		return p.doc.source[line.start+from : line.start+to], line.shaped.Column(i, i+1)
+		return p.doc.source[line.start+from : line.start+to], line.shaped.Column(i, i+1), line.start + from
 	}
-	return p.doc.source[line.start+i : line.start+i+1], 1
+	return p.doc.source[line.start+i : line.start+i+1], 1, line.start + i
 }
 
 func (p *ViewportProjection) GlyphIndex(row ViewportRow, i int) int {

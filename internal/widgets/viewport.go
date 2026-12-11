@@ -33,14 +33,18 @@ type viewportDocument struct {
 	source                string
 	lines                 []viewportHardLine
 	maxWidth, prefixWidth int
+	expandTabs            bool
 }
 
-func buildViewportDocument(source string, old *viewportDocument) (*viewportDocument, int) {
+func buildViewportDocument(source string, expandTabs bool, old *viewportDocument) (*viewportDocument, int) {
+	if old != nil && old.expandTabs != expandTabs {
+		old = nil
+	}
 	if old != nil && source == old.source {
 		return old, len(old.lines)
 	}
 	start, first, retained := 0, 0, 0
-	doc := &viewportDocument{source: source}
+	doc := &viewportDocument{source: source, expandTabs: expandTabs}
 	if old != nil && strings.HasPrefix(source, old.source) {
 		retained = len(old.lines) - 1
 		tail := old.lines[retained]
@@ -59,7 +63,7 @@ func buildViewportDocument(source string, old *viewportDocument) (*viewportDocum
 		}
 		line := viewportHardLine{start: start, end: start + len(part), first: first}
 		if !text.IsASCII(part) {
-			geometry := text.ShapeLine(part, false)
+			geometry := text.ShapeLine(part, expandTabs)
 			line.shaped = &geometry
 		}
 		doc.lines = append(doc.lines, line)
@@ -91,8 +95,32 @@ func CachedViewport(st *state.WidgetState) *ViewportProjection {
 	return p
 }
 
-func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *ViewportProjection {
-	old := CachedViewport(st)
+func RichViewportDocument(n *Node) (core.StyledDocument, bool) {
+	if n.Type != "viewport" {
+		return core.StyledDocument{}, false
+	}
+	doc, ok := n.Props["document"].(core.StyledDocument)
+	return doc, ok
+}
+
+type viewportMeasure struct {
+	doc, previous *viewportDocument
+	retained      int
+}
+
+func MeasureRichViewport(n *Node, st *state.WidgetState, styled core.StyledDocument) int {
+	var previous *viewportDocument
+	if old := CachedViewport(st); old != nil {
+		previous = old.doc
+	}
+	doc, retained := buildViewportDocument(styled.PlainText(), true, previous)
+	if doc != previous {
+		n.Cache.ViewportMeasure = viewportMeasure{doc, previous, retained}
+	}
+	return doc.maxWidth
+}
+
+func viewportGeometry(n *Node, old *ViewportProjection) (*viewportDocument, int) {
 	var previous *viewportDocument
 	if old != nil {
 		previous = old.doc
@@ -101,7 +129,22 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	if n.Cache.LayoutBound {
 		source = n.Cache.LayoutText
 	}
-	doc, retained := buildViewportDocument(source, previous)
+	styled, rich := RichViewportDocument(n)
+	if rich {
+		source = styled.PlainText()
+	}
+	if pending, ok := n.Cache.ViewportMeasure.(viewportMeasure); ok {
+		n.Cache.ViewportMeasure = nil
+		if rich && pending.previous == previous && pending.doc.source == source {
+			return pending.doc, pending.retained
+		}
+	}
+	return buildViewportDocument(source, rich, previous)
+}
+
+func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *ViewportProjection {
+	old := CachedViewport(st)
+	doc, retained := viewportGeometry(n, old)
 	gutter := 0
 	if Flag(n, "show_line_numbers") {
 		gutter = decimalDigits(len(doc.lines)) + 2

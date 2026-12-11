@@ -17,6 +17,7 @@ type Instance struct {
 	LinesCacheWidth     int
 	LinesCacheLimit     int
 	LinesCacheData      any
+	ViewportMeasure     any
 	LayoutBound         bool
 	FormDisplay         bool
 	IntrinsicValid      bool

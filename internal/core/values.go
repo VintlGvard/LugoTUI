@@ -766,7 +766,7 @@ func cloneValue(v any, depth int) (any, error) {
 			items[i] = cloned
 		}
 		return items, nil
-	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle, Layer:
+	case BorderGlyphs, Sides, BorderSides, Rect, Theme, Style, UnderlineStyle, CursorStyle, Layer, StyledDocument:
 		return v, nil
 	case nil, string, bool, int, int64, float32, float64:
 		return v, nil
