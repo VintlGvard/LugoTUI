@@ -270,6 +270,8 @@ var (
 	Split            = tui.Split
 	Divider          = tui.Divider
 	Badge            = tui.Badge
+	Toast            = tui.Toast
+	ToastHost        = tui.ToastHost
 	Sparkline        = tui.Sparkline
 	BarChart         = tui.BarChart
 	Form             = tui.Form

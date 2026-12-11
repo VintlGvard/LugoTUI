@@ -32,6 +32,8 @@ func Split(first, second *Node) *Node                   { return widgets.Split(f
 func Tab(id, label string, children ...*Node) *Node     { return widgets.Tab(id, label, children...) }
 func Divider(title ...string) *Node                     { return widgets.Divider(title...) }
 func Badge(text string, severity ...string) *Node       { return widgets.Badge(text, severity...) }
+func ToastHost(toasts ...*Node) *Node                   { return widgets.ToastHost(toasts...) }
+func Toast(id, text string, severity ...string) *Node   { return widgets.Toast(id, text, severity...) }
 func Sparkline(values ...float64) *Node                 { return widgets.Sparkline(values...) }
 func BarChart(values ...float64) *Node                  { return widgets.BarChart(values...) }
 

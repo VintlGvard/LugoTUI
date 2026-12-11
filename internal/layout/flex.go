@@ -135,7 +135,7 @@ func (m measurePass) placeWithViewport(n *widgets.Node, r, clip, viewport core.R
 			hideAnchor(c)
 			continue
 		}
-		if widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
+		if c.Cache.LayoutInactive || widgets.Flag(c, "hidden") || widgets.Str(c, "position", "") == "absolute" || widgets.IsPortalNode(c) {
 			m.placeWithViewport(c, core.Rect{}, core.Rect{}, viewport)
 			continue
 		}

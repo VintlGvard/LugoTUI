@@ -36,7 +36,7 @@ func (m measurePass) measureTabs(n *widgets.Node, width int) (w, h float64) {
 func (m measurePass) placeTabs(n *widgets.Node, inner, clip, viewport core.Rect) {
 	_, body := widgets.TabRects(n, inner)
 	for _, pane := range n.Children {
-		if !pane.Cache.PaneInactive {
+		if !pane.Cache.LayoutInactive {
 			m.placeWithViewport(pane, body, clip.Intersect(body), viewport)
 			continue
 		}

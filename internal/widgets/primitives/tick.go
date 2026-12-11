@@ -30,6 +30,9 @@ func Tick(ctx *widgets.Context, now time.Time) error {
 			}
 		}
 		switch n.Type {
+		case "toast":
+			widgets.TickToast(ctx, n, now)
+			continue
 		case "spinner", "progress", "timer", "stopwatch", "cursor", "input", "textarea":
 		default:
 			continue
@@ -152,6 +155,10 @@ func NeedsTick(ctx *widgets.Context) bool {
 	}
 	for n := range widgets.VisibleNodes(ctx.Root) {
 		switch n.Type {
+		case "toast":
+			if widgets.ToastNeedsTick(ctx, n) {
+				return true
+			}
 		case "cursor":
 			if !ctx.WindowUnfocused && widgets.Str(n, "mode", "blink") == "blink" {
 				return true

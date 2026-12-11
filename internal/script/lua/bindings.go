@@ -89,6 +89,17 @@ func RegisterBindings(L *glua.LState, host Host) {
 		kind := kind
 		L.SetField(ui, kind, L.NewFunction(func(L *glua.LState) int {
 			t := L.CheckTable(1)
+			if kind == "toast_host" {
+				for key, value := range widgets.ToastHostProps() {
+					if t.RawGetString(key) == glua.LNil {
+						prop, err := ToLua(L, value, key)
+						if err != nil {
+							L.RaiseError("toast_host: %s", err)
+						}
+						t.RawSetString(key, prop)
+					}
+				}
+			}
 			t.RawSetString("type", glua.LString(kind))
 			L.Push(t)
 			return 1

@@ -126,6 +126,8 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "text", Category: "primitive", Props: []string{"text", "bind", "spans", "wrap", "selectable", "copy_on_select", "style", "bold", "dim", "italic", "underline", "underline_style", "underline_color", "strikethrough", "reverse", "url", "fg", "bg", "field_error", "form_summary"}},
 	{Type: "textarea", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "char_limit", "editor_spans", "line_numbers", "auto_height", "submit_on_enter", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "validation_pattern", "validation_error", "on_change", "on_submit", "required"}},
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
+	{Type: "toast", Category: "primitive", RequiresID: true, Props: []string{"text", "severity", "ttl"}},
+	{Type: "toast_host", Category: "container", Props: []string{"width", "height", "right", "bottom", "gap"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_expand"}, Props: []string{"items", "source", "selected", "branch_indent", "open_char", "close_char", "show_icons", "filterable", "query", "empty_text", "spatial_nav", "on_select", "on_change", "on_expand"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "sticky_bottom", "show_scrollbar", "scroll_x", "selectable", "copy_on_select", "spatial_nav", "on_change"}},
 	{Type: "virtual_list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"count", "items", "source", "render_item", "item_height", "estimate_height", "overscan", "item_version", "selected", "sticky_bottom", "show_scrollbar", "empty_text", "on_select", "on_change"}},
@@ -272,6 +274,10 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 	case "split_size", "min_size":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1e6 || math.Trunc(f) != f {
 			return fmt.Errorf("invalid %s", k)
+		}
+	case "ttl":
+		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 600000 || math.Trunc(f) != f {
+			return errors.New("ttl must be an integer from 0 to 600000 ms")
 		}
 	case "options":
 		if _, err := ParseChoiceOptions(v); err != nil {

@@ -12,7 +12,7 @@ func HasAnchor(n *Node) bool {
 }
 
 func Hidden(n *Node) bool {
-	return n != nil && (n.Cache.AnchorUnresolved || n.Cache.PaneInactive || Flag(n, "hidden"))
+	return n != nil && (n.Cache.AnchorUnresolved || n.Cache.LayoutInactive || Flag(n, "hidden"))
 }
 
 func (n *Node) Anchor(spec core.AnchorSpec) *Node {
@@ -76,7 +76,7 @@ func AnchorLinks(root *Node) ([]AnchorLink, error) {
 		if node == nil {
 			return
 		}
-		visible = visible && !node.Cache.PaneInactive && !Flag(node, "hidden")
+		visible = visible && !node.Cache.LayoutInactive && !Flag(node, "hidden")
 		loc := location{node, parent, anchor, visible}
 		if node.ID != "" {
 			locations[node.ID] = loc

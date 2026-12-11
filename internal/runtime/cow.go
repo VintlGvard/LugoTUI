@@ -161,6 +161,9 @@ func (e *treeEdit) replace(op widgets.Operation, last bool) bool {
 		e.ownsLocations = true
 	}
 	loc := e.index.locations[op.ID]
+	if parent := e.nodes[loc.parent]; parent != nil && parent.Type == "toast_host" && op.Tree.Type != "toast" {
+		return false
+	}
 	for node := range widgets.Ordered(e.nodes[op.ID]) {
 		if len(node.InlineActions) != 0 {
 			return false
@@ -243,6 +246,9 @@ func (e *treeEdit) assignReplacementIDs(root *widgets.Node, loc nodeLocation, la
 
 func validateEditedNode(n *widgets.Node) (int, bool) {
 	if n.Type == "split" && widgets.ValidateSplit(n) != nil {
+		return 0, false
+	}
+	if (n.Type == "toast" || n.Type == "toast_host") && widgets.ValidateToastNode(n) != nil {
 		return 0, false
 	}
 	if len(n.ID) > core.MaxIDBytes || !core.IsKnownComponentType(n.Type) {

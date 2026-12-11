@@ -83,7 +83,7 @@ func Flag(n *Node, key string) bool {
 }
 
 func Focusable(n *Node) bool {
-	if n == nil || n.Cache.AnchorUnresolved || n.Cache.PaneInactive {
+	if n == nil || n.Cache.AnchorUnresolved || n.Cache.LayoutInactive {
 		return false
 	}
 	return core.IsFocusableKind(n.Type, n.Props, n.RawKey != nil, n.PasteFn != nil)
@@ -329,6 +329,11 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 	}
 	if n.Type == "split" {
 		if err := ValidateSplit(n); err != nil {
+			return err
+		}
+	}
+	if n.Type == "toast" || n.Type == "toast_host" {
+		if err := ValidateToastNode(n); err != nil {
 			return err
 		}
 	}

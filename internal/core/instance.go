@@ -23,7 +23,7 @@ type Instance struct {
 	MeasuredValid       bool
 	Scrollbar           bool
 	AnchorUnresolved    bool
-	PaneInactive        bool
+	LayoutInactive      bool
 	PopupFilter         bool
 	CustomCursorSet     bool
 	LinesCacheWrap      bool

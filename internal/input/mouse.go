@@ -147,8 +147,10 @@ func hitTestSubtree(overlays *widgets.OverlayIndex, entryRoot *widgets.Node, x, 
 		if n.Type == "scroll" {
 			curScroll = n
 		}
-		hit = n
-		hitScroll = curScroll
+		if n.Type != "toast_host" {
+			hit = n
+			hitScroll = curScroll
+		}
 		for _, c := range widgets.SortedChildren(n) {
 			walk(c, curScroll)
 		}

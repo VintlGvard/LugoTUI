@@ -175,6 +175,10 @@ var defaultRegistry = func() *Registry {
 		case "badge":
 			def.Measure = measureBadge
 			def.Paint = paintBadge
+		case "toast":
+			def.Measure = measureBadge
+			def.Paint = paintBadge
+			def.Pointer = pointerToast
 		case "sparkline", "bar_chart":
 			def.Measure = measureChart
 			def.Paint = paintChart

@@ -123,7 +123,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 		}
 		forceFill := widgets.Str(n, "position", "") == "absolute" || widgets.Num(n, "z_index", 0) != 0 || widgets.Flag(n, "modal") || widgets.IsPortalNode(n)
-		if forceFill || st != bgStyle {
+		if n.Type != "toast_host" && (forceFill || st != bgStyle || n.Type == "toast") {
 			terminal.Fill(target, n.Clip, st)
 		}
 		rect := n.Rect
@@ -248,7 +248,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		} else if def.PaintState != nil {
 			def.PaintState(widgets.PaintState{Data: ctx.Data, Widget: ws}, target, n, st, cr, clip)
 		} else if handled {
-			if n.Type == "badge" {
+			if n.Type == "badge" || n.Type == "toast" {
 				st = widgets.BadgeStyle(n, &ctx.Theme, st, cap)
 			}
 			if virtualRow && n.Type == "text" {

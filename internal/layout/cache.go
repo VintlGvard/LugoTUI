@@ -21,8 +21,9 @@ func SyncLayoutText(root *widgets.Node, data map[string]any, states map[string]*
 		}
 		var bound string
 		var isBound bool
-		if n.Cache.PaneInactive != inactivePane {
-			n.Cache.PaneInactive = inactivePane
+		inactive := inactivePane || n.Type == "toast" && widgets.ToastDismissed(n, states[n.ID])
+		if n.Cache.LayoutInactive != inactive {
+			n.Cache.LayoutInactive = inactive
 			textChanged = true
 		}
 		if n.Type == "form" {

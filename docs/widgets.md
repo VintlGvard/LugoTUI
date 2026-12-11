@@ -331,6 +331,12 @@ Focus the divider with Tab or a primary click, then resize with Left/Right or Up
 
 `ConfirmDialog("confirm", "Review", "Apply changes?", "apply", "cancel")` / `ui.confirm_dialog {id="confirm", title="Review", text="Apply changes?", on_confirm="apply", on_cancel="cancel"}` gives Cancel initial focus and uses the modal activation guard. The stable button IDs are `confirm/cancel` and `confirm/confirm` for this example. A missing confirmation action disables Confirm. Confirmation calls the named action; the action decides whether to close the dialog. A cancel action is optional and handles both the button and Escape. Both constructors produce `panel` nodes in snapshots and on the wire.
 
+### ToastHost and Toast
+
+Mount `ToastHost(Toast("saved-42", "Settings saved", "success").TTL(2500))` inside the view. The Lua equivalent is `ui.toast_host { ui.toast {id="saved-42", text="Settings saved", severity="success", ttl=2500} }`. The host is a transparent, bottom-right stack in the `toast` layer. It accepts up to eight toast children, in declaration order, and never takes focus or draws above a critical modal. Empty space in the stack does not capture the mouse.
+
+`ttl` is in milliseconds, defaults to `3000`, and accepts `0` for a notification that stays until clicked or removed. A primary click dismisses the row; `disabled=true` disables that gesture. Expiry uses the program's clock and does not keep the ticker active after the last timed toast disappears. IDs identify notification instances: a rerender with the same ID and TTL does not restart a dismissed or expired toast. Use a fresh ID for a new notification, or change the TTL explicitly to start a new lifetime.
+
 ### Form
 
 ```go
