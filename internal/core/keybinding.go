@@ -36,6 +36,7 @@ func (b KeyBinding) Clone() KeyBinding {
 
 type KeyBindingRegistry struct {
 	bindings []KeyBinding
+	version  uint64
 }
 
 func NewKeyBindingRegistry(bindings ...KeyBinding) *KeyBindingRegistry {
@@ -51,6 +52,7 @@ func (r *KeyBindingRegistry) Register(bindings ...KeyBinding) {
 	for _, b := range bindings {
 		r.bindings = append(r.bindings, b.Clone())
 	}
+	r.version++
 }
 
 func (r *KeyBindingRegistry) SetEnabled(action string, enabled bool) bool {
@@ -60,6 +62,9 @@ func (r *KeyBindingRegistry) SetEnabled(action string, enabled bool) bool {
 	changed := false
 	for i := range r.bindings {
 		if r.bindings[i].Action == action {
+			if r.bindings[i].Enabled != enabled {
+				r.version++
+			}
 			r.bindings[i].Enabled = enabled
 			changed = true
 		}
@@ -67,12 +72,26 @@ func (r *KeyBindingRegistry) SetEnabled(action string, enabled bool) bool {
 	return changed
 }
 
+func (r *KeyBindingRegistry) Version() uint64 {
+	if r == nil {
+		return 0
+	}
+	return r.version
+}
+
 func (r *KeyBindingRegistry) All() []KeyBinding {
+	if r == nil {
+		return nil
+	}
+	return r.First(len(r.bindings))
+}
+
+func (r *KeyBindingRegistry) First(limit int) []KeyBinding {
 	if r == nil || len(r.bindings) == 0 {
 		return nil
 	}
-	out := make([]KeyBinding, len(r.bindings))
-	for i, b := range r.bindings {
+	out := make([]KeyBinding, max(0, min(limit, len(r.bindings))))
+	for i, b := range r.bindings[:len(out)] {
 		out[i] = b.Clone()
 	}
 	return out
@@ -128,5 +147,7 @@ func (r *KeyBindingRegistry) Clone() *KeyBindingRegistry {
 	if r == nil {
 		return nil
 	}
-	return NewKeyBindingRegistry(r.bindings...)
+	out := NewKeyBindingRegistry(r.bindings...)
+	out.version = r.version
+	return out
 }

@@ -135,6 +135,10 @@ func ConfirmDialog(id, title, message, confirm, cancel string) *Node {
 	return widgets.ConfirmDialog(id, title, message, confirm, cancel)
 }
 
+func CommandPalette(id string, bindings ...KeyBinding) *Node {
+	return widgets.CommandPalette(id, bindings...)
+}
+
 func Custom(paintFn func(c Canvas)) *Node {
 	return widgets.Custom(paintFn)
 }

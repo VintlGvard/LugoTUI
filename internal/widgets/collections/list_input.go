@@ -94,6 +94,10 @@ func activateListItem(ctx *widgets.Context, n *widgets.Node, p *listProjection, 
 		}
 		return nil
 	}
+	if widgets.IsPaletteList(n) {
+		action := p.items[index].ID
+		return ctx.Dispatch(core.OriginWidget, n.ID, action, map[string]any{"id": n.ID, "action": action, "query": p.query})
+	}
 	if action := widgets.Str(n, "on_select", ""); action != "" {
 		return ctx.Dispatch(core.OriginWidget, n.ID, action, listEvent(n, p.items[index]))
 	}

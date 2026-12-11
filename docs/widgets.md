@@ -337,6 +337,12 @@ Mount `ToastHost(Toast("saved-42", "Settings saved", "success").TTL(2500))` insi
 
 `ttl` is in milliseconds, defaults to `3000`, and accepts `0` for a notification that stays until clicked or removed. A primary click dismisses the row; `disabled=true` disables that gesture. Expiry uses the program's clock and does not keep the ticker active after the last timed toast disappears. IDs identify notification instances: a rerender with the same ID and TTL does not restart a dismissed or expired toast. Use a fresh ID for a new notification, or change the TTL explicitly to start a new lifetime.
 
+### CommandPalette
+
+`CommandPalette("commands", NewKeyBinding([]string{"Ctrl+S"}, "save", "Save changes").WithCategory("File"))` uses the same `KeyBinding` values as `HelpFromBindings`. With no explicit bindings, it reads the runtime key registry, including `SetKeyBindingEnabled` updates. Lua uses `ui.command_palette {id="commands", keys={ui.key {keys={"Ctrl+S"}, action="save", help="Save changes", category="File"}}}` and the same default to registered bindings when `keys` is omitted. Use `.Title(...)` / `title` for a custom heading. The first 256 bindings are considered; duplicate action names take the first binding. An explicit `keys` list supplies metadata only; it does not create global shortcuts.
+
+The palette is a Dialog with an AlwaysFilter Rich List. Type or paste to search labels, actions, groups and shortcuts. Arrow keys skip disabled entries; Enter or mouse activates an available action using the normal widget command pipeline. Actions can close the palette or leave it open. Escape dismisses it even with a nonempty query and restores the preceding focus. The list retains its query unless the app resets it. Go/Lua actions and an explicitly enabled host fallback determine availability; ordinary command guards still apply at dispatch.
+
 ### Form
 
 ```go

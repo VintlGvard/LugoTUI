@@ -67,6 +67,12 @@ func (c *Context) Items(n *Node) []any {
 			return SelectItems(owner)
 		}
 	}
+	if IsPaletteList(n) {
+		if provider, ok := c.PrimitiveFlags.(interface{ PaletteItems(*Node) []any }); ok {
+			return provider.PaletteItems(n)
+		}
+		return nil
+	}
 	if key := Str(n, "source", ""); key != "" {
 		if items, ok := c.Data[key].([]any); ok {
 			return items
@@ -527,6 +533,10 @@ func Help(bindings ...HelpBinding) *Node {
 }
 
 func HelpFromBindings(bindings ...core.KeyBinding) *Node {
+	return NewNode("help").Prop("keys", keyBindingProps(bindings))
+}
+
+func keyBindingProps(bindings []core.KeyBinding) []any {
 	keys := make([]any, len(bindings))
 	for i, b := range bindings {
 		m := map[string]any{
@@ -544,7 +554,7 @@ func HelpFromBindings(bindings ...core.KeyBinding) *Node {
 		}
 		keys[i] = m
 	}
-	return NewNode("help").Prop("keys", keys)
+	return keys
 }
 
 func Cursor() *Node {

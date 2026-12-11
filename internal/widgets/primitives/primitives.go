@@ -155,7 +155,11 @@ func Validate(n *widgets.Node) error {
 		"help":      " keys full separator ",
 	}
 	specialized := " frames preset interval running percent animated duration gradient show_percentage fill empty percent_format page per_page total mode active_dot inactive_dot reset_key on_timeout keys full separator blink_speed char cursor_style format subsecond "
+	palette := widgets.IsPaletteList(n)
 	for key := range n.Props {
+		if palette && key == "keys" {
+			continue
+		}
 		if strings.Contains(specialized, " "+key+" ") && !strings.Contains(allowed[n.Type], " "+key+" ") {
 			return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: key, Err: fmt.Errorf("property unsupported by %s", n.Type)}
 		}
@@ -163,7 +167,9 @@ func Validate(n *widgets.Node) error {
 	switch n.Type {
 	case "spinner", "progress", "paginator", "timer", "stopwatch", "help", "cursor":
 	default:
-		return nil
+		if !palette {
+			return nil
+		}
 	}
 	fail := func(k, msg string) error {
 		return &core.NodeError{NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: k, Err: fmt.Errorf("%s", msg)}
@@ -299,7 +305,7 @@ func Validate(n *widgets.Node) error {
 			}
 		}
 	}
-	if n.Type == "help" {
+	if n.Type == "help" || palette {
 		if v, exists := n.Props["separator"]; exists {
 			s, ok := v.(string)
 			if !ok || len(s) > 128 || strings.ContainsAny(s, "\r\n\t") {
@@ -317,7 +323,7 @@ func Validate(n *widgets.Node) error {
 					return fail("keys", "binding must be a table")
 				}
 				keys, ok := Strings(b["keys"])
-				if !ok || len(keys) == 0 || len(keys) > 32 {
+				if !ok && (!palette || b["keys"] != nil) || !palette && len(keys) == 0 || len(keys) > 32 {
 					return fail("keys", "binding requires 1..32 keys")
 				}
 				for _, k := range keys {

@@ -34,7 +34,7 @@ func CapturesFilterKey(ctx *widgets.Context, n *widgets.Node, e *tcell.EventKey)
 		case tcell.KeyRune:
 			return e.Modifiers()&(tcell.ModCtrl|tcell.ModAlt|tcell.ModMeta) == 0 && unicode.IsPrint(e.Rune())
 		case tcell.KeyEscape:
-			return n.Cache.PopupOwner == "" && hasFilterQuery(ctx, n)
+			return n.Cache.PopupOwner == "" && !widgets.IsPaletteList(n) && hasFilterQuery(ctx, n)
 		}
 		return false
 	}

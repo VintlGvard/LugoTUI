@@ -108,6 +108,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 	L.SetField(ui, "textinput", L.GetField(ui, "input"))
 	L.SetField(ui, "dialog", L.NewFunction(func(L *glua.LState) int { return luaDialog(L, false) }))
 	L.SetField(ui, "confirm_dialog", L.NewFunction(func(L *glua.LState) int { return luaDialog(L, true) }))
+	L.SetField(ui, "command_palette", L.NewFunction(luaCommandPalette))
 	L.SetField(ui, "memo", L.NewFunction(luaMemo))
 	viewportSize := func() (int, int) {
 		if host.ViewportSize == nil {

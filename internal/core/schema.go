@@ -107,7 +107,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "grid", Category: "container", Props: []string{"grid_columns", "grid_rows", "gap", "align", "padding", "margin", "keymap", "on_key"}},
 	{Type: "help", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"keys", "full", "separator"}},
 	{Type: "input", Category: "editor", Focusable: true, RequiresID: true, Events: []string{"on_change", "on_submit", "on_key"}, Props: []string{"text", "bind", "placeholder", "prompt", "wrap", "auto_height", "echo", "echo_character", "char_limit", "editor_spans", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "cursor_mode", "cursor_blink_speed", "cursor_char", "cursor_style", "on_change", "on_submit", "required"}},
-	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_highlight"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "always_filter", "query", "loading", "empty_text", "error_text", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change", "on_highlight"}},
+	{Type: "list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_highlight"}, Props: []string{"items", "source", "selected", "item_height", "filterable", "always_filter", "query", "loading", "empty_text", "error_text", "show_title", "show_status", "show_help", "show_pagination", "page_size", "title", "on_select", "on_change", "on_highlight", "command_palette", "keys"}},
 	{Type: "overlay", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
 	{Type: "paginator", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"page", "per_page", "total", "mode", "active_dot", "inactive_dot", "on_change"}},
 	{Type: "panel", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"title", "title_fg", "border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "keymap", "on_key"}},
@@ -357,7 +357,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "required", "form_summary", "checked", "hidden", "disabled", "bold", "dim", "italic", "underline", "strikethrough", "reverse", "modal", "portal", "spatial_nav", "selected_bold", "focusable", "show_cursor", "selectable", "copy_on_select",
 		"border_top", "border_right", "border_bottom", "border_left",
-		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x", "flex_wrap", "auto_height", "submit_on_enter", "always_filter", "loading", "sortable", "sort_desc":
+		"close_on_esc", "close_on_backdrop", "guard_activation", "auto_focus", "multi_select", "show_icons", "sticky_bottom", "overflow_x", "flex_wrap", "auto_height", "submit_on_enter", "always_filter", "loading", "sortable", "sort_desc", "command_palette":
 		if _, ok := v.(bool); !ok {
 			return fmt.Errorf("%s must be boolean", k)
 		}

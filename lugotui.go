@@ -258,6 +258,7 @@ var (
 	Modal            = tui.Modal
 	Dialog           = tui.Dialog
 	ConfirmDialog    = tui.ConfirmDialog
+	CommandPalette   = tui.CommandPalette
 	Text             = tui.Text
 	Textf            = tui.Textf
 	Button           = tui.Button

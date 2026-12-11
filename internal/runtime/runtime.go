@@ -399,7 +399,6 @@ func (r *Runtime) widgetContextWithFocus(st *input.State) *widgets.Context {
 		syncIn()
 		return err
 	}
-	ctx.PrimitiveFlags = r
 	return ctx
 }
 
@@ -429,6 +428,7 @@ func (r *Runtime) refreshWidgetContext(ctx *widgets.Context) {
 	ctx.Inline = r.Inline
 	ctx.Clipboard = r.Clipboard
 	ctx.Clock = r.clock
+	ctx.PrimitiveFlags = r
 	ctx.RequestPaste = r.RequestPasteFn
 	ctx.WindowUnfocused = r.windowUnfocused
 }

@@ -7,7 +7,11 @@ import (
 )
 
 func luaDialog(L *glua.LState, confirm bool) int {
-	props := L.CheckTable(1)
+	L.Push(composeLuaDialog(L, L.CheckTable(1), confirm))
+	return 1
+}
+
+func composeLuaDialog(L *glua.LState, props *glua.LTable, confirm bool) *glua.LTable {
 	dialog := luaNode(L, "panel")
 	for key, value := range widgets.DialogProps() {
 		prop, err := ToLua(L, value, key)
@@ -71,8 +75,7 @@ func luaDialog(L *glua.LState, confirm bool) int {
 			dialog.Append(row)
 		}
 	}
-	L.Push(dialog)
-	return 1
+	return dialog
 }
 
 func luaConfirmation(L *glua.LState, props *glua.LTable) (*glua.LTable, *glua.LTable) {
