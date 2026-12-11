@@ -279,10 +279,15 @@ func (p *Pilot) captureFrame(screen tcell.Screen, rt *tui.Runtime) {
 			}
 			if cells[idx].Width == 2 && x+1 < w {
 				nextIdx := idx + 1
-				if nextIdx < len(cells) && (cells[nextIdx].Rune == 0 || cells[nextIdx].Rune == ' ') {
-					cells[nextIdx].Width = 0
-					x++
+				if nextIdx >= len(cells) {
+					continue
 				}
+				if cells[nextIdx].Rune != 0 && cells[nextIdx].Rune != ' ' {
+					lead := cells[idx]
+					cells[nextIdx] = CellSnapshot{Style: lead.Style, FG: lead.FG, BG: lead.BG, Attrs: lead.Attrs}
+				}
+				cells[nextIdx].Width = 0
+				x++
 			}
 		}
 	}
