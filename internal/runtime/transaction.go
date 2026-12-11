@@ -43,7 +43,7 @@ func (r *Runtime) takeSnapshot(snapshotLua bool) (runtimeSnapshot, error) {
 	var luaSnap scriptlua.StateSnapshot
 	if snapshotLua {
 		var err error
-		luaSnap, err = scriptlua.Snapshot(r.L, r.actions)
+		luaSnap, err = scriptlua.Snapshot(r.L, r.actions, r.luaWatch.Functions)
 		if err != nil {
 			return runtimeSnapshot{}, err
 		}
@@ -201,6 +201,9 @@ func (r *Runtime) set(key string, value any) error {
 		}
 		return nil
 	}
+	if len(r.luaWatch.Keys) != 0 {
+		return r.transactWithSnapshot(func() error { return r.set(key, cloned) }, nil, false)
+	}
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
 	}
@@ -276,6 +279,9 @@ func (r *Runtime) update(patch map[string]any) error {
 			}
 		}
 		return nil
+	}
+	if len(r.luaWatch.Keys) != 0 {
+		return r.transactWithSnapshot(func() error { return r.update(patch) }, nil, false)
 	}
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
@@ -937,6 +943,10 @@ func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshot
 	if focusRollbackErr != nil {
 		return focusRollbackErr
 	}
+	watchChanges := r.luaWatchChanges(snap.rt.Data)
+	if r.inWatch && len(watchChanges) != 0 {
+		return fmt.Errorf("watch cannot change watched key %q", watchChanges[0].key)
+	}
 	r.Revision = snap.rt.Revision + 1
 	r.modelRev = snap.rt.modelRev + 1
 	r.layoutValid = false
@@ -973,7 +983,7 @@ func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshot
 	if quitRequested {
 		return ErrQuit
 	}
-	return effectErr
+	return errors.Join(effectErr, r.runLuaWatch(watchChanges))
 }
 
 func (r *Runtime) runAction(name string, event map[string]any) error {
@@ -992,7 +1002,7 @@ func (r *Runtime) runAction(name string, event map[string]any) error {
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 	boundKey := widgets.Str(n, "bind", "")
 	action := widgets.Str(n, "on_change", "")
-	if r.privateSlotAction(action) {
+	if r.privateSlotAction(action) || (len(r.luaWatch.Keys) != 0 && !r.inAction) {
 		cmd := r.editorChangeCommand(n, s, action)
 		return r.focusEvent(func() error {
 			return r.dispatchPreparedCommand(cmd, func() error {

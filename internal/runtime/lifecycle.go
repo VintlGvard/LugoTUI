@@ -349,6 +349,7 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 	}()
 	r.actions = loaded.Actions
 	r.luaStyles = loaded.Styles
+	r.luaWatch = loaded.Watch
 	r.declaredTheme = loaded.Theme
 	r.SetBaseTheme(r.baseTheme)
 	r.keymap = loaded.Keymap
@@ -444,6 +445,7 @@ func (r *Runtime) Close() {
 		r.slotBuilders = nil
 		r.actions = nil
 		r.luaStyles = nil
+		r.luaWatch = scriptlua.Watchers{}
 		r.GoActions = nil
 		r.inlineActionKeys = nil
 		r.Root, r.Nodes, r.State = nil, nil, nil

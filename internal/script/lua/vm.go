@@ -21,6 +21,7 @@ type LoadedScript struct {
 	HasSlots   bool
 	Theme      core.Theme
 	Styles     map[string]core.Style
+	Watch      Watchers
 }
 
 var strippedGlobals = []string{
@@ -107,6 +108,10 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 	if err != nil {
 		return nil, err
 	}
+	watch, err := loadWatchers(L, spec.RawGetString("watch"))
+	if err != nil {
+		return nil, err
+	}
 	budget := Budget{Styles: styles, ResolveStyles: true}
 	root, err := ParseNodeBudget(t, 0, &budget)
 	if err != nil {
@@ -145,6 +150,7 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 		HasSlots:   budget.Slots != 0,
 		Theme:      theme,
 		Styles:     styles,
+		Watch:      watch,
 	}, nil
 }
 
@@ -158,12 +164,18 @@ func CallAction(L *glua.LState, actions *glua.LTable, name string, event map[str
 	if err != nil {
 		return err
 	}
+	return WithinActionBudget(L, func() error {
+		return wrapError(L.CallByParam(glua.P{Fn: f, Protect: true}, payload))
+	})
+}
+
+func WithinActionBudget(L *glua.LState, run func() error) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	L.SetContext(ctx)
 	defer L.RemoveContext()
-	if e := L.CallByParam(glua.P{Fn: f, Protect: true}, payload); e != nil {
-		return wrapError(e)
+	if err := run(); err != nil {
+		return err
 	}
-	return nil
+	return protocol.Wrap(protocol.CodeLuaError, ctx.Err())
 }

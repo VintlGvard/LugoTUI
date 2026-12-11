@@ -319,6 +319,8 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"actions":           true,
 		"declaredTheme":     true,
 		"luaStyles":         true,
+		"luaWatch":          true,
+		"inWatch":           true,
 		"clock":             true,
 		"tasks":             true,
 		"ChunkName":         true,

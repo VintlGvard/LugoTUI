@@ -49,3 +49,9 @@ return {
 Theme keys are the Go `Theme` fields in `snake_case`. A nonempty declaration overrides the corresponding `WithTheme` values; unset tokens use the existing semantic fallbacks. An empty color or zero `scrim_alpha` inherits the base. Go `Runtime.SetTheme` still replaces the live theme and sets the base for the next reload.
 
 For `style = "name"`, the renderer applies theme defaults, then the named `Style`, then direct properties (`fg`, `bold`, etc.). Explicit `false` overrides a named attribute. The old inline `style = { ... }` is unchanged. Names must exist in the current Lua app, including in `ui.patch` and `ui.replace`. Unknown styles, theme keys and invalid declarations reject the candidate. A module returning `{theme = ..., styles = ...}` can be imported with `require` and watched like any other module; deleting declarations falls back to the Go base rather than the previous Lua appearance.
+
+## Watching model changes
+
+`watch = { key = function(old, new) ... end }` observes committed model changes, not initialization, reload, or intermediate writes. A deleted or previously absent value is `nil`. An action or Go `Batch` yields at most one call per changed key, in sorted key order. All callbacks for that commit share one follow-up transaction and a 50 ms Lua deadline. They can stage host events, retained patches and changes to other model keys; their final writes cannot change any watched key.
+
+A watch error is reported as `action committed; watch: ...`: the original commit is not rolled back. Before its own commit, the follow-up rolls back model changes, patches, Lua upvalues and staged events as a group. An external effect already performed after a commit cannot be undone. Go state observers and the original transaction's effects run before the Lua follow-up.

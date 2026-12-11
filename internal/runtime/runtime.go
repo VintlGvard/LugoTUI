@@ -83,6 +83,8 @@ type Runtime struct {
 	Theme                                     core.Theme
 	baseTheme, declaredTheme                  core.Theme
 	luaStyles                                 map[string]core.Style
+	luaWatch                                  scriptlua.Watchers
+	inWatch                                   bool
 	themeRev                                  uint64
 	Revision                                  uint64
 	AnimationRevision                         uint64
