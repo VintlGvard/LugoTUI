@@ -18,7 +18,8 @@ func (p *ViewportProjection) ASCII(row ViewportRow) (string, bool) {
 func (p *ViewportProjection) Glyph(row ViewportRow, i int) (string, int) {
 	line := p.doc.lines[row.Line]
 	if line.shaped != nil {
-		return line.shaped.clusters[i], line.shaped.geometry.Column(i, i+1)
+		from, to := line.shaped.Offset(i), line.shaped.Offset(i+1)
+		return p.doc.source[line.start+from : line.start+to], line.shaped.Column(i, i+1)
 	}
 	return p.doc.source[line.start+i : line.start+i+1], 1
 }
@@ -30,7 +31,7 @@ func (p *ViewportProjection) GlyphIndex(row ViewportRow, i int) int {
 func (p *ViewportProjection) Column(row ViewportRow, i int) int {
 	line := p.doc.lines[row.Line]
 	if line.shaped != nil {
-		return line.shaped.geometry.Column(row.Span.Start, i)
+		return line.shaped.Column(row.Span.Start, i)
 	}
 	return i - row.Span.Start
 }
@@ -38,7 +39,7 @@ func (p *ViewportProjection) Column(row ViewportRow, i int) int {
 func (p *ViewportProjection) VisibleColumns(row ViewportRow, left, right int) (int, int) {
 	line := p.doc.lines[row.Line]
 	if line.shaped != nil {
-		return line.shaped.geometry.VisibleColumns(row.Span, left, right)
+		return line.shaped.VisibleColumns(row.Span, left, right)
 	}
 	return row.Span.Start + min(row.Span.End-row.Span.Start, max(0, left)),
 		row.Span.Start + min(row.Span.End-row.Span.Start, max(0, right))
@@ -54,7 +55,7 @@ func (p *ViewportProjection) PositionAt(body core.Rect, st *state.WidgetState, x
 	column := max(0, min(body.W, x-body.X)) + st.ScrollX
 	line := p.doc.lines[row.Line]
 	if line.shaped != nil {
-		return core.TextPos{Line: row.Line, Col: line.shaped.geometry.ClusterAt(row.Span, column)}
+		return core.TextPos{Line: row.Line, Col: line.shaped.ClusterAt(row.Span, column)}
 	}
 	return core.TextPos{Line: row.Line, Col: min(row.Span.End, row.Span.Start+column)}
 }
@@ -74,9 +75,5 @@ func (p *ViewportProjection) byteOffset(pos core.TextPos) int {
 	if line.shaped == nil {
 		return line.start + col
 	}
-	offset := line.start
-	for _, cluster := range line.shaped.clusters[:col] {
-		offset += len(cluster)
-	}
-	return offset
+	return line.start + line.shaped.Offset(col)
 }

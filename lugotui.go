@@ -66,6 +66,9 @@ type (
 	FileEntry                 = tui.FileEntry
 	HelpBinding               = tui.HelpBinding
 	HighlightSpan             = tui.HighlightSpan
+	StyledSpan                = tui.StyledSpan
+	StyledLine                = tui.StyledLine
+	StyledDocument            = tui.StyledDocument
 	BorderGlyphs              = tui.BorderGlyphs
 	BorderSides               = tui.BorderSides
 	Canvas                    = tui.Canvas
@@ -188,6 +191,8 @@ var (
 	NordTheme                     = tui.NordTheme
 	ResolveThemeTokens            = tui.ResolveThemeTokens
 	NewStyle                      = tui.NewStyle
+	NewStyledDocument             = tui.NewStyledDocument
+	WrapStyledLines               = tui.WrapStyledLines
 	DefaultReservedKeys           = tui.DefaultReservedKeys
 	AppReservedKeys               = tui.AppReservedKeys
 	NewKeyBinding                 = tui.NewKeyBinding

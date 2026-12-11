@@ -9,27 +9,22 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/text"
 )
 
-type viewportGlyphs struct {
-	clusters []string
-	geometry text.EditorLines
-}
-
 type viewportHardLine struct {
 	start, end int
 	first      int
-	shaped     *viewportGlyphs
+	shaped     *text.LineGeometry
 }
 
 func (l viewportHardLine) count() int {
 	if l.shaped != nil {
-		return len(l.shaped.clusters)
+		return l.shaped.Count()
 	}
 	return l.end - l.start
 }
 
 func (l viewportHardLine) width() int {
 	if l.shaped != nil {
-		return l.shaped.geometry.Column(0, l.count())
+		return l.shaped.Width()
 	}
 	return l.count()
 }
@@ -64,8 +59,8 @@ func buildViewportDocument(source string, old *viewportDocument) (*viewportDocum
 		}
 		line := viewportHardLine{start: start, end: start + len(part), first: first}
 		if !text.IsASCII(part) {
-			clusters := text.Graphemes(strings.Clone(part))
-			line.shaped = &viewportGlyphs{clusters, text.WrapEditorLines(clusters, 0, false, text.NoEditorWrap, nil)}
+			geometry := text.ShapeLine(part, false)
+			line.shaped = &geometry
 		}
 		doc.lines = append(doc.lines, line)
 		doc.prefixWidth, doc.maxWidth = doc.maxWidth, max(doc.maxWidth, line.width())
@@ -182,7 +177,7 @@ func projectViewport(old *ViewportProjection, doc *viewportDocument, retained, g
 				p.rows = append(p.rows, ViewportRow{i, text.EditorRow{Start: start, End: min(line.count(), start+wrap)}})
 			}
 		} else {
-			scratch = line.shaped.geometry.WrapSingleLine(scratch[:0], line.shaped.clusters, wrap)
+			scratch = line.shaped.Wrap(scratch[:0], wrap)
 			for _, span := range scratch {
 				p.rows = append(p.rows, ViewportRow{i, span})
 			}

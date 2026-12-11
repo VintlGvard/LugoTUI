@@ -397,6 +397,12 @@ The [workbench example](../examples/workbench/app.lua) combines a multiline comp
 
 Mouse drag selects text by default; use `Selectable(false)` / `selectable=false` to opt out. `CopyOnSelect(true)` / `copy_on_select=true` copies on release; `Ctrl+C` copies through the configured clipboard when not reserved by the application. Copies preserve graphemes and hard line breaks (CRLF becomes LF), not soft wraps. Resize keeps the logical selection. Replacing content clears it; appends keep ranges on unchanged lines. Plain `Text` still requires opt-in selection.
 
+#### Styled documents
+
+In Go, `NewStyledDocument(lines ...StyledLine)` takes hard lines of `StyledSpan{Text, Style}` and returns an immutable document. Each span must be valid UTF-8 without line breaks or terminal controls (tabs are allowed). Input widths are ignored; the zero document is one empty line. `PlainText()` preserves the text, tabs, and hard newlines.
+
+`WrapStyledLines(document, width)` returns independently editable visual rows; a width of `0` or less disables soft wrapping. Width is in terminal columns. A grapheme wider than the requested width is kept whole on a row. If a style boundary falls inside a grapheme, the grapheme takes the style of its first byte. Tabs advance to the next four-column stop in the hard line; wrapped spans use spaces for display, without changing the document or the copied text.
+
 ### VirtualList
 
 ```go

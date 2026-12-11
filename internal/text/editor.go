@@ -65,6 +65,10 @@ func WrapEditorLines(clusters []string, width int, multiline bool, wrap EditorWr
 
 func (l *EditorLines) appendRows(clusters []string, start, end, width int, wrap EditorWrap) {
 	number := l.LogicalLines
+	if wrap == CharEditorWrap {
+		l.Rows = appendCharRows(l.Rows, start, end, width, number, l.Column)
+		return
+	}
 	for wrap != NoEditorWrap && l.Column(start, end) > width {
 		stop, wordBreak, seenWord := start, start, false
 		for stop < end {
@@ -94,11 +98,19 @@ func (l *EditorLines) Column(start, index int) int {
 	return int(l.cells[index] - l.cells[start])
 }
 
-func (l *EditorLines) WrapSingleLine(dst []EditorRow, clusters []string, width int) []EditorRow {
-	line := *l
-	line.Rows = dst
-	line.appendRows(clusters, 0, len(clusters), max(1, width), CharEditorWrap)
-	return line.Rows
+func appendCharRows(dst []EditorRow, start, end, width, number int, column func(int, int) int) []EditorRow {
+	for column(start, end) > width {
+		stop := start + 1
+		for stop < end && column(start, stop+1) <= width {
+			stop++
+		}
+		dst = append(dst, EditorRow{Start: start, End: stop, Number: number})
+		if stop == end {
+			return dst
+		}
+		start, number = stop, 0
+	}
+	return append(dst, EditorRow{Start: start, End: end, Number: number})
 }
 
 func (l *EditorLines) RowRange(scroll, height int) (int, int) {
@@ -165,15 +177,23 @@ func (l *EditorLines) nearestColumn(start, end, x int) int {
 }
 
 func (l *EditorLines) ClusterAt(row EditorRow, column int) int {
+	return clusterAtColumn(row, column, l.Column)
+}
+
+func clusterAtColumn(row EditorRow, target int, column func(int, int) int) int {
 	return row.Start + sort.Search(row.End-row.Start, func(i int) bool {
-		return l.Column(row.Start, row.Start+i+1) > column
+		return column(row.Start, row.Start+i+1) > target
 	})
 }
 
 func (l *EditorLines) VisibleColumns(row EditorRow, left, right int) (int, int) {
-	start := l.ClusterAt(row, left)
+	return visibleColumns(row, left, right, l.Column)
+}
+
+func visibleColumns(row EditorRow, left, right int, column func(int, int) int) (int, int) {
+	start := clusterAtColumn(row, left, column)
 	end := start + sort.Search(row.End-start, func(i int) bool {
-		return l.Column(row.Start, start+i) >= right
+		return column(row.Start, start+i) >= right
 	})
 	return start, end
 }
