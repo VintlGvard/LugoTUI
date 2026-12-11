@@ -58,11 +58,11 @@ func TestRootRejectsOutsideSymlinks(t *testing.T) {
 	}
 	defer env.close()
 	for _, path := range []string{"entry.lua", "nested/other.lua", "../other.lua"} {
-		if data, err := env.read(context.Background(), path, 128); err == nil || data != "" {
+		if data, err := (luaSourceBatch{env: env}).read(context.Background(), path, 128); err == nil || data != "" {
 			t.Fatalf("read outside root: %q, %v", data, err)
 		}
 	}
-	if data, err := env.read(context.Background(), "alias.lua", 128); err != nil || data != `return "inside"` {
+	if data, err := (luaSourceBatch{env: env}).read(context.Background(), "alias.lua", 128); err != nil || data != `return "inside"` {
 		t.Fatalf("in-tree symlink: %q, %v", data, err)
 	}
 }
@@ -86,7 +86,7 @@ func TestRootStaysPinnedAfterRename(t *testing.T) {
 		t.Fatal(err)
 	}
 	putLuaFile(t, filepath.Join(dir, "value.lua"), "replacement")
-	if data, err := env.read(context.Background(), "value.lua", 128); err != nil || data != "original" {
+	if data, err := (luaSourceBatch{env: env}).read(context.Background(), "value.lua", 128); err != nil || data != "original" {
 		t.Fatalf("root was redirected: %q, %v", data, err)
 	}
 }
@@ -135,7 +135,7 @@ func TestRootConcurrentPathChanges(t *testing.T) {
 	}()
 	defer wg.Wait()
 	for i := 0; i < 500; i++ {
-		if data, err := env.read(context.Background(), "value.lua", 128); err == nil && data != "inside" {
+		if data, err := (luaSourceBatch{env: env}).read(context.Background(), "value.lua", 128); err == nil && data != "inside" {
 			t.Fatalf("unexpected source %q", data)
 		}
 	}
@@ -144,12 +144,13 @@ func TestRootConcurrentPathChanges(t *testing.T) {
 func TestScopedReadBoundsActualBytes(t *testing.T) {
 	dir := fstest.MapFS{"value.lua": {Data: []byte("12345")}}
 	env := &luaEnvironment{fsys: undersizedFS{dir}}
-	if data, err := env.read(context.Background(), "value.lua", 4); err == nil || data != "" {
+	batch := luaSourceBatch{env: env}
+	if data, err := batch.read(context.Background(), "value.lua", 4); err == nil || data != "" {
 		t.Fatalf("accepted understated size: %q, %v", data, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := env.read(ctx, "value.lua", 5); !errors.Is(err, context.Canceled) {
+	if _, err := batch.read(ctx, "value.lua", 5); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled read: %v", err)
 	}
 }

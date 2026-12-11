@@ -35,6 +35,7 @@ type Options struct {
 	Source               string
 	LuaFS                fs.FS
 	LuaRoot              *string
+	HotReloadInterval    *time.Duration
 	SocketPath           string
 	Check                bool
 	Snapshot             bool
@@ -70,6 +71,10 @@ func WithLuaFS(fsys fs.FS) Option {
 
 func WithLuaRoot(directory string) Option {
 	return func(o *Options) { o.LuaRoot = &directory }
+}
+
+func WithHotReloadInterval(interval time.Duration) Option {
+	return func(o *Options) { o.HotReloadInterval = &interval }
 }
 
 func WithView(root *Node) Option {
@@ -364,6 +369,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		Source:               options.Source,
 		LuaFS:                options.LuaFS,
 		LuaRoot:              options.LuaRoot,
+		HotReloadInterval:    options.HotReloadInterval,
 		SocketPath:           options.SocketPath,
 		Check:                options.Check,
 		Snapshot:             options.Snapshot,

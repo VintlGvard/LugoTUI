@@ -240,6 +240,7 @@ var (
 	WithSource                    = tui.WithSource
 	WithLuaFS                     = tui.WithLuaFS
 	WithLuaRoot                   = tui.WithLuaRoot
+	WithHotReloadInterval         = tui.WithHotReloadInterval
 	WithView                      = tui.WithView
 	WithViewFunc                  = tui.WithViewFunc
 	WithSlot                      = tui.WithSlot

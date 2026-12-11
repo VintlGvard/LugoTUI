@@ -97,6 +97,9 @@ func runPlatformSandbox(options Options) error {
 	if options.AppFile != "" {
 		args = append(args, "--app", "/ui.lua")
 	}
+	if options.HotReloadInterval != nil {
+		args = append(args, "--hot-reload-interval", options.HotReloadInterval.String())
+	}
 	if options.Check {
 		args = append(args, "--check")
 	}

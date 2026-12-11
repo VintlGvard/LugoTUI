@@ -70,9 +70,21 @@ func startLoop(t *testing.T, options Options, source func() (string, error)) (*o
 	if err = s.Init(); err != nil {
 		t.Fatal(err)
 	}
-	s.SetSize(60, 8)
+	if options.AppFile != "" {
+		s.SetSize(160, 8)
+	} else {
+		s.SetSize(60, 8)
+	}
 	done := make(chan error, 1)
-	go func() { done <- runScreen(options, s, r, source) }()
+	go func() {
+		if options.AppFile != "" {
+			r.Close()
+			options.Screen = s
+			done <- RunOptions(options)
+			return
+		}
+		done <- runScreen(options, s, r, source)
+	}()
 	receive(t, s.shows)
 	t.Cleanup(func() {
 		s.PostEventWait(tcell.NewEventKey(tcell.KeyExit, 0, 0))
@@ -82,6 +94,18 @@ func startLoop(t *testing.T, options Options, source func() (string, error)) (*o
 	})
 	return s, done
 }
+func runScreen(options Options, screen tcell.Screen, r *enginert.Runtime, source func() (string, error)) error {
+	var read func(luaSourceBatch) (string, error)
+	if source != nil {
+		read = func(luaSourceBatch) (string, error) { return source() }
+	}
+	return runScreenWithWatcher(options, screen, r, read, nil, nil)
+}
+
+func readSource(path string) (string, error) {
+	return (luaSourceBatch{}).entry(Options{AppFile: path})
+}
+
 func testKeys() *ReservedKeys { return &ReservedKeys{Quit: []string{"Exit"}, Reload: []string{"F5"}} }
 
 func TestAnimationRedrawOnlyOnFrameChange(t *testing.T) {
@@ -276,10 +300,7 @@ func TestFileWatcherAutoReload(t *testing.T) {
 	if err := os.WriteFile(appFile, []byte(v1), 0600); err != nil {
 		t.Fatal(err)
 	}
-	s, _ := startLoop(t, Options{AppFile: appFile, ReservedKeys: testKeys()}, func() (string, error) {
-		return readSource(appFile)
-	})
-	time.Sleep(100 * time.Millisecond)
+	s, _ := startLoop(t, Options{AppFile: appFile, ReservedKeys: testKeys()}, nil)
 	v2 := "local ui=require('ui'); return {view=ui.text{id='t',text='version-two-updated'}}"
 	if err := os.WriteFile(appFile, []byte(v2), 0600); err != nil {
 		t.Fatal(err)
@@ -289,7 +310,6 @@ func TestFileWatcherAutoReload(t *testing.T) {
 			break
 		}
 	}
-	time.Sleep(100 * time.Millisecond)
 	if err := os.WriteFile(appFile, []byte("broken syntax !!!"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +318,6 @@ func TestFileWatcherAutoReload(t *testing.T) {
 			break
 		}
 	}
-	time.Sleep(100 * time.Millisecond)
 	v3 := "local ui=require('ui'); return {view=ui.text{id='t',text='version-three-fixed'}}"
 	if err := os.WriteFile(appFile, []byte(v3), 0600); err != nil {
 		t.Fatal(err)

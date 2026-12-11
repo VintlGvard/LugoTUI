@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -15,7 +14,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/VintlGvard/LugoTUI/internal/assets"
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
 	"github.com/VintlGvard/LugoTUI/internal/runtime"
@@ -107,6 +105,7 @@ type Options struct {
 	Source               string
 	LuaFS                fs.FS
 	LuaRoot              *string
+	HotReloadInterval    *time.Duration
 	SocketPath           string
 	Check                bool
 	Snapshot             bool
@@ -146,6 +145,7 @@ func RunCLI(args []string, buildVersion string) error {
 	version := flags.Bool("version", false, "print version, commit, and Go version and exit")
 	file := flags.String("app", "", "Lua application file (default: embedded demo)")
 	luaRoot := flags.String("lua-root", "", "confine Lua entry and modules to this directory")
+	reloadInterval := flags.Duration("hot-reload-interval", defaultHotReloadInterval, "Lua file polling interval (0 disables)")
 	check := flags.Bool("check", false, "validate and render without terminal")
 	socket := flags.String("socket", "", "local agent Unix socket path (permissions 0600)")
 	sandbox := flags.Bool("sandbox", false, "Linux process isolation via bubblewrap; no network or host filesystem")
@@ -165,8 +165,11 @@ func RunCLI(args []string, buildVersion string) error {
 	}
 	options := Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox}
 	flags.Visit(func(flag *flag.Flag) {
-		if flag.Name == "lua-root" {
+		switch flag.Name {
+		case "lua-root":
 			options.LuaRoot = luaRoot
+		case "hot-reload-interval":
+			options.HotReloadInterval = reloadInterval
 		}
 	})
 	return RunOptions(options)
@@ -293,43 +296,30 @@ func RunOptions(options Options) (runErr error) {
 	viewport := runtime.Viewport{Width: w, Height: h, Inline: options.Inline, InlineHeight: options.InlineHeight}
 	allowHost := options.AllowHostActions || options.OnEvent != nil || len(options.Middlewares) > 0
 	var (
-		r            *runtime.Runtime
-		loadSource   func() (string, error)
-		initialStamp fileStamp
+		r          *runtime.Runtime
+		loadSource func(luaSourceBatch) (string, error)
+		watcher    *luaWatcher
 	)
 	switch {
 	case options.ViewFunc != nil:
-		loadSource = func() (string, error) { return "", nil }
 		r, err = runtime.LoadViewFunc(options.ViewFunc, options.InitialData, options.GoActions, allowHost, viewport)
 	case options.View != nil:
-		loadSource = func() (string, error) { return "", nil }
 		r, err = runtime.LoadNode(options.View, options.InitialData, options.GoActions, allowHost, viewport)
 	default:
-		loadSource = func() (string, error) {
-			if options.Source != "" {
-				if len(options.Source) > 1<<20 {
-					return "", fmt.Errorf("application source exceeds 1 MiB")
-				}
-				return options.Source, nil
-			}
-			if luaEnv != nil {
-				return luaEnv.read(context.Background(), options.AppFile, core.MaxText)
-			}
-			return readSource(options.AppFile)
+		loadSource = func(batch luaSourceBatch) (string, error) { return batch.entry(options) }
+		batch := luaSourceBatch{env: luaEnv}
+		if hotReloadInterval(options) > 0 {
+			batch.files = make(map[string]luaFileStamp)
+			watcher = &luaWatcher{env: luaEnv}
 		}
 		var source string
-		if options.Source != "" || luaEnv != nil {
-			source, err = loadSource()
-		} else {
-			source, initialStamp, err = readSourceWithStamp(options.AppFile)
-		}
+		source, err = loadSource(batch)
 		if err != nil {
 			return err
 		}
-		if luaEnv != nil {
-			r, err = runtime.LoadWithModules(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, luaEnv.read, viewport)
-		} else {
-			r, err = runtime.LoadWithSlots(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, viewport)
+		r, err = runtime.LoadWithModules(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, batch.modules(), viewport)
+		if err == nil && watcher != nil {
+			watcher.record(batch.files, true)
 		}
 	}
 	if err != nil {
@@ -351,42 +341,7 @@ func RunOptions(options Options) (runErr error) {
 		return nil
 	}
 	ownsScreen = false
-	return runScreenWithStamp(options, screen, r, loadSource, initialStamp, luaEnv)
-}
-
-type fileStamp struct {
-	mod   time.Time
-	size  int64
-	valid bool
-}
-
-func readSource(path string) (string, error) {
-	source, _, err := readSourceWithStamp(path)
-	return source, err
-}
-
-func readSourceWithStamp(path string) (string, fileStamp, error) {
-	if path == "" {
-		return assets.DemoSource, fileStamp{}, nil
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return "", fileStamp{}, err
-	}
-	defer file.Close()
-	var stamp fileStamp
-	if info, statErr := file.Stat(); statErr == nil {
-		stamp = fileStamp{mod: info.ModTime(), size: info.Size(), valid: true}
-	}
-	const limit = 1 << 20
-	data, err := io.ReadAll(io.LimitReader(file, limit+1))
-	if err != nil {
-		return "", fileStamp{}, err
-	}
-	if len(data) > limit {
-		return "", fileStamp{}, fmt.Errorf("application source exceeds 1 MiB: %s", path)
-	}
-	return string(data), stamp, nil
+	return runScreenWithWatcher(options, screen, r, loadSource, luaEnv, watcher)
 }
 
 func buildEventHandler(options Options) EventHandler {
@@ -412,11 +367,7 @@ type asyncPasteResult struct {
 	err     error
 }
 
-func runScreen(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error)) error {
-	return runScreenWithStamp(options, screen, r, readSource, fileStamp{}, nil)
-}
-
-func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error), initialStamp fileStamp, luaEnv *luaEnvironment) (runErr error) {
+func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func(luaSourceBatch) (string, error), luaEnv *luaEnvironment, watcher *luaWatcher) (runErr error) {
 	if options.OwnerGID != nil {
 		options.OwnerGID.Store(CurrentGoroutineID())
 		defer options.OwnerGID.Store(0)
@@ -607,51 +558,6 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	defer signal.Stop(signals)
 	diagnostic := ""
 	pending := make(chan struct{}, 1)
-	var fileChanges <-chan struct{}
-	if options.AppFile != "" && readSource != nil && luaEnv == nil {
-		ch := make(chan struct{}, 1)
-		fileChanges = ch
-		go func() {
-			ticker := time.NewTicker(150 * time.Millisecond)
-			defer ticker.Stop()
-			var lastMod time.Time
-			var lastSize int64
-			if initialStamp.valid {
-				lastMod = initialStamp.mod
-				lastSize = initialStamp.size
-			} else if fi, err := os.Stat(options.AppFile); err == nil {
-				lastMod = fi.ModTime()
-				lastSize = fi.Size()
-			}
-			checkFile := func() {
-				fi, err := os.Stat(options.AppFile)
-				if err != nil {
-					lastMod = time.Time{}
-					lastSize = -1
-					return
-				}
-				if !fi.ModTime().Equal(lastMod) || fi.Size() != lastSize {
-					lastMod = fi.ModTime()
-					lastSize = fi.Size()
-					select {
-					case ch <- struct{}{}:
-					default:
-					}
-				}
-			}
-			if initialStamp.valid {
-				checkFile()
-			}
-			for {
-				select {
-				case <-done:
-					return
-				case <-ticker.C:
-					checkFile()
-				}
-			}
-		}()
-	}
 	doReload := func() {
 		defer func() {
 			if err == nil {
@@ -676,15 +582,16 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		if readSource == nil {
 			return
 		}
+		batch := luaSourceBatch{env: luaEnv}
+		if watcher != nil {
+			batch.files = make(map[string]luaFileStamp)
+			defer func() { watcher.record(batch.files, err == nil) }()
+		}
 		var source string
-		source, err = readSource()
+		source, err = readSource(batch)
 		if err == nil {
 			var candidate *runtime.Runtime
-			if luaEnv != nil {
-				candidate, err = r.ReloadWithModules(source, "", luaEnv.read)
-			} else {
-				candidate, err = r.Reload(source)
-			}
+			candidate, err = r.ReloadWithModules(source, "", batch.modules())
 			if err == nil {
 				if candidate != r {
 					r.Close()
@@ -766,6 +673,25 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	}
 	dispatch()
 	clk := core.ResolveTimerClock(options.Clock)
+	var fileTicks <-chan time.Time
+	if watcher != nil {
+		fileTicker := clk.NewTicker(hotReloadInterval(options))
+		defer fileTicker.Stop()
+		fileTicks = fileTicker.C()
+	}
+	pollReload := func() bool {
+		if !watcher.poll() {
+			return false
+		}
+		doReload()
+		if errors.Is(err, runtime.ErrQuit) {
+			shouldQuit = true
+		} else if err != nil {
+			diagnostic = err.Error()
+		}
+		err = nil
+		return true
+	}
 	if r.NeedsTick() {
 		_ = r.Tick(clk.Now())
 	}
@@ -885,6 +811,11 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		case ControlRender:
 			coalesced = true
 		case ControlSync:
+			select {
+			case <-fileTicks:
+				immediate = pollReload()
+			default:
+			}
 			for drained := 0; drained < 32; drained++ {
 				taskCh := r.TaskResults()
 				if taskCh == nil {
@@ -1218,9 +1149,8 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 			} else {
 				return nil
 			}
-		case <-fileChanges:
-			doReload()
-			redraw = true
+		case <-fileTicks:
+			redraw = pollReload()
 		case <-ticks:
 			if r.NeedsTick() {
 				before := r.AnimationRevision

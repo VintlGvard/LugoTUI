@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,10 @@ import (
 	goruntime "runtime"
 	"strings"
 	"unicode"
+
+	"github.com/VintlGvard/LugoTUI/internal/assets"
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
 )
 
 type luaEnvironment struct {
@@ -66,7 +71,24 @@ func localLuaPath(path string) (string, error) {
 	return local, nil
 }
 
+func (e *luaEnvironment) stat(path string) (fs.FileInfo, error) {
+	if e == nil {
+		return os.Stat(path)
+	}
+	local, err := localLuaPath(path)
+	if err != nil {
+		return nil, err
+	}
+	if e.root == nil {
+		return fs.Stat(e.fsys, path)
+	}
+	return e.root.Stat(local)
+}
+
 func (e *luaEnvironment) open(path string) (fs.File, error) {
+	if e == nil {
+		return os.OpenFile(path, luaReadFlags, 0)
+	}
 	local, err := localLuaPath(path)
 	if err != nil {
 		return nil, err
@@ -74,44 +96,92 @@ func (e *luaEnvironment) open(path string) (fs.File, error) {
 	if e.root == nil {
 		return e.fsys.Open(path)
 	}
-	info, err := e.root.Stat(local)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("Lua source must be a regular file")
-	}
 	return e.root.OpenFile(local, luaReadFlags, 0)
 }
 
-func (e *luaEnvironment) read(ctx context.Context, path string, remaining int) (string, error) {
+type luaSourceBatch struct {
+	env   *luaEnvironment
+	files map[string]luaFileStamp
+}
+
+func (b luaSourceBatch) modules() scriptlua.ModuleReader {
+	if b.env == nil {
+		return nil
+	}
+	return b.read
+}
+
+func (b luaSourceBatch) entry(options Options) (string, error) {
+	if options.Source != "" {
+		if len(options.Source) > core.MaxText {
+			return "", errors.New("application source exceeds 1 MiB")
+		}
+		return options.Source, nil
+	}
+	if options.AppFile == "" {
+		return assets.DemoSource, nil
+	}
+	return b.read(context.Background(), options.AppFile, core.MaxText)
+}
+
+func (b luaSourceBatch) read(ctx context.Context, path string, remaining int) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	file, err := e.open(path)
+	data, info, err := b.env.readBytes(ctx, path, remaining)
+	if b.files != nil {
+		stamp := luaFileStamp{info: info, maxBytes: remaining}
+		if err == nil {
+			stamp.digest, stamp.hasDigest = sha256.Sum256(data), true
+			stamp.maxBytes = len(data)
+		}
+		b.files[path] = stamp
+	}
 	if err != nil {
 		return "", fmt.Errorf("Lua source %q: %w", path, err)
+	}
+	return string(data), nil
+}
+
+func (e *luaEnvironment) readBytes(ctx context.Context, path string, remaining int) ([]byte, fs.FileInfo, error) {
+	var before fs.FileInfo
+	if e == nil || e.root != nil {
+		info, err := e.stat(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		before = info
+		if !before.Mode().IsRegular() {
+			return nil, before, errors.New("Lua source must be a regular file")
+		}
+	}
+	file, err := e.open(path)
+	if err != nil {
+		if e != nil && e.root == nil {
+			before, _ = fs.Stat(e.fsys, path)
+		}
+		return nil, before, err
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return "", err
+		return nil, before, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", errors.New("Lua source must be a regular file")
+		return nil, info, errors.New("Lua source must be a regular file")
 	}
 	if info.Size() > int64(remaining) {
-		return "", errors.New("combined Lua source exceeds 1 MiB")
+		return nil, info, errors.New("combined Lua source exceeds 1 MiB")
 	}
 	data, err := io.ReadAll(io.LimitReader(file, int64(remaining)+1))
 	if err != nil {
-		return "", err
+		return nil, info, err
 	}
 	if len(data) > remaining {
-		return "", errors.New("combined Lua source exceeds 1 MiB")
+		return nil, info, errors.New("combined Lua source exceeds 1 MiB")
 	}
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return nil, info, err
 	}
-	return string(data), nil
+	return data, info, nil
 }

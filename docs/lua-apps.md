@@ -19,3 +19,9 @@ The entry and modules share the existing 250 ms Lua initialization deadline and 
 `WithLuaRoot` pins the selected directory for the life of the program. It permits relative symlinks that stay inside the root; it rejects absolute symlinks and links that escape. Use a dedicated local directory, not a root populated with host bind mounts, hard links to sensitive files, virtual filesystems, or device files. `WithLuaFS` accepts a **trusted Go capability**: the caller must supply a filesystem that confines its own `Open` calls and returns promptly. Use `WithLuaRoot` for a mutable host directory; `os.DirFS` alone is not a symlink containment boundary. Go file I/O and parser work are synchronous; arbitrary Go FS methods are not forcibly interrupted by the Lua deadline.
 
 These options are not serialized into the separate Linux `--sandbox` worker. Standalone `Load` and `Runtime.Reload(source)` take source only; for multi-file apps use `Program.Reload` or F5.
+
+## Watching files
+
+An application started from a host file, with or without `WithLuaRoot`, polls every 150 ms by default. Inline source, `WithLuaFS`, and Pure Go apps do not poll by default. To opt in for a mutable `fs.FS` or change the interval, use `WithHotReloadInterval(d)` (CLI: `--hot-reload-interval=300ms`). A nonpositive interval disables polling, but manual reload still works. `--check` and `--snapshot` never start a watcher.
+
+One ticker checks the entry and every loaded dependency, including nested imports. It waits for one unchanged poll before trying a reload and periodically checks content digests to catch same-size edits that preserve modification time. A rejected reload preserves the last working view and watches the files attempted by the failed load, including missing imports. A successful reload stops watching paths the new app no longer uses.
