@@ -23,6 +23,9 @@ type MarkdownStream struct {
 	built       int
 	snapshot    core.StyledDocument
 	hasSnapshot bool
+	revision    uint64
+	lastScan    int
+	needsScan   bool
 }
 
 type markdownFragment struct {
@@ -50,11 +53,13 @@ func (s *MarkdownStream) Append(chunk string) (err error) {
 	if len(chunk) > core.MaxText-len(s.source) {
 		return ErrMarkdownLimit
 	}
+	s.resume()
 	source := append(s.source, chunk...)
 	if len(source) >= s.nextScan {
 		s.scan(source, false)
 	}
 	s.source = source
+	s.revision++
 	return nil
 }
 
@@ -66,6 +71,7 @@ func (s *MarkdownStream) SetText(full string) (err error) {
 	var next MarkdownStream
 	next.source = []byte(full)
 	next.scan(next.source, false)
+	next.revision = s.revision + 1
 	*s = next
 	return nil
 }
@@ -75,12 +81,31 @@ func (s *MarkdownStream) Finalize() (err error) {
 	if s.final {
 		return nil
 	}
+	s.resume()
 	s.scan(s.source, true)
 	s.final = true
+	s.revision++
 	return nil
 }
 
 func (s *MarkdownStream) Source() string { return string(s.source) }
+
+func CaptureMarkdownStream(s *MarkdownStream) func() {
+	source, revision, final, lastScan := s.source, s.revision, s.final, s.lastScan
+	return func() {
+		if s.revision != revision {
+			*s = MarkdownStream{source: source[:len(source):len(source)], revision: revision,
+				final: final, lastScan: lastScan, needsScan: true}
+		}
+	}
+}
+
+func (s *MarkdownStream) resume() {
+	if s.needsScan {
+		s.scan(s.source[:s.lastScan], s.final)
+		s.needsScan = false
+	}
+}
 
 func (s *MarkdownStream) scan(raw []byte, final bool) {
 	source := raw
@@ -96,7 +121,8 @@ func (s *MarkdownStream) scan(raw []byte, final bool) {
 		end := start + cut
 		begin := tail.start
 		block, pc := scanMarkdown(source[begin:end], s.references, context.defined, false)
-		sealed = append(sealed, markdownFragment{start: begin, end: end, root: block, labels: pc.depends})
+		document := renderMarkdown(source[begin:end:end], block, s.options, 0)
+		sealed = append(sealed, markdownFragment{start: begin, end: end, labels: pc.depends, document: document, rendered: true})
 		for label, ref := range pc.defined {
 			if newReferences == nil {
 				newReferences = make(markdownRefs)
@@ -125,6 +151,7 @@ func (s *MarkdownStream) scan(raw []byte, final bool) {
 	}
 	s.tail = tail
 	s.hasSnapshot = false
+	s.lastScan = len(raw)
 	active := len(source) - tail.start
 	s.nextScan = len(raw)
 	if active > 2048 {

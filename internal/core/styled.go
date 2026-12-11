@@ -68,6 +68,18 @@ func (d StyledDocument) ByteSize() int {
 	return d.data.byteSize
 }
 
+func (d StyledDocument) WithMinimumByteSize(size int) StyledDocument {
+	if size <= d.ByteSize() {
+		return d
+	}
+	if d.data == nil {
+		return StyledDocument{&styledData{byteSize: size, lines: 1}}
+	}
+	data := *d.data
+	data.byteSize = size
+	return StyledDocument{&data}
+}
+
 func (d StyledDocument) HasStyles() bool {
 	return d.data != nil && (len(d.data.runs) != 0 || d.data.tree != nil && d.data.tree.styled)
 }

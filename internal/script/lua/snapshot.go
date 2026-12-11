@@ -3,6 +3,7 @@ package lua
 import (
 	"errors"
 
+	"github.com/VintlGvard/LugoTUI/internal/text"
 	glua "github.com/yuin/gopher-lua"
 )
 
@@ -25,6 +26,7 @@ type StateSnapshot struct {
 	entries   []tableEntry
 	functions map[*glua.LFunction]*glua.LTable
 	upvalues  map[*glua.Upvalue]glua.LValue
+	streams   map[*text.MarkdownStream]func()
 }
 
 func Snapshot(L *glua.LState, actions *glua.LTable, extra ...glua.LValue) (StateSnapshot, error) {
@@ -54,6 +56,17 @@ func Snapshot(L *glua.LState, actions *glua.LTable, extra ...glua.LValue) (State
 				return
 			}
 			snap.functions[val] = val.Env
+		case *glua.LUserData:
+			if stream, ok := val.Value.(*text.MarkdownStream); ok {
+				if snap.streams == nil {
+					snap.streams = make(map[*text.MarkdownStream]func())
+				}
+				if snap.streams[stream] == nil {
+					snap.streams[stream] = text.CaptureMarkdownStream(stream)
+					count++
+				}
+			}
+			return
 		default:
 			return
 		}
@@ -125,6 +138,9 @@ func Restore(L *glua.LState, snap StateSnapshot) {
 	}
 	for upvalue, value := range snap.upvalues {
 		upvalue.SetValue(value)
+	}
+	for _, restore := range snap.streams {
+		restore()
 	}
 	L.Env = snap.env
 }

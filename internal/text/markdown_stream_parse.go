@@ -30,7 +30,7 @@ func (c *markdownStreamContext) AddReference(ref parser.Reference) {
 	if c.defined == nil {
 		c.defined = make(markdownRefs)
 	}
-	c.defined[label] = ref
+	c.defined[label] = parser.NewReference(bytes.Clone(ref.Label()), bytes.Clone(ref.Destination()), bytes.Clone(ref.Title()))
 }
 
 func (c *markdownStreamContext) Reference(label string) (parser.Reference, bool) {

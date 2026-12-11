@@ -105,6 +105,72 @@ func TestMarkdownStreamInvalidatesOnlyDependentBlocks(t *testing.T) {
 	}
 }
 
+func TestMarkdownStreamLargeActiveTail(t *testing.T) {
+	const fence = "# Initial\n\n```go\n"
+	var s MarkdownStream
+	if err := s.SetText(fence); err != nil {
+		t.Fatal(err)
+	}
+	var scanned int
+	for range 2000 {
+		before := s.lastScan
+		if err := s.Append("var x = 1\n"); err != nil {
+			t.Fatal(err)
+		}
+		if s.lastScan != before && s.tail.end-s.tail.start > 2048 {
+			scanned += s.lastScan - s.tail.start
+		}
+		doc, err := s.Document()
+		if err != nil || doc.ByteSize() < len(s.source) {
+			t.Fatalf("snapshot exceeded input budget: %v", err)
+		}
+	}
+	if scanned > 7*len(s.source) {
+		t.Fatalf("active-tail scans read %d bytes for %d bytes of input", scanned, len(s.source))
+	}
+	if err := s.Append("```\n\n# Complete"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finalize(); err != nil {
+		t.Fatal(err)
+	}
+	want, err := ParseMarkdown(s.Source())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMarkdownDocument(t, got, want)
+}
+
+func TestMarkdownStreamWidthAndThemeRebuildSameBlock(t *testing.T) {
+	const source = "```go\nvar answer = 42\n```\n\nname | value\n:--- | ---:\nlong value | 42\n\n# tail\n"
+	var s MarkdownStream
+	if err := s.SetText(source); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Block(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := MarkdownOptions{Width: 12, Theme: core.Theme{SyntaxKeyword: "#990099"}}
+	after, err := s.Block(0, options)
+	if err != nil || before.ID != after.ID || !after.Stable || before.Document == after.Document {
+		t.Fatalf("block identity or theme cache: %+v -> %+v, %v", before, after, err)
+	}
+	want, err := ParseMarkdown(source, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Document(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMarkdownDocument(t, got, want)
+}
+
 func FuzzMarkdownStream(f *testing.F) {
 	for _, seed := range []string{
 		"[a]\n\nT\n===\n\n[a]: /local\n",

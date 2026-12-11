@@ -15,6 +15,7 @@ func (s *MarkdownStream) BlockCount() int {
 
 func (s *MarkdownStream) Block(index int, options ...MarkdownOptions) (block MarkdownBlock, err error) {
 	defer markdownLimitError(&err)
+	s.resume()
 	if index < 0 || index >= s.BlockCount() {
 		return MarkdownBlock{}, fmt.Errorf("Markdown block %d is out of range", index)
 	}
@@ -25,9 +26,10 @@ func (s *MarkdownStream) Block(index int, options ...MarkdownOptions) (block Mar
 
 func (s *MarkdownStream) Document(options ...MarkdownOptions) (doc core.StyledDocument, err error) {
 	defer markdownLimitError(&err)
+	s.resume()
 	s.useOptions(markdownOptions(options))
 	if s.hasSnapshot {
-		return s.snapshot, nil
+		return s.documentBudget(s.snapshot), nil
 	}
 	for s.built < len(s.blocks) {
 		s.prefix = core.JoinStyledBlocks(s.prefix, s.fragment(s.built).document)
@@ -41,7 +43,13 @@ func (s *MarkdownStream) Document(options ...MarkdownOptions) (doc core.StyledDo
 		return core.StyledDocument{}, ErrMarkdownLimit
 	}
 	s.snapshot, s.hasSnapshot = doc, true
-	return doc, nil
+	return s.documentBudget(doc), nil
+}
+
+func (s *MarkdownStream) documentBudget(doc core.StyledDocument) core.StyledDocument {
+	doc = doc.WithMinimumByteSize(len(s.source))
+	s.snapshot = doc
+	return doc
 }
 
 func (s *MarkdownStream) useOptions(options MarkdownOptions) {
@@ -78,5 +86,8 @@ func (s *MarkdownStream) fragment(index int) *markdownFragment {
 	}
 	fragment.document = renderMarkdown(source, fragment.root, s.options, 0)
 	fragment.rendered = true
+	if index < len(s.blocks) {
+		fragment.root = nil
+	}
 	return fragment
 }
