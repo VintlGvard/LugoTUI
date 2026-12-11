@@ -19,6 +19,8 @@ type LoadedScript struct {
 	Keymap     map[string]string
 	SpatialNav *bool
 	HasSlots   bool
+	Theme      core.Theme
+	Styles     map[string]core.Style
 }
 
 var strippedGlobals = []string{
@@ -101,7 +103,11 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 	if !ok {
 		return nil, errors.New("view must be table or function returning table")
 	}
-	var budget Budget
+	theme, styles, err := loadAppearance(spec)
+	if err != nil {
+		return nil, err
+	}
+	budget := Budget{Styles: styles, ResolveStyles: true}
 	root, err := ParseNodeBudget(t, 0, &budget)
 	if err != nil {
 		return nil, err
@@ -137,6 +143,8 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 		Keymap:     keymap,
 		SpatialNav: spatialNav,
 		HasSlots:   budget.Slots != 0,
+		Theme:      theme,
+		Styles:     styles,
 	}, nil
 }
 

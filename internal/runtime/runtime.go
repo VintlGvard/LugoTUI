@@ -81,6 +81,8 @@ type Runtime struct {
 	Data                                      map[string]any
 	Focus                                     string
 	Theme                                     core.Theme
+	baseTheme, declaredTheme                  core.Theme
+	luaStyles                                 map[string]core.Style
 	themeRev                                  uint64
 	Revision                                  uint64
 	AnimationRevision                         uint64
@@ -747,7 +749,14 @@ func (r *Runtime) placeLayoutWithCache(w, h int, cache *layout.MeasureCache) {
 }
 
 func (r *Runtime) SetTheme(theme core.Theme) {
+	r.baseTheme = theme
 	r.Theme = theme
+	r.themeRev++
+}
+
+func (r *Runtime) SetBaseTheme(theme core.Theme) {
+	r.baseTheme = theme
+	r.Theme = r.declaredTheme.Overlay(theme)
 	r.themeRev++
 }
 

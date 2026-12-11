@@ -328,7 +328,7 @@ func applyOptionsToRuntime(rt *Runtime, o Options) {
 		rt.RegisterKeyBindings(o.KeyBindings...)
 	}
 	if o.Theme != (Theme{}) {
-		rt.SetTheme(o.Theme)
+		rt.runtime.SetBaseTheme(o.Theme)
 	}
 	if o.Clipboard != nil {
 		rt.SetClipboard(o.Clipboard)

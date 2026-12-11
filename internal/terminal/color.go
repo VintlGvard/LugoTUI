@@ -157,6 +157,10 @@ func parseColorSpecRGB(spec string) (int32, int32, int32, bool) {
 	return 0, 0, 0, false
 }
 
+func ValidColor(spec string) bool {
+	return ResolveColor(spec, DefaultCapabilities()) != tcell.ColorDefault
+}
+
 func ResolveColor(spec string, profile CapabilityProfile) tcell.Color {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {

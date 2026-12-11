@@ -13,6 +13,7 @@ import (
 type Host struct {
 	ViewportSize        func() (int, int)
 	ReadOnly            func() bool
+	Styles              func() map[string]core.Style
 	StagedCount         func() int
 	StagePatch          func(id string, props map[string]any) error
 	StageReplace        func(id string, tree *widgets.Node) error
@@ -261,7 +262,11 @@ func RegisterBindings(L *glua.LState, host Host) {
 		if host.StagedCount != nil {
 			count = host.StagedCount()
 		}
-		tree, err := ParseNode(L.CheckTable(2), 0)
+		budget := Budget{ResolveStyles: true}
+		if host.Styles != nil {
+			budget.Styles = host.Styles()
+		}
+		tree, err := ParseNodeBudget(L.CheckTable(2), 0, &budget)
 		if err != nil {
 			L.RaiseError("operations[%d] replace %q: %s", count+1, id, err)
 		}

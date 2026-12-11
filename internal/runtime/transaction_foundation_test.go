@@ -304,6 +304,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"stagedEffects":      true,
 		"layoutValid":        true,
 		"themeRev":           true,
+		"baseTheme":          true,
 		"overlayIndex":       true,
 		"hasAnchors":         true,
 		"hasVirtualLists":    true,
@@ -316,6 +317,8 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 	nonTransactional := map[string]bool{
 		"L":                 true,
 		"actions":           true,
+		"declaredTheme":     true,
+		"luaStyles":         true,
 		"clock":             true,
 		"tasks":             true,
 		"ChunkName":         true,

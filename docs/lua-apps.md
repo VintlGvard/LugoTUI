@@ -30,6 +30,22 @@ One ticker checks the entry and every loaded dependency, including nested import
 
 Reload builds a separate Lua VM and validates the tree, model, actions, and Go slots. Before publishing, it rechecks the content and file metadata for the entry and all modules it read. This detects edits during a build, but is not a filesystem-wide snapshot: use an atomic deployment mechanism if multiple files must be released together.
 
-On rejection the running VM, view, model, pending paste and tasks remain active. On success the new VM starts with the existing theme and model; compatible widget IDs and types keep editor state and focus where possible. The old VM, pending paste and generation-owned tasks are closed or cancelled. Lua actions and module caches are rebuilt. Bundle declarations can set values in the candidate model, but cannot read or write the host clipboard or change the terminal mode during initialization. Initialization host events are discarded.
+On rejection the running VM, view, model, theme, pending paste and tasks remain active. On success the new VM starts with the existing model and the newly declared appearance; compatible widget IDs and types keep editor state and focus where possible. The old VM, pending paste and generation-owned tasks are closed or cancelled. Lua actions and module caches are rebuilt. Bundle declarations can set values in the candidate model, but cannot read or write the host clipboard or change the terminal mode during initialization. Initialization host events are discarded.
 
 Focus callbacks run **after** the swap. An error there can be reported, but does not roll back an already committed reload. Trusted Go slot builders and custom filesystems must be prompt and avoid irreversible effects during a build.
+
+## Theme and named styles
+
+```lua
+local ui = require("ui")
+return {
+  api_version = 1,
+  theme = { foreground = "#d8dee9", surface_background = "#1d2432" },
+  styles = { card = { fg = "#88c0d0", bold = true, underline_style = "solid" } },
+  view = ui.text{ id = "intro", text = "Hello", style = "card", bold = false },
+}
+```
+
+Theme keys are the Go `Theme` fields in `snake_case`. A nonempty declaration overrides the corresponding `WithTheme` values; unset tokens use the existing semantic fallbacks. An empty color or zero `scrim_alpha` inherits the base. Go `Runtime.SetTheme` still replaces the live theme and sets the base for the next reload.
+
+For `style = "name"`, the renderer applies theme defaults, then the named `Style`, then direct properties (`fg`, `bold`, etc.). Explicit `false` overrides a named attribute. The old inline `style = { ... }` is unchanged. Names must exist in the current Lua app, including in `ui.patch` and `ui.replace`. Unknown styles, theme keys and invalid declarations reject the candidate. A module returning `{theme = ..., styles = ...}` can be imported with `require` and watched like any other module; deleting declarations falls back to the Go base rather than the previous Lua appearance.

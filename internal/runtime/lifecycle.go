@@ -133,8 +133,12 @@ func (r *Runtime) luaHost() scriptlua.Host {
 	return scriptlua.Host{
 		ViewportSize: r.ViewportSize,
 		ReadOnly:     func() bool { return r.inRender },
+		Styles:       func() map[string]core.Style { return r.luaStyles },
 		StagedCount:  func() int { return len(r.Staged) },
 		StagePatch: func(id string, props map[string]any) error {
+			if err := scriptlua.ResolveStyleName(props, r.luaStyles); err != nil {
+				return fmt.Errorf("patch %q: %w", id, err)
+			}
 			r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props})
 			if len(r.Staged) > core.MaxNodes {
 				return errors.New("too many operations")
@@ -310,7 +314,10 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		r.modelRev = old.modelRev
 		r.structureRev = old.structureRev + 1
 		r.generation = old.generation + 1
-		r.Theme = old.Theme
+		r.baseTheme = old.baseTheme
+		if old.declaredTheme == (core.Theme{}) {
+			r.baseTheme = old.Theme
+		}
 		r.themeRev = old.themeRev
 		r.Inline = old.Inline
 		r.InlineHeight = old.InlineHeight
@@ -341,6 +348,9 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		}
 	}()
 	r.actions = loaded.Actions
+	r.luaStyles = loaded.Styles
+	r.declaredTheme = loaded.Theme
+	r.SetBaseTheme(r.baseTheme)
 	r.keymap = loaded.Keymap
 	if old != nil {
 		r.clock = old.clock
@@ -433,6 +443,7 @@ func (r *Runtime) Close() {
 	if hadLua || len(r.slotBuilders) != 0 {
 		r.slotBuilders = nil
 		r.actions = nil
+		r.luaStyles = nil
 		r.GoActions = nil
 		r.inlineActionKeys = nil
 		r.Root, r.Nodes, r.State = nil, nil, nil

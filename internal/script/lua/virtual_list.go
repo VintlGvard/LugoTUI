@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	glua "github.com/yuin/gopher-lua"
 )
 
-func CallItemTemplate(ctx context.Context, L *glua.LState, fn *glua.LFunction, index, width int, item any) (*widgets.Node, error) {
+func CallItemTemplate(ctx context.Context, L *glua.LState, fn *glua.LFunction, index, width int, item any, styles map[string]core.Style) (*widgets.Node, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -34,5 +35,5 @@ func CallItemTemplate(ctx context.Context, L *glua.LState, fn *glua.LFunction, i
 	if !ok {
 		return nil, errors.New("virtual list template must return a node table")
 	}
-	return ParseNode(table, 0)
+	return ParseNodeBudget(table, 0, &Budget{Styles: styles, ResolveStyles: true})
 }

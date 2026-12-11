@@ -78,7 +78,7 @@ func (r *Runtime) prepareVirtualLists() string {
 					if luaContext == nil {
 						luaContext, cancel = context.WithTimeout(context.Background(), 50*time.Millisecond)
 					}
-					return scriptlua.CallItemTemplate(luaContext, r.L, f, i+1, width, item)
+					return scriptlua.CallItemTemplate(luaContext, r.L, f, i+1, width, item, r.luaStyles)
 				}
 			}
 			used, err := virtual.Prepare(n, s, r.Data, renderer, available)

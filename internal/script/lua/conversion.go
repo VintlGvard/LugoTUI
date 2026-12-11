@@ -14,6 +14,8 @@ import (
 const MaxValues = core.MaxNodes * 64
 
 type Budget struct {
+	Styles                     map[string]core.Style
+	ResolveStyles              bool
 	Nodes, Values, Text, Slots int
 }
 
@@ -219,6 +221,11 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 	})
 	if err != nil {
 		return nil, err
+	}
+	if budget.ResolveStyles {
+		if err := ResolveStyleName(n.Props, budget.Styles); err != nil {
+			return nil, fmt.Errorf("node id=%q type=%q: %w", n.ID, n.Type, err)
+		}
 	}
 	children := t
 	if value := t.RawGetString("children"); value != glua.LNil {
