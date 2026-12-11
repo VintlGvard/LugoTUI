@@ -251,6 +251,9 @@ func validateEditedNode(n *widgets.Node) (int, bool) {
 	if (n.Type == "toast" || n.Type == "toast_host") && widgets.ValidateToastNode(n) != nil {
 		return 0, false
 	}
+	if n.Type == "tooltip" && widgets.ValidateTooltip(n) != nil {
+		return 0, false
+	}
 	if len(n.ID) > core.MaxIDBytes || !core.IsKnownComponentType(n.Type) {
 		return 0, false
 	}
@@ -349,7 +352,7 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 func (r *Runtime) validateEditedFeatures(previous *Runtime) bool {
 	if previous.needsFocusLayout() || previous.hasVirtualLists || previous.focusLifecycle.hasAuto || previous.focusLifecycle.hasEvents {
 		r.hasAnchors, r.hasCursorAnchors, r.hasVirtualLists = false, false, false
-		r.hasTabs = false
+		r.hasTabs, r.hasTooltips = false, false
 		r.focusLifecycle.hasAuto, r.focusLifecycle.hasEvents = false, false
 		for node := range widgets.Ordered(r.Root) {
 			r.inspectNodeFeatures(node)

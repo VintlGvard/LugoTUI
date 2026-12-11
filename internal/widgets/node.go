@@ -337,6 +337,11 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 			return err
 		}
 	}
+	if n.Type == "tooltip" {
+		if err := ValidateTooltip(n); err != nil {
+			return err
+		}
+	}
 	if len(n.ID) > core.MaxIDBytes {
 		return errors.New("id exceeds 128 bytes")
 	}

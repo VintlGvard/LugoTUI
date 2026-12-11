@@ -24,6 +24,7 @@ type Instance struct {
 	Scrollbar           bool
 	AnchorUnresolved    bool
 	LayoutInactive      bool
+	TooltipReachable    bool
 	PopupFilter         bool
 	CustomCursorSet     bool
 	LinesCacheWrap      bool

@@ -343,6 +343,12 @@ Mount `ToastHost(Toast("saved-42", "Settings saved", "success").TTL(2500))` insi
 
 The palette is a Dialog with an AlwaysFilter Rich List. Type or paste to search labels, actions, groups and shortcuts. Arrow keys skip disabled entries; Enter or mouse activates an available action using the normal widget command pipeline. Actions can close the palette or leave it open. Escape dismisses it even with a nonempty query and restores the preceding focus. The list retains its query unless the app resets it. Go/Lua actions and an explicitly enabled host fallback determine availability; ordinary command guards still apply at dispatch.
 
+### Tooltip
+
+`Tooltip("send_hint", "send", "Send the current draft").TooltipDelay(350)` and `ui.tooltip {id="send_hint", text="Send the current draft", anchor={target="send"}, delay=350}` show a hint when the target widget is hovered or receives keyboard focus. Put the tooltip in the same scope as its target. It defaults to placement below the target with the usual anchor flip/clamp. The tooltip never takes focus and mouse events pass through it.
+
+`delay` defaults to 350 ms. Optional `.TTL(ms)` / `ttl` dismisses after that many milliseconds past the delay; `0` (the default) leaves it visible until the pointer and focus leave the target or Escape is pressed. Both intervals use the program clock. Scroll or resize that moves the target invalidates its old tooltip placement: keyboard focus can rearm the delay, but hover requires a fresh pointer event. Hidden, disabled, clipped-out or removed targets do not show hints.
+
 ### Form
 
 ```go

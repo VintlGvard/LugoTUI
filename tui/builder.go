@@ -34,6 +34,7 @@ func Divider(title ...string) *Node                     { return widgets.Divider
 func Badge(text string, severity ...string) *Node       { return widgets.Badge(text, severity...) }
 func ToastHost(toasts ...*Node) *Node                   { return widgets.ToastHost(toasts...) }
 func Toast(id, text string, severity ...string) *Node   { return widgets.Toast(id, text, severity...) }
+func Tooltip(id, target, text string) *Node             { return widgets.Tooltip(id, target, text) }
 func Sparkline(values ...float64) *Node                 { return widgets.Sparkline(values...) }
 func BarChart(values ...float64) *Node                  { return widgets.BarChart(values...) }
 

@@ -142,7 +142,7 @@ var defaultRegistry = func() *Registry {
 	for _, kind := range core.KnownComponentTypes() {
 		def := Definition{kind: kind}
 		switch kind {
-		case "text":
+		case "text", "tooltip":
 			def.Paint = PaintText
 			def.WrapHeight = true
 		case "button":

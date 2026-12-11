@@ -137,7 +137,7 @@ func FillOverlayIndex(idx *OverlayIndex, root *Node, rev, scrollDigest uint64) {
 				layerRank = rank
 			}
 			nz := Num(n, "z_index", 0)
-			if n.Cache.PopupOwner != "" && curLayer >= layerRank {
+			if (n.Cache.PopupOwner != "" || n.Type == "tooltip") && curLayer >= layerRank {
 				layerRank, nz = curLayer, max(curZ, nz)
 			}
 			entry := OverlayEntry{

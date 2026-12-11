@@ -174,19 +174,21 @@ func (r *Runtime) inspectNodeFeatures(n *widgets.Node) {
 	r.hasCursorAnchors = r.hasCursorAnchors || f.cursorAnchors
 	r.hasVirtualLists = r.hasVirtualLists || f.virtualLists
 	r.hasTabs = r.hasTabs || f.tabs
+	r.hasTooltips = r.hasTooltips || f.tooltips
 	r.focusLifecycle.hasAuto = r.focusLifecycle.hasAuto || f.autoFocus
 	r.focusLifecycle.hasEvents = r.focusLifecycle.hasEvents || f.focusEvents
 }
 
 type treeFeatures struct {
 	anchors, cursorAnchors, autoFocus, focusEvents bool
-	virtualLists, tabs                             bool
+	virtualLists, tabs, tooltips                   bool
 }
 
 func featuresOf(n *widgets.Node) treeFeatures {
 	f := treeFeatures{
 		virtualLists: n.Type == "virtual_list",
 		tabs:         n.Type == "tabs",
+		tooltips:     n.Type == "tooltip",
 		autoFocus:    widgets.Flag(n, "auto_focus"),
 		focusEvents:  widgets.Str(n, "on_focus", "") != "" || widgets.Str(n, "on_blur", "") != "",
 	}
@@ -202,7 +204,7 @@ func (r *Runtime) validateActions() error {
 	r.focusLifecycle.hasAuto = false
 	r.focusLifecycle.hasEvents = false
 	r.hasAnchors, r.hasCursorAnchors, r.hasVirtualLists = false, false, false
-	r.hasTabs = false
+	r.hasTabs, r.hasTooltips = false, false
 	for n := range widgets.Ordered(r.Root) {
 		if !widgets.HasAnchor(n) {
 			n.Cache.AnchorUnresolved = false

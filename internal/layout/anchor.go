@@ -40,7 +40,16 @@ func (m measurePass) resolveAnchors(root *widgets.Node, states map[string]*state
 				continue
 			}
 		}
-		if !link.Visible || link.Target == nil || link.Target.Clip.W <= 0 || link.Target.Clip.H <= 0 {
+		reachable := link.Visible && link.Target != nil && link.Target.Clip.W > 0 && link.Target.Clip.H > 0
+		if link.Node.Type == "tooltip" {
+			link.Node.Cache.TooltipReachable = reachable && widgets.Str(link.Node, "text", "") != "" &&
+				!widgets.Flag(link.Node, "disabled") && !widgets.Flag(link.Target, "disabled")
+			if !link.Node.Cache.TooltipReachable || !widgets.TooltipVisible(link.Node, states[link.Node.ID], link.Target, viewport) {
+				hideAnchor(link.Node)
+				continue
+			}
+		}
+		if !reachable {
 			hideAnchor(link.Node)
 			continue
 		}

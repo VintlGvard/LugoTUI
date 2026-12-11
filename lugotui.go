@@ -273,6 +273,7 @@ var (
 	Badge            = tui.Badge
 	Toast            = tui.Toast
 	ToastHost        = tui.ToastHost
+	Tooltip          = tui.Tooltip
 	Sparkline        = tui.Sparkline
 	BarChart         = tui.BarChart
 	Form             = tui.Form

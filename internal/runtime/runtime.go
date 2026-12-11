@@ -138,7 +138,7 @@ type Runtime struct {
 	devDiagnostic                             string
 	anchorDiagnostic                          string
 	hasAnchors, hasCursorAnchors              bool
-	hasTabs                                   bool
+	hasTabs, hasTooltips                      bool
 	hasVirtualLists                           bool
 	layoutSizeKnown                           bool
 	GoActions                                 map[string]func(*Runtime, map[string]any) error
@@ -487,6 +487,9 @@ func (r *Runtime) SetWindowFocused(focused bool) {
 	if !focused {
 		r.ResetChord()
 		r.hoveredID = ""
+		if r.hasTooltips {
+			r.updateTooltips(r.Now(), false)
+		}
 		r.clearTextSelection()
 		if n := r.Nodes[r.dragID]; n != nil && n.Type == "split" {
 			ctx := r.visualContext()
@@ -631,6 +634,9 @@ func (r *Runtime) NeedsMouseMotion() bool {
 	if r.isClosed() || r.Root == nil {
 		return false
 	}
+	if r.hasTooltips && r.needsTooltipMotion() {
+		return true
+	}
 	for n := range widgets.VisibleNodes(r.Root) {
 		if n.RawMouse != nil ||
 			widgets.Str(n, "hover_fg", "") != "" ||
@@ -748,6 +754,12 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 		r.placeLayout(w, h)
 	}
 	r.ReconcileFocus()
+	if r.hasTooltips {
+		r.updateTooltips(r.Now(), true)
+		if !r.layoutValid {
+			r.placeLayout(w, h)
+		}
+	}
 	virtualDiagnostic := r.prepareVirtualLists()
 	if r.cellBuf == nil {
 		r.cellBuf = &render.CellBuffer{}
@@ -783,6 +795,10 @@ func (r *Runtime) tick(now time.Time) error {
 	if r.isClosed() {
 		return nil
 	}
+	if r.hasTooltips {
+		r.refreshAnchors()
+		r.updateTooltips(now, true)
+	}
 	ctx := r.widgetContext()
 	err := primitives.Tick(ctx, now)
 	r.syncWidgetContext(ctx)
@@ -792,6 +808,9 @@ func (r *Runtime) tick(now time.Time) error {
 func (r *Runtime) NeedsTick() bool {
 	if r.isClosed() {
 		return false
+	}
+	if r.hasTooltips && r.updateTooltips(r.Now(), false) {
+		return true
 	}
 	ctx := r.visualContext()
 	return primitives.NeedsTick(&ctx)

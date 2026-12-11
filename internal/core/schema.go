@@ -128,6 +128,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "timer", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_timeout", "on_change"}, Props: []string{"duration", "running", "interval", "subsecond", "format", "reset_key", "on_timeout", "on_change"}},
 	{Type: "toast", Category: "primitive", RequiresID: true, Props: []string{"text", "severity", "ttl"}},
 	{Type: "toast_host", Category: "container", Props: []string{"width", "height", "right", "bottom", "gap"}},
+	{Type: "tooltip", Category: "primitive", RequiresID: true, Props: []string{"text", "anchor", "delay", "ttl", "wrap"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_expand"}, Props: []string{"items", "source", "selected", "branch_indent", "open_char", "close_char", "show_icons", "filterable", "query", "empty_text", "spatial_nav", "on_select", "on_change", "on_expand"}},
 	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "soft_wrap", "show_line_numbers", "highlights", "sticky_bottom", "show_scrollbar", "scroll_x", "selectable", "copy_on_select", "spatial_nav", "on_change"}},
 	{Type: "virtual_list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"count", "items", "source", "render_item", "item_height", "estimate_height", "overscan", "item_version", "selected", "sticky_bottom", "show_scrollbar", "empty_text", "on_select", "on_change"}},
@@ -275,9 +276,9 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1e6 || math.Trunc(f) != f {
 			return fmt.Errorf("invalid %s", k)
 		}
-	case "ttl":
+	case "ttl", "delay":
 		if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 600000 || math.Trunc(f) != f {
-			return errors.New("ttl must be an integer from 0 to 600000 ms")
+			return fmt.Errorf("%s must be an integer from 0 to 600000 ms", k)
 		}
 	case "options":
 		if _, err := ParseChoiceOptions(v); err != nil {

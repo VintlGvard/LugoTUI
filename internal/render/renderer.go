@@ -123,7 +123,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			}
 		}
 		forceFill := widgets.Str(n, "position", "") == "absolute" || widgets.Num(n, "z_index", 0) != 0 || widgets.Flag(n, "modal") || widgets.IsPortalNode(n)
-		if n.Type != "toast_host" && (forceFill || st != bgStyle || n.Type == "toast") {
+		if n.Type != "toast_host" && (forceFill || st != bgStyle || n.Type == "toast" || n.Type == "tooltip") {
 			terminal.Fill(target, n.Clip, st)
 		}
 		rect := n.Rect

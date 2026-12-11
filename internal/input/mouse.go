@@ -147,7 +147,7 @@ func hitTestSubtree(overlays *widgets.OverlayIndex, entryRoot *widgets.Node, x, 
 		if n.Type == "scroll" {
 			curScroll = n
 		}
-		if n.Type != "toast_host" {
+		if n.Type != "toast_host" && n.Type != "tooltip" {
 			hit = n
 			hitScroll = curScroll
 		}

@@ -14,7 +14,7 @@ import (
 
 func TestSchemaParityAcrossCoreRegistryAndLua(t *testing.T) {
 	schemas := core.ComponentSchemas()
-	if len(schemas) != 38 {
+	if len(schemas) != 39 {
 		t.Fatalf("unexpected schema count: %d", len(schemas))
 	}
 	reg := widgets.DefaultRegistry()

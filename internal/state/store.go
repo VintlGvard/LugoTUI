@@ -93,6 +93,16 @@ type PrimitiveState struct {
 	PopupOpen                      bool
 	Split                          *SplitState
 	Form                           *FormState
+	Tooltip                        *TooltipState
+}
+
+type TooltipState struct {
+	Target           string
+	Bounds           core.Rect
+	Width, Height    int
+	DelayMS, TTLMS   int
+	Started          time.Time
+	Shown, Dismissed bool
 }
 
 type SplitSpec struct {

@@ -675,6 +675,9 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 	if !r.inAction {
 		r.refreshAnchors()
 	}
+	if r.hasTooltips && e != nil && e.Key() == tcell.KeyEscape {
+		r.dismissTooltips()
+	}
 	r.refreshTextSelectionLayout()
 	r.refreshVirtualInput()
 	r.ClipboardAdapter()
@@ -702,6 +705,9 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 	err := input.HandleKey(ctx, opts, e)
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)
+	if r.hasTooltips {
+		r.updateTooltips(r.Now(), false)
+	}
 	if r.hasCursorAnchors {
 		r.layoutValid = false
 	}
@@ -740,6 +746,9 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 	}
 	r.syncWidgetContext(ctx)
 	r.syncInputState(st)
+	if r.hasTooltips {
+		r.updateTooltips(r.Now(), false)
+	}
 	if r.hasCursorAnchors {
 		r.layoutValid = false
 	}
