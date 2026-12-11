@@ -344,6 +344,7 @@ func TestRuntimeFieldsTransactionClassified(t *testing.T) {
 		"RequestExecFn":     true,
 		"RequestSuspendFn":  true,
 		"cellBuf":           true,
+		"devTools":          true,
 		"measureCache":      true,
 		"lastLayoutW":       true,
 		"lastLayoutH":       true,

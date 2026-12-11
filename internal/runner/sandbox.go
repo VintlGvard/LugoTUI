@@ -7,6 +7,9 @@ import (
 )
 
 func Sandbox(options Options) error {
+	if options.DevTools {
+		return errors.New("DevTools are unavailable in the process sandbox")
+	}
 	if options.LuaFS != nil || options.LuaRoot != nil {
 		return errors.New("process sandbox cannot serialize a Lua filesystem")
 	}

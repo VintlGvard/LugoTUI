@@ -754,6 +754,10 @@ func (r *Runtime) FocusPrev() string {
 }
 
 func (r *Runtime) Key(e *tcell.EventKey) error {
+	if r.DevToolsOpen() && !r.inAction && !r.inRender {
+		r.devTools.key(e)
+		return nil
+	}
 	return r.focusEvent(func() error { return r.key(e) })
 }
 
@@ -793,6 +797,9 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 			*st = *r.inputState()
 			return err
 		},
+	}
+	if r.devTools != nil && r.devTools.toggle.Matches(e) && (r.downButton == "" || r.downButton == core.MouseNone) && !r.inAction {
+		opts.OnUnbound = r.devTools.show
 	}
 	err := input.HandleKey(ctx, opts, e)
 	r.syncWidgetContext(ctx)

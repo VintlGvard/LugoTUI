@@ -107,6 +107,8 @@ type Options struct {
 	LuaRoot              *string
 	HotReloadInterval    *time.Duration
 	SocketPath           string
+	DevTools             bool
+	DevToolsKey          string
 	Check                bool
 	Snapshot             bool
 	Sandbox              bool
@@ -148,6 +150,8 @@ func RunCLI(args []string, buildVersion string) error {
 	reloadInterval := flags.Duration("hot-reload-interval", defaultHotReloadInterval, "Lua file polling interval (0 disables)")
 	check := flags.Bool("check", false, "validate and render without terminal")
 	socket := flags.String("socket", "", "local agent Unix socket path (permissions 0600)")
+	devTools := flags.Bool("dev-tools", false, "enable the local DevTools inspector")
+	devToolsKey := flags.String("dev-tools-key", "F12", "inspector toggle when --dev-tools is enabled")
 	sandbox := flags.Bool("sandbox", false, "Linux process isolation via bubblewrap; no network or host filesystem")
 	snapshot := flags.Bool("snapshot", false, "print semantic JSON snapshot (implies check)")
 	if err := flags.Parse(args); err != nil {
@@ -163,7 +167,7 @@ func RunCLI(args []string, buildVersion string) error {
 		fmt.Fprintf(os.Stdout, "%s\n", buildVersion)
 		return nil
 	}
-	options := Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox}
+	options := Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox, DevTools: *devTools, DevToolsKey: *devToolsKey}
 	flags.Visit(func(flag *flag.Flag) {
 		switch flag.Name {
 		case "lua-root":
@@ -272,7 +276,11 @@ func RunOptions(options Options) (runErr error) {
 	if len(options.Slots) != 0 && (options.View != nil || options.ViewFunc != nil) {
 		return errors.New("WithSlot requires a Lua view source")
 	}
-	if _, err := reservedKeys(options.ReservedKeys); err != nil {
+	bindings, err := reservedKeys(options.ReservedKeys)
+	if err != nil {
+		return err
+	}
+	if _, err := parseDevToolsKey(options, bindings); err != nil {
 		return err
 	}
 	if options.Sandbox {
@@ -390,6 +398,13 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 	bindings, err := reservedKeys(options.ReservedKeys)
 	if err != nil {
 		return err
+	}
+	key, err := parseDevToolsKey(options, bindings)
+	if err != nil {
+		return err
+	}
+	if key.Valid() {
+		r.EnableDevTools(key)
 	}
 	applyRuntimeOptions(r, options)
 	var pasteWG sync.WaitGroup
@@ -597,6 +612,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 		previous := r
 		cancelPendingPaste()
 		attachRuntimeHandlers(candidate)
+		candidate.TakeDevTools(r)
 		r, committed = candidate, true
 		previous.Close()
 		diagnostic = ""
@@ -1305,7 +1321,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 				paste = false
 				text := pasted.String()
 				pasted.Reset()
-				if options.InputFilter != nil && options.InputFilter(event) == nil {
+				if r.DevToolsOpen() || options.InputFilter != nil && options.InputFilter(event) == nil {
 					continue
 				}
 				userAction = true
@@ -1320,7 +1336,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 				switch e := event.(type) {
 				case *tcell.EventKey:
 					if paste {
-						if pasted.Len() < 1<<20 {
+						if !r.DevToolsOpen() && pasted.Len() < 1<<20 {
 							switch e.Key() {
 							case tcell.KeyRune:
 								pasted.WriteRune(e.Rune())
@@ -1338,11 +1354,19 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 					if bindings[normalizeKey(e.Name())] == "reload" {
 						err = doReload()
 					} else {
-						userAction = true
+						wasInspecting := r.DevToolsOpen()
 						err = r.Key(e)
+						isInspecting := r.DevToolsOpen()
+						if isInspecting && !wasInspecting {
+							cancelPendingPaste()
+						}
+						userAction = !wasInspecting && !isInspecting
 					}
 				case *tcell.EventMouse:
 					if paste {
+						continue
+					}
+					if r.BlockDevToolsMouse(e) {
 						continue
 					}
 					userAction = true
@@ -1401,6 +1425,27 @@ func normalizeKey(name string) string {
 		return strings.ReplaceAll(name[:start], "-", "+") + name[start:]
 	}
 	return strings.ReplaceAll(name, "-", "+")
+}
+
+func parseDevToolsKey(options Options, reserved map[string]string) (terminal.KeySpec, error) {
+	if !options.DevTools {
+		return terminal.KeySpec{}, nil
+	}
+	name := options.DevToolsKey
+	if name == "" {
+		name = "F12"
+	}
+	key := terminal.ParseKeySpec(name)
+	label := key.Canonical()
+	if label == "" {
+		return terminal.KeySpec{}, errors.New("DevTools requires a single valid toggle key")
+	}
+	for other := range reserved {
+		if terminal.ParseKeySpec(other).Canonical() == label {
+			return terminal.KeySpec{}, errors.New("DevTools toggle conflicts with a reserved key")
+		}
+	}
+	return key, nil
 }
 
 func reservedKeys(keys *ReservedKeys) (map[string]string, error) {

@@ -64,7 +64,13 @@ func resolveNodeCursorStyle(n *widgets.Node, allowBlink bool) tcell.CursorStyle 
 	return resolved
 }
 
-func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) (paintedModal bool) {
+type OverlayPainter func(*CellBuffer, int, int)
+
+func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) bool {
+	return DrawWithOverlay(ctx, cb, s, w, h, diagnostic, nil)
+}
+
+func DrawWithOverlay(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string, overlay OverlayPainter) (paintedModal bool) {
 	cap := ctx.Capabilities
 	if !cap.Known && cap.Name == "" {
 		cap = terminal.DetectCapabilities(s)
@@ -299,7 +305,10 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 			paint(entry.Node, tcell.StyleDefault, entry.Node)
 		}
 	}
-	if diagnostic != "" && h > 0 {
+	if overlay != nil {
+		overlay(cb, w, h)
+		cursorVisible, cursorX, cursorY, cursorStyle = false, -1, -1, tcell.CursorStyleDefault
+	} else if diagnostic != "" && h > 0 {
 		st := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorMaroon)
 		terminal.Fill(target, core.Rect{X: 0, Y: h - 1, W: w, H: 1}, st)
 		terminal.Put(target, 0, h-1, diagnostic, st, core.Rect{X: 0, Y: h - 1, W: w, H: 1})

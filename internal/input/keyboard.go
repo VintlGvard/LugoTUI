@@ -166,10 +166,16 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	}
 	if chord != nil {
 		if chord.Active() {
+			if chord.diffOwner != "" && takeUnboundChord(diffKeymap, chord, e, opts.OnUnbound) {
+				return nil
+			}
 			if resumeDiffChord(ctx, n, chord, e) {
 				return nil
 			}
 			ck := scopeKeymapForChord(ctx.Root, scope, opts)
+			if takeUnboundChord(ck, chord, e, opts.OnUnbound) {
+				return nil
+			}
 			action, status := ck.MatchChord(chord, e)
 			switch status {
 			case ChordMatched:
@@ -249,7 +255,7 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		return nil
 	}
 	if n == nil {
-		return BubbleAncestorKey(ctx, scope, nil, e)
+		return finishUnboundKey(ctx, opts, scope, nil, e)
 	}
 	dir := EventArrowDir(e)
 	if dir != "" {
@@ -327,11 +333,37 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			x--
 		case tcell.KeyRight:
 			x++
+		default:
+			if opts.OnUnbound != nil {
+				return finishUnboundKey(ctx, opts, scope, n, e)
+			}
 		}
 		layout.MoveScroll(s, x, y)
 		return nil
 	}
-	return BubbleAncestorKey(ctx, scope, n, e)
+	return finishUnboundKey(ctx, opts, scope, n, e)
+}
+
+func finishUnboundKey(ctx *widgets.Context, opts Options, scope, n *widgets.Node, e *tcell.EventKey) error {
+	if handled, err := dispatchAncestorKey(ctx, scope, n, e); handled || err != nil {
+		return err
+	}
+	if opts.OnUnbound != nil {
+		opts.OnUnbound()
+	}
+	return nil
+}
+
+func takeUnboundChord(km *CompiledKeymap, chord *ChordState, e *tcell.EventKey, fallback func()) bool {
+	if fallback == nil {
+		return false
+	}
+	trial := chord.Clone()
+	if _, status := km.MatchChord(&trial, e); status != ChordMismatch {
+		return false
+	}
+	fallback()
+	return true
 }
 
 func prefersEditorBindings(n *widgets.Node, e *tcell.EventKey) bool {

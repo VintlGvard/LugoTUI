@@ -53,6 +53,8 @@ type Options struct {
 	OnReady              func(*Runtime)
 	OnFocus              func(*Runtime, bool) error
 	Slots                map[string]ViewFunc
+	DevTools             bool
+	DevToolsKey          string
 }
 
 type Option func(*Options)
@@ -219,6 +221,17 @@ func WithSocket(path string) Option {
 	return func(o *Options) { o.SocketPath = path }
 }
 
+func WithDevTools() Option {
+	return func(o *Options) { o.DevTools = true }
+}
+
+func WithDevToolsKey(key string) Option {
+	return func(o *Options) {
+		o.DevTools = true
+		o.DevToolsKey = key
+	}
+}
+
 func WithCheck() Option {
 	return func(o *Options) { o.Check = true }
 }
@@ -371,6 +384,8 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		LuaRoot:              options.LuaRoot,
 		HotReloadInterval:    options.HotReloadInterval,
 		SocketPath:           options.SocketPath,
+		DevTools:             options.DevTools,
+		DevToolsKey:          options.DevToolsKey,
 		Check:                options.Check,
 		Snapshot:             options.Snapshot,
 		Sandbox:              options.Sandbox,

@@ -159,6 +159,7 @@ type Runtime struct {
 	CommandGuard                              core.CommandGuard
 	stagedEffects                             []Effect
 	cellBuf                                   *render.CellBuffer
+	devTools                                  *devTools
 	measureCache                              *layout.MeasureCache
 	overlayIndex                              *widgets.OverlayIndex
 	layoutValid                               bool
@@ -797,13 +798,17 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if diagnostic == "" {
 		diagnostic = virtualDiagnostic
 	}
-	paintedModal := render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
+	var overlay render.OverlayPainter
+	if r.DevToolsOpen() {
+		overlay = r.drawDevTools
+	}
+	paintedModal := render.DrawWithOverlay(&ctx, r.cellBuf, s, w, h, diagnostic, overlay)
 	if r.hasCursorAnchors && r.cellBuf.CustomCursorChanged {
 		r.placeLayout(w, h)
 		r.ReconcileFocus()
 		r.prepareVirtualLists()
 		ctx = r.visualContext()
-		paintedModal = render.Draw(&ctx, r.cellBuf, s, w, h, diagnostic)
+		paintedModal = render.DrawWithOverlay(&ctx, r.cellBuf, s, w, h, diagnostic, overlay)
 	}
 	if paintedModal && len(r.focusStack) > 1 {
 		r.focusStack[len(r.focusStack)-1].GuardPainted = true

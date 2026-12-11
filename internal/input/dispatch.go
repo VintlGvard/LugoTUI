@@ -14,6 +14,7 @@ type Options struct {
 	Chord          *ChordState
 	SpatialNav     bool
 	CloseModal     func(id string) error
+	OnUnbound      func()
 }
 
 func keyEventPayload(id, focus string, e *tcell.EventKey) map[string]any {

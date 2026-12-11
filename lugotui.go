@@ -241,6 +241,8 @@ var (
 	WithLuaFS                     = tui.WithLuaFS
 	WithLuaRoot                   = tui.WithLuaRoot
 	WithHotReloadInterval         = tui.WithHotReloadInterval
+	WithDevTools                  = tui.WithDevTools
+	WithDevToolsKey               = tui.WithDevToolsKey
 	WithView                      = tui.WithView
 	WithViewFunc                  = tui.WithViewFunc
 	WithSlot                      = tui.WithSlot
