@@ -67,3 +67,15 @@ Within `render`, `ui.memo("key", function() return node end)` uses the same succ
 `ui.pending_chord()` reads the current key prefix (`""` when none). `ui.viewport_size()` returns effective width and height in cells. `ui.is_at_bottom(id)` reads measured scroll geometry from the current tree: a valid, not-yet-measured target returns `false`; an unknown or non-scrollable ID raises an error. Scroll writes are available in actions and watchers, not in initialization or render. `ui.scroll_to(id, y)` and `ui.scroll_to(id, x, y)` take integer cell offsets, `ui.scroll_to_bottom(id)` follows the bottom, and `ui.scroll_to_index(id, index)` takes a **one-based** virtual-list index. Writes validate the final tree and clamp to fresh layout geometry.
 
 See the [Go and Lua parity table](go-lua-parity.md) for constructor aliases and boundaries. Use `ui.scoped_id(scope, key)` for stable IDs. `ui.parse_markdown(source, width)` and `stream:document(width)` also accept `{width = ..., theme = ...}`; `ui.plain_text(document)` returns the original display text without style metadata.
+
+## Lua Language Server
+
+Add [lugotui.d.lua](lugotui.d.lua) to your workspace library, and select the Lua 5.1 runtime in your editor. The file describes the sandbox's `require("ui")` module and `host` global; it is not a runtime module. Annotate your returned application with `---@type Lugo.ReactiveApp` or `---@type Lugo.RetainedApp` if you want checking of the application and callback fields.
+
+Regenerate after changing component metadata or Lua signatures:
+
+```sh
+go test ./internal/script/lua -run '^TestLuaLSReference$' -update-luals
+```
+
+The normal Go test suite (including CI) checks the generated file byte-for-byte, requires type metadata for all properties in the catalog, and compares the listed `ui` functions with the loaded module.

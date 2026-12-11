@@ -1,0 +1,807 @@
+---@meta ui
+--- Generated from the LugoTUI schema. For regeneration see docs/lua-apps.md.
+
+---@alias Lugo.Value nil|boolean|number|string|Lugo.Value[]|table<string, Lugo.Value>
+---@alias Lugo.State table<string, Lugo.Value>
+---@alias Lugo.Size number|string
+---@alias Lugo.UnderlineStyle "none"|"solid"|"double"|"curly"|"dotted"|"dashed"
+---@alias Lugo.CursorStyle "default"|"block"|"bar"|"underline"|"blinking_block"|"steady_block"|"blinking_bar"|"steady_bar"|"blinking_underline"|"steady_underline"
+---@alias Lugo.BorderStyle "single"|"rounded"|"double"|"thick"|"heavy"|"ascii"|"none"|"true"|"false"
+---@alias Lugo.Action fun(event: Lugo.Event?)
+---@alias Lugo.Watch fun(old: Lugo.Value, new: Lugo.Value)
+---@alias Lugo.Render fun(state: Lugo.State): Lugo.Node
+---@alias Lugo.View Lugo.Node|fun(): Lugo.Node
+---@alias Lugo.Patch table<string, Lugo.Value|Lugo.Document>
+
+---@class Lugo.Event
+---@field id? string
+---@field action? string
+---@field value? Lugo.Value
+---@field index? integer
+---@field reason? string
+---@field [string] Lugo.Value
+
+---@class Lugo.AppBase
+---@field api_version? 1 # Default: 1
+---@field theme? Lugo.Theme
+---@field styles? table<string, Lugo.Style>
+---@field watch? table<string, Lugo.Watch>
+---@field actions? table<string, Lugo.Action>
+---@field keymap? table<string, string>
+---@field spatial_nav? boolean
+
+---@class Lugo.RetainedApp: Lugo.AppBase
+---@field view Lugo.View
+
+---@class Lugo.ReactiveApp: Lugo.AppBase
+---@field render Lugo.Render
+
+---@alias Lugo.App Lugo.RetainedApp|Lugo.ReactiveApp
+
+---@class Lugo.Style
+---@field reset? boolean
+---@field fg? string
+---@field bg? string
+---@field bold? boolean
+---@field dim? boolean
+---@field italic? boolean
+---@field underline? boolean
+---@field underline_style? Lugo.UnderlineStyle
+---@field underline_color? string
+---@field strikethrough? boolean
+---@field reverse? boolean
+---@field url? string
+
+---@class Lugo.Span: Lugo.Style
+---@field text string
+---@field style? Lugo.Style
+
+---@class Lugo.Line
+---@field spans Lugo.Span[]
+
+---@class Lugo.Document
+
+---@class Lugo.MarkdownOptions
+---@field width? integer
+---@field theme? Lugo.Theme
+
+---@class Lugo.MarkdownStream
+---@field append fun(self: Lugo.MarkdownStream, chunk: string)
+---@field set_text fun(self: Lugo.MarkdownStream, source: string)
+---@field finalize fun(self: Lugo.MarkdownStream)
+---@field source fun(self: Lugo.MarkdownStream): string
+---@field document fun(self: Lugo.MarkdownStream, options?: integer|Lugo.MarkdownOptions): Lugo.Document
+
+---@class Lugo.DispatchOptions
+---@field debounce? boolean
+---@field replace? boolean
+
+---@class Lugo.BorderSides
+---@field top? boolean
+---@field right? boolean
+---@field bottom? boolean
+---@field left? boolean
+
+---@class Lugo.BorderGlyphs
+---@field top? string
+---@field right? string
+---@field bottom? string
+---@field left? string
+---@field top_left? string
+---@field top_right? string
+---@field bottom_left? string
+---@field bottom_right? string
+
+---@class Lugo.Insets
+---@field top? number
+---@field right? number
+---@field bottom? number
+---@field left? number
+---@field x? number
+---@field y? number
+---@field horizontal? number
+---@field vertical? number
+
+---@class Lugo.Anchor
+---@field target? string
+---@field target_id? string
+---@field placement? "below"|"above"|"left"|"right"|"cursor" # Default: "below"
+---@field offset_x? integer
+---@field offset_y? integer
+---@field flip? boolean # Default: true
+---@field clamp? boolean # Default: true
+
+---@class Lugo.Highlight
+---@field start integer
+---@field ["end"] integer
+
+---@class Lugo.EditorSpan: Lugo.Highlight
+---@field fg? string
+---@field bg? string
+---@field bold? boolean
+---@field italic? boolean
+---@field atomic? boolean
+---@field tag? string
+
+---@class Lugo.ListItem
+---@field id? string
+---@field text? string
+---@field description? string
+---@field detail? string
+---@field group? string
+---@field search_terms? string[]
+---@field boost? number
+---@field disabled? boolean
+---@field value? Lugo.Value
+
+---@class Lugo.TreeItem
+---@field id? string
+---@field text? string
+---@field expanded? boolean
+---@field lazy? boolean
+---@field icon? string
+---@field children? (string|Lugo.TreeItem)[]
+
+---@class Lugo.FileEntry
+---@field text? string
+---@field name? string
+---@field path? string
+---@field is_dir? boolean
+---@field size? integer|string
+---@field permissions? string
+
+---@class Lugo.ColumnSpec
+---@field title? string
+---@field width? Lugo.Size
+---@field align? "left"|"center"|"right"
+
+---@class Lugo.TableRow
+---@field id? string
+---@field cells Lugo.Value[]
+
+---@class Lugo.Choice
+---@field value string
+---@field label? string
+---@field disabled? boolean
+
+---@class Lugo.Key
+---@field keys string[]
+---@field description string
+---@field action? string
+---@field category? string
+---@field disabled? boolean
+
+---@class Lugo.Theme
+---@field accent_foreground? string
+---@field background? string
+---@field border_foreground? string
+---@field diff_add_background? string
+---@field diff_add_foreground? string
+---@field diff_context_foreground? string
+---@field diff_remove_background? string
+---@field diff_remove_foreground? string
+---@field disabled_foreground? string
+---@field elevated_background? string
+---@field error_foreground? string
+---@field focus_border_foreground? string
+---@field focus_foreground? string
+---@field foreground? string
+---@field info_foreground? string
+---@field muted_foreground? string
+---@field panel_background? string
+---@field scrim_alpha? number
+---@field scrim_color? string
+---@field selection_background? string
+---@field selection_foreground? string
+---@field success_foreground? string
+---@field surface_background? string
+---@field syntax_comment? string
+---@field syntax_function? string
+---@field syntax_keyword? string
+---@field syntax_number? string
+---@field syntax_string? string
+---@field syntax_type? string
+---@field warning_foreground? string
+
+---@class Lugo.Node
+---@field id? string
+---@field type? string
+---@field children? Lugo.Node[]
+---@field [integer] Lugo.Node
+---@field align_self? "start"|"center"|"end"|"stretch"
+---@field anchor? Lugo.Anchor
+---@field auto_focus? boolean
+---@field basis? Lugo.Size
+---@field bg? string
+---@field bold? boolean
+---@field border? Lugo.BorderStyle|boolean|Lugo.BorderSides
+---@field border_bg? string
+---@field border_bottom? boolean
+---@field border_color? string
+---@field border_fg? string
+---@field border_glyphs? Lugo.BorderGlyphs
+---@field border_left? boolean
+---@field border_right? boolean
+---@field border_sides? Lugo.BorderSides
+---@field border_style? Lugo.BorderStyle
+---@field border_top? boolean
+---@field bottom? Lugo.Size
+---@field direction? "row"|"column"
+---@field disabled? boolean # Default: false
+---@field dim? boolean
+---@field fg? string
+---@field focusable? boolean
+---@field grow? number # Default: 0
+---@field height? Lugo.Size
+---@field hidden? boolean # Default: false
+---@field hover_bg? string
+---@field hover_fg? string
+---@field italic? boolean
+---@field layer? "base"|"popup"|"dialog"|"toast"|"critical"
+---@field left? Lugo.Size
+---@field margin? number|number[]|Lugo.Insets
+---@field margin_bottom? number
+---@field margin_horizontal? number
+---@field margin_left? number
+---@field margin_right? number
+---@field margin_top? number
+---@field margin_vertical? number
+---@field margin_x? number
+---@field margin_y? number
+---@field max_height? Lugo.Size
+---@field max_width? Lugo.Size
+---@field min_height? Lugo.Size
+---@field min_width? Lugo.Size
+---@field nav? table<string, string>
+---@field nav_down? string
+---@field nav_left? string
+---@field nav_right? string
+---@field nav_up? string
+---@field on_blur? string
+---@field on_focus? string
+---@field on_hover? string
+---@field on_leave? string
+---@field on_mouse? string
+---@field padding? number|number[]|Lugo.Insets
+---@field padding_bottom? number
+---@field padding_horizontal? number
+---@field padding_left? number
+---@field padding_right? number
+---@field padding_top? number
+---@field padding_vertical? number
+---@field padding_x? number
+---@field padding_y? number
+---@field portal? boolean
+---@field position? "relative"|"absolute" # Default: "relative"
+---@field reverse? boolean
+---@field right? Lugo.Size
+---@field shrink? number
+---@field strikethrough? boolean
+---@field style? Lugo.Style|string
+---@field top? Lugo.Size
+---@field underline? boolean
+---@field underline_color? string
+---@field underline_style? Lugo.UnderlineStyle
+---@field url? string
+---@field width? Lugo.Size
+---@field z_index? number
+
+---@class Lugo.badge: Lugo.Node
+---@field severity? "neutral"|"info"|"success"|"warn"|"error"
+---@field text? string
+
+---@class Lugo.bar_chart: Lugo.Node
+---@field empty_text? string
+---@field labels? string[]
+---@field values? number[]
+
+---@class Lugo.box: Lugo.Node
+---@field arm_delay? integer
+---@field backdrop? "none"|"dim"|"fill"
+---@field close_on_backdrop? boolean
+---@field close_on_esc? boolean
+---@field flex_wrap? boolean # Default: false
+---@field guard_activation? boolean
+---@field keymap? table<string, string>
+---@field modal? boolean
+---@field on_backdrop_click? string
+---@field on_close? string
+---@field on_key? string
+
+---@class Lugo.button: Lugo.Node
+---@field bind? string
+---@field button_style? "plain"|"filled"|"chevrons"|"parens"
+---@field dialog_cancel? boolean
+---@field form_action? "submit"|"cancel"
+---@field keymap? table<string, string>
+---@field on_click? string
+---@field on_key? string
+---@field prefix? string
+---@field suffix? string
+---@field text? string
+
+---@class Lugo.checkbox: Lugo.Node
+---@field bind? string
+---@field checked? boolean
+---@field label? string
+---@field on_change? string
+---@field required? boolean
+
+---@class Lugo.column: Lugo.Node
+---@field align? "start"|"center"|"end"|"stretch"
+---@field flex_wrap? boolean # Default: false
+---@field gap? number
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around"
+---@field keymap? table<string, string>
+---@field on_key? string
+
+---@class Lugo.cursor: Lugo.Node
+---@field blink_speed? integer
+---@field char? string
+---@field cursor_style? Lugo.CursorStyle
+---@field mode? "blink"|"static"|"hidden"|"hide" # Default: "blink"
+
+---@class Lugo.divider: Lugo.Node
+---@field axis? "horizontal"|"vertical"
+---@field title? string
+
+---@class Lugo.filepicker: Lugo.Node
+---@field allowed_extensions? string[]
+---@field current_dir? string
+---@field dir_allowed? boolean
+---@field file_allowed? boolean
+---@field items? (string|Lugo.FileEntry)[]
+---@field on_change? string
+---@field on_navigate? string
+---@field on_select? string
+---@field selected? integer
+---@field show_hidden? boolean
+---@field show_permissions? boolean
+---@field show_size? boolean
+---@field source? string
+
+---@class Lugo.form: Lugo.Node
+---@field gap? number
+---@field on_cancel? string
+---@field on_submit? string
+
+---@class Lugo.grid: Lugo.Node
+---@field align? "start"|"center"|"end"|"stretch"
+---@field gap? number
+---@field grid_columns? Lugo.Size[]
+---@field grid_rows? Lugo.Size[]
+---@field keymap? table<string, string>
+---@field on_key? string
+
+---@class Lugo.help: Lugo.Node
+---@field full? boolean
+---@field keys? Lugo.Key[]
+---@field separator? string
+
+---@class Lugo.input: Lugo.Node
+---@field auto_height? boolean # Default: false
+---@field bind? string
+---@field char_limit? integer
+---@field cursor_blink_speed? integer
+---@field cursor_char? string
+---@field cursor_mode? "blink"|"static"|"hidden"|"hide" # Default: "blink"
+---@field cursor_style? Lugo.CursorStyle
+---@field echo? "normal"|"password"|"none"
+---@field echo_character? string
+---@field editor_spans? Lugo.EditorSpan[]
+---@field on_change? string
+---@field on_key? string
+---@field on_submit? string
+---@field placeholder? string
+---@field prompt? string
+---@field required? boolean
+---@field show_suggestions? boolean
+---@field suggestions? string[]
+---@field text? string
+---@field validation_error? string
+---@field validation_pattern? string
+---@field wrap? "none"|"char"|"word"
+
+---@class Lugo.list: Lugo.Node
+---@field always_filter? boolean
+---@field command_palette? boolean
+---@field empty_text? string
+---@field error_text? string
+---@field filterable? boolean
+---@field item_height? integer
+---@field items? (string|Lugo.ListItem)[]
+---@field keys? Lugo.Key[]
+---@field loading? boolean
+---@field on_change? string
+---@field on_highlight? string
+---@field on_select? string
+---@field page_size? integer
+---@field query? string
+---@field selected? integer
+---@field show_help? boolean
+---@field show_pagination? boolean
+---@field show_status? boolean
+---@field show_title? boolean
+---@field source? string
+---@field title? string
+
+---@class Lugo.overlay: Lugo.Node
+---@field arm_delay? integer
+---@field backdrop? "none"|"dim"|"fill"
+---@field close_on_backdrop? boolean
+---@field close_on_esc? boolean
+---@field guard_activation? boolean
+---@field keymap? table<string, string>
+---@field modal? boolean
+---@field on_backdrop_click? string
+---@field on_close? string
+---@field on_key? string
+
+---@class Lugo.paginator: Lugo.Node
+---@field active_dot? string
+---@field inactive_dot? string
+---@field mode? "numeric"|"dots" # Default: "numeric"
+---@field on_change? string
+---@field page? integer
+---@field per_page? integer
+---@field total? integer
+
+---@class Lugo.panel: Lugo.Node
+---@field arm_delay? integer
+---@field backdrop? "none"|"dim"|"fill"
+---@field close_on_backdrop? boolean
+---@field close_on_esc? boolean
+---@field guard_activation? boolean
+---@field keymap? table<string, string>
+---@field modal? boolean
+---@field on_backdrop_click? string
+---@field on_close? string
+---@field on_key? string
+---@field title? string
+---@field title_fg? string
+
+---@class Lugo.progress: Lugo.Node
+---@field animated? boolean
+---@field duration? integer
+---@field empty? string
+---@field fill? string
+---@field gradient? string[]
+---@field percent? number
+---@field percent_format? string
+---@field show_percentage? boolean
+
+---@class Lugo.radio_group: Lugo.Node
+---@field axis? "horizontal"|"vertical"
+---@field bind? string
+---@field on_change? string
+---@field options? (string|Lugo.Choice)[]
+---@field required? boolean
+---@field value? string
+
+---@class Lugo.row: Lugo.Node
+---@field align? "start"|"center"|"end"|"stretch"
+---@field flex_wrap? boolean # Default: false
+---@field gap? number
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around"
+---@field keymap? table<string, string>
+---@field on_key? string
+
+---@class Lugo.scroll: Lugo.Node
+---@field align? "start"|"center"|"end"|"stretch"
+---@field gap? number
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around"
+---@field keymap? table<string, string>
+---@field on_key? string
+---@field overflow_x? boolean # Default: false
+---@field scroll_x? integer
+---@field show_scrollbar? boolean|"auto" # Default: false
+---@field spatial_nav? boolean
+---@field sticky_bottom? boolean # Default: false
+
+---@class Lugo.select: Lugo.Node
+---@field bind? string
+---@field filterable? boolean
+---@field on_change? string
+---@field options? (string|Lugo.Choice)[]
+---@field placeholder? string
+---@field required? boolean
+---@field value? string
+
+---@class Lugo.slot
+---@field align? "start"|"center"|"end"|"stretch"
+---@field align_self? "start"|"center"|"end"|"stretch"
+---@field anchor? Lugo.Anchor
+---@field basis? Lugo.Size
+---@field bottom? Lugo.Size
+---@field grow? number # Default: 0
+---@field height? Lugo.Size
+---@field hidden? boolean # Default: false
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around"
+---@field layer? "base"|"popup"|"dialog"|"toast"|"critical"
+---@field left? Lugo.Size
+---@field margin? number|number[]|Lugo.Insets
+---@field margin_bottom? number
+---@field margin_horizontal? number
+---@field margin_left? number
+---@field margin_right? number
+---@field margin_top? number
+---@field margin_vertical? number
+---@field margin_x? number
+---@field margin_y? number
+---@field max_height? Lugo.Size
+---@field max_width? Lugo.Size
+---@field min_height? Lugo.Size
+---@field min_width? Lugo.Size
+---@field padding? number|number[]|Lugo.Insets
+---@field padding_bottom? number
+---@field padding_horizontal? number
+---@field padding_left? number
+---@field padding_right? number
+---@field padding_top? number
+---@field padding_vertical? number
+---@field padding_x? number
+---@field padding_y? number
+---@field portal? boolean
+---@field position? "relative"|"absolute" # Default: "relative"
+---@field right? Lugo.Size
+---@field shrink? number
+---@field top? Lugo.Size
+---@field width? Lugo.Size
+---@field z_index? number
+
+---@class Lugo.sparkline: Lugo.Node
+---@field empty_text? string
+---@field values? number[]
+
+---@class Lugo.spinner: Lugo.Node
+---@field frames? string[]
+---@field interval? integer
+---@field preset? string
+---@field running? boolean
+
+---@class Lugo.split: Lugo.Node
+---@field axis? "horizontal"|"vertical"
+---@field min_size? integer
+---@field ratio? number
+---@field split_size? integer
+
+---@class Lugo.stopwatch: Lugo.Node
+---@field format? "clock"|"duration"|"compact"
+---@field interval? integer
+---@field on_change? string
+---@field reset_key? string
+---@field running? boolean
+---@field subsecond? boolean
+
+---@class Lugo.switch: Lugo.Node
+---@field bind? string
+---@field checked? boolean
+---@field label? string
+---@field on_change? string
+---@field required? boolean
+
+---@class Lugo.tabs: Lugo.Node
+---@field active? string
+---@field axis? "horizontal"|"vertical"
+---@field bind? string
+---@field on_change? string
+
+---@class Lugo.table: Lugo.Node
+---@field columns? Lugo.ColumnSpec[]
+---@field empty_text? string
+---@field multi_select? boolean
+---@field on_change? string
+---@field on_select? string
+---@field rows? (string[]|Lugo.TableRow)[]
+---@field selected? integer
+---@field show_header? boolean
+---@field sort_column? integer
+---@field sort_desc? boolean
+---@field sortable? boolean
+---@field source? string
+---@field spatial_nav? boolean
+
+---@class Lugo.text: Lugo.Node
+---@field bind? string
+---@field copy_on_select? boolean # Default: false
+---@field field_error? string
+---@field form_summary? boolean
+---@field selectable? boolean
+---@field spans? Lugo.Span[]
+---@field text? string
+---@field wrap? "none"|"char"|"word"
+
+---@class Lugo.textarea: Lugo.Node
+---@field auto_height? boolean # Default: false
+---@field bind? string
+---@field char_limit? integer
+---@field cursor_blink_speed? integer
+---@field cursor_char? string
+---@field cursor_mode? "blink"|"static"|"hidden"|"hide" # Default: "blink"
+---@field cursor_style? Lugo.CursorStyle
+---@field editor_spans? Lugo.EditorSpan[]
+---@field line_numbers? boolean
+---@field on_change? string
+---@field on_key? string
+---@field on_submit? string
+---@field placeholder? string
+---@field prompt? string
+---@field required? boolean
+---@field submit_on_enter? boolean
+---@field text? string
+---@field validation_error? string
+---@field validation_pattern? string
+---@field wrap? "none"|"char"|"word"
+
+---@class Lugo.timer: Lugo.Node
+---@field duration? integer
+---@field format? "clock"|"duration"|"compact"
+---@field interval? integer
+---@field on_change? string
+---@field on_timeout? string
+---@field reset_key? string
+---@field running? boolean
+---@field subsecond? boolean
+
+---@class Lugo.toast: Lugo.Node
+---@field severity? "neutral"|"info"|"success"|"warn"|"error"
+---@field text? string
+---@field ttl? integer
+
+---@class Lugo.toast_host: Lugo.Node
+---@field gap? number
+
+---@class Lugo.tooltip: Lugo.Node
+---@field delay? integer
+---@field text? string
+---@field ttl? integer
+---@field wrap? "none"|"char"|"word"
+
+---@class Lugo.tree: Lugo.Node
+---@field branch_indent? integer
+---@field close_char? string
+---@field empty_text? string
+---@field filterable? boolean
+---@field items? (string|Lugo.TreeItem)[]
+---@field on_change? string
+---@field on_expand? string
+---@field on_select? string
+---@field open_char? string
+---@field query? string
+---@field selected? integer
+---@field show_icons? boolean
+---@field source? string
+---@field spatial_nav? boolean
+
+---@class Lugo.viewport: Lugo.Node
+---@field bind? string
+---@field collapse_context? boolean # Default: false
+---@field copy_on_select? boolean # Default: false
+---@field diff_mode? "auto"|"unified"|"side_by_side"
+---@field document? Lugo.Document
+---@field highlight_lines? number[]
+---@field highlights? Lugo.Highlight[]
+---@field language? string
+---@field on_change? string
+---@field scroll_x? integer
+---@field selectable? boolean
+---@field show_line_numbers? boolean
+---@field show_scrollbar? boolean|"auto" # Default: false
+---@field soft_wrap? boolean # Default: false
+---@field spatial_nav? boolean
+---@field sticky_bottom? boolean # Default: false
+---@field text? string
+
+---@class Lugo.virtual_list: Lugo.Node
+---@field count? integer
+---@field empty_text? string
+---@field estimate_height? integer
+---@field item_height? integer
+---@field item_version? integer
+---@field items? Lugo.Value[]
+---@field on_change? string
+---@field on_select? string
+---@field overscan? integer
+---@field render_item? fun(index: integer, width: integer, item: Lugo.Value): Lugo.Node
+---@field selected? integer
+---@field show_scrollbar? boolean|"auto" # Default: false
+---@field source? string
+---@field sticky_bottom? boolean # Default: false
+
+---@class Lugo.dialog: Lugo.panel
+---@field body? Lugo.Node
+---@field actions? Lugo.Node[]
+
+---@class Lugo.confirm_dialog: Lugo.panel
+---@field text? string
+---@field on_confirm? string
+---@field on_cancel? string
+
+---@class Lugo.command_palette: Lugo.panel
+---@field keys? Lugo.Key[]
+
+---@class Lugo.UI
+---@field apply_form_validation fun(id: string, ticket: string, messages: table<string, string>): boolean
+---@field badge fun(props: Lugo.badge): Lugo.badge
+---@field bar_chart fun(props: Lugo.bar_chart): Lugo.bar_chart
+---@field begin_form_validation fun(id: string): string
+---@field box fun(props: Lugo.box): Lugo.box
+---@field breakpoint fun(): "xs"|"sm"|"md"|"lg"|"xl"
+---@field button fun(props: Lugo.button): Lugo.button
+---@field checkbox fun(props: Lugo.checkbox): Lugo.checkbox
+---@field clipboard_get fun(): string
+---@field clipboard_set fun(text: string)
+---@field code_block fun(props: Lugo.viewport): Lugo.viewport
+---@field column fun(props: Lugo.column): Lugo.column
+---@field command_palette fun(props: Lugo.command_palette): Lugo.panel
+---@field confirm_dialog fun(props: Lugo.confirm_dialog): Lugo.panel
+---@field cursor fun(props: Lugo.cursor): Lugo.cursor
+---@field dialog fun(props: Lugo.dialog): Lugo.panel
+---@field diff_view fun(props: Lugo.viewport): Lugo.viewport
+---@field divider fun(props: Lugo.divider): Lugo.divider
+---@field editor_spans fun(id: string): Lugo.EditorSpan[]
+---@field enter_alt_screen fun()
+---@field exit_alt_screen fun()
+---@field filepicker fun(props: Lugo.filepicker): Lugo.filepicker
+---@field focus fun(id: string)
+---@field focus_direction fun(direction: "up"|"down"|"left"|"right"): string?
+---@field focus_next fun(): string?
+---@field focus_prev fun(): string?
+---@field focused fun(): string?
+---@field form fun(props: Lugo.form): Lugo.form
+---@field get fun(key: string): Lugo.Value
+---@field grid fun(props: Lugo.grid): Lugo.grid
+---@field help fun(props: Lugo.help): Lugo.help
+---@field input fun(props: Lugo.input): Lugo.input
+---@field is_at_bottom fun(id: string): boolean
+---@field key fun(binding: Lugo.Key): Lugo.Key
+---@field list fun(props: Lugo.list): Lugo.list
+---@field markdown_stream fun(source?: string): Lugo.MarkdownStream
+---@field memo fun(key: string, build: fun(): Lugo.Node): Lugo.Node
+---@field overlay fun(props: Lugo.overlay): Lugo.overlay
+---@field paginator fun(props: Lugo.paginator): Lugo.paginator
+---@field panel fun(props: Lugo.panel): Lugo.panel
+---@field parse_ansi fun(source: string): Lugo.Document
+---@field parse_markdown fun(source: string, options?: integer|Lugo.MarkdownOptions): Lugo.Document
+---@field patch fun(id_or_changes: string|table<string, Lugo.Patch>, props?: Lugo.Patch)
+---@field patch_all fun(changes: table<string, Lugo.Patch>)
+---@field pending_chord fun(): string
+---@field plain_text fun(document: Lugo.Document): string
+---@field progress fun(props: Lugo.progress): Lugo.progress
+---@field radio_group fun(props: Lugo.radio_group): Lugo.radio_group
+---@field replace fun(id: string, subtree: Lugo.Node)
+---@field row fun(props: Lugo.row): Lugo.row
+---@field scoped_id fun(scope: string, key: string): string
+---@field scroll fun(props: Lugo.scroll): Lugo.scroll
+---@field scroll_to fun(id: string, x_or_y: integer, y?: integer)
+---@field scroll_to_bottom fun(id: string)
+---@field scroll_to_index fun(id: string, index: integer)
+---@field select fun(props: Lugo.select): Lugo.select
+---@field set fun(key: string, value: Lugo.Value)
+---@field slot fun(name: string, layout?: Lugo.slot): Lugo.Node
+---@field sparkline fun(props: Lugo.sparkline): Lugo.sparkline
+---@field spinner fun(props: Lugo.spinner): Lugo.spinner
+---@field split fun(props: Lugo.split): Lugo.split
+---@field stopwatch fun(props: Lugo.stopwatch): Lugo.stopwatch
+---@field styled_document fun(lines: Lugo.Line[]): Lugo.Document
+---@field switch fun(props: Lugo.switch): Lugo.switch
+---@field table fun(props: Lugo.table): Lugo.table
+---@field tabs fun(props: Lugo.tabs): Lugo.tabs
+---@field text fun(props: Lugo.text): Lugo.text
+---@field textarea fun(props: Lugo.textarea): Lugo.textarea
+---@field textinput fun(props: Lugo.input): Lugo.input
+---@field timer fun(props: Lugo.timer): Lugo.timer
+---@field toast fun(props: Lugo.toast): Lugo.toast
+---@field toast_host fun(props: Lugo.toast_host): Lugo.toast_host
+---@field tooltip fun(props: Lugo.tooltip): Lugo.tooltip
+---@field tree fun(props: Lugo.tree): Lugo.tree
+---@field viewport fun(props: Lugo.viewport): Lugo.viewport
+---@field viewport_size fun(): integer, integer
+---@field virtual_list fun(props: Lugo.virtual_list): Lugo.virtual_list
+local ui = {}
+
+---@class Lugo.Host
+---@field dispatch fun(action: string, payload?: Lugo.Value, options?: boolean|Lugo.DispatchOptions)
+host = {}
+
+return ui
