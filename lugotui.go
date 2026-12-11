@@ -268,6 +268,8 @@ var (
 	Split            = tui.Split
 	Divider          = tui.Divider
 	Badge            = tui.Badge
+	Sparkline        = tui.Sparkline
+	BarChart         = tui.BarChart
 	Form             = tui.Form
 	FormSubmit       = tui.FormSubmit
 	FormCancel       = tui.FormCancel

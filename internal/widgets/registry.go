@@ -175,6 +175,9 @@ var defaultRegistry = func() *Registry {
 		case "badge":
 			def.Measure = measureBadge
 			def.Paint = paintBadge
+		case "sparkline", "bar_chart":
+			def.Measure = measureChart
+			def.Paint = paintChart
 		case "input", "textarea":
 			def.InitialValue = editorInitialValue
 			def.SingleLine = kind == "input"

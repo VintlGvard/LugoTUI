@@ -321,6 +321,10 @@ Focus the divider with Tab or a primary click, then resize with Left/Right or Up
 
 `Divider("Overview")` / `ui.divider {title="Overview"}` draws a horizontal rule with an optional title; `.Axis("vertical")` / `axis="vertical"` turns it upright. The rule remains visible when the title cannot fit. `Badge("Offline", "warn")` / `ui.badge {text="Offline", severity="warn"}` uses the theme's semantic foreground unless an explicit style overrides it. `neutral`, `info`, `success`, `warn` and `error` have distinct marks (`-`, `i`, `+`, `!`, `x`), including in monochrome and at one cell wide. Neither component takes focus by default.
 
+### Sparkline and BarChart
+
+`Sparkline(-2, 0, 4)` / `ui.sparkline {values={-2, 0, 4}}` shows the most recent samples that fit the width. Heights are scaled to the full series; a nonzero constant is a level mark and all zeroes are dots. `BarChart(-2, 0, 4).Labels("Loss", "Flat", "Gain")` / `ui.bar_chart {values={-2, 0, 4}, labels={"Loss", "Flat", "Gain"}}` draws a single series in source order. A zero axis is `|`, with negative bars extending left (`-`) and positive bars right (`+`), even without color. Empty data displays `No data` or `empty_text`. Widths and labels are clipped in terminal cells. Both accept up to 4,096 finite numbers; non-finite samples are rejected before a view or patch commits. Use `.Values(...)` or patch `values` to update the series.
+
 ### Form
 
 ```go

@@ -5,6 +5,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | Type | Category | Focusable by default | Requires ID | Properties | Events |
 | --- | --- | --- | --- | --- | --- |
 | `badge` | primitive | false | false | text, severity |  |
+| `bar_chart` | primitive | false | false | values, labels, empty_text |  |
 | `box` | container | false | false | border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, focusable, keymap, on_key, flex_wrap | on_close, on_backdrop_click |
 | `button` | primitive | true | true | text, bind, button_style, prefix, suffix, on_click, keymap, on_key, form_action | on_click, on_key |
 | `checkbox` | primitive | true | true | label, bind, checked, on_change, required | on_change |
@@ -26,6 +27,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `row` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
 | `select` | composite | true | true | bind, options, value, placeholder, filterable, on_change, required | on_change |
+| `sparkline` | primitive | false | false | values, empty_text |  |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
 | `split` | container | true | true | axis, ratio, split_size, min_size |  |
 | `stopwatch` | primitive | true | true | running, interval, subsecond, format, reset_key, on_change | on_change |

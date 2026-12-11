@@ -94,6 +94,7 @@ type ComponentSchema struct {
 
 var componentSchemaList = []ComponentSchema{
 	{Type: "badge", Category: "primitive", Props: []string{"text", "severity"}},
+	{Type: "bar_chart", Category: "primitive", Props: []string{"values", "labels", "empty_text"}},
 	{Type: "box", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "focusable", "keymap", "on_key", "flex_wrap"}},
 	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key", "form_action"}},
 	{Type: "checkbox", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change", "required"}},
@@ -115,6 +116,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
 	{Type: "select", Category: "composite", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"bind", "options", "value", "placeholder", "filterable", "on_change", "required"}},
+	{Type: "sparkline", Category: "primitive", Props: []string{"values", "empty_text"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "split", Category: "container", Focusable: true, RequiresID: true, Props: []string{"axis", "ratio", "split_size", "min_size"}},
 	{Type: "stopwatch", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"running", "interval", "subsecond", "format", "reset_key", "on_change"}},
@@ -269,6 +271,14 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "options":
 		if _, err := ParseChoiceOptions(v); err != nil {
+			return err
+		}
+	case "values":
+		if err := validateChartValues(v); err != nil {
+			return err
+		}
+	case "labels":
+		if err := validateChartLabels(v); err != nil {
 			return err
 		}
 	case "active", "value", "label", "on_highlight", "on_expand", "empty_text", "error_text", "text", "title", "bind", "source", "on_submit", "on_cancel", "on_change", "on_select", "on_click", "on_close", "on_backdrop_click", "on_focus", "on_blur", "on_key", "on_mouse", "on_hover", "on_leave", "fg", "bg", "hover_fg", "hover_bg", "underline_color", "url", "wrap", "nav_up", "nav_down", "nav_left", "nav_right", "border_style", "border_fg", "border_bg", "border_color", "title_fg", "cursor_prefix", "button_style", "prefix", "suffix", "selected_fg", "selected_bg", "backdrop", "current_dir", "path":
