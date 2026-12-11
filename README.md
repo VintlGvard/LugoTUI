@@ -5,30 +5,26 @@
 [![GitHub Release](https://img.shields.io/github/v/release/VintlGvard/LugoTUI)](https://github.com/VintlGvard/LugoTUI/releases/latest)
 [![CI](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml/badge.svg)](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml)
 
-**Declarative, High-Performance TUI Engine for Go with Pure-Go DSL, instant Lua Live Hot-Reload, and built-in AI Agent IPC.**
-
-Build modern terminal interfaces in **100% Pure Go** (`QuickViewFunc`, fluent View Builder DSL) or separate layouts into `.lua` with file-backed live hot-reload polling every 150ms. Zero CGO, single static binary.
+LugoTUI is a declarative terminal UI library for Go 1.24+. Build a view in Pure Go, write it in Lua, or mount native Go widgets in a Lua view. The library and CLI build without CGO.
 
 ![LugoTUI Demo](docs/assets/demo.gif)
 
 ---
 
-## Why LugoTUI?
+## What comes with it
 
-* 🚀 **Pure Go or Lua:** Write 100% type-safe Go with inline closures (`OnClickDo`, `OnChangeText`, `KeyDo`), or use Lua for instant visual iteration without recompiling.
-* 🔥 **150ms Live Hot-Reload:** Edit `.lua` layouts on the fly; state, cursor position, and keyboard focus are preserved across reloads.
-* ⚡ **Cell diffing:** The double-buffered renderer sends changed cells to the terminal. See [benchmarks](docs/benchmarks.md) for headless measurements and their limits.
-* 📐 **Flexbox & 2D Spatial Nav:** Native Flexbox (`row`, `column`, `grow`, `shrink`, `gap`, `padding`), 2D arrow-key navigation, and modal focus traps.
-* 🎨 **Canvas & Custom Borders:** Draw arbitrary widgets with `Custom(func(c Canvas))`, rounded/double/thick borders, and custom button styles.
-* 🧩 **Rich Native Widgets:** Out-of-the-box `table`, `tree`, filterable `list`, `viewport`, `input`, `textarea`, `modal`, `filepicker`, and 12 `spinner` presets with mouse and Vim support.
-* 🤖 **AI Agent-Ready (IPC Socket):** Inspect snapshots, trigger actions, and drain queued events over local JSON Lines IPC.
-* 🛡️ **Transactions & isolation:** Actions stage framework-owned changes. Go callbacks can still perform irreversible external I/O. Use the optional Linux `bubblewrap` sandbox for untrusted scripts.
+- Flex and grid layout, anchored popups, stacked dialogs with focus restoration, and configurable key chords.
+- A multiline composer, virtual lists, draggable splits, Markdown streaming, code blocks and unified diffs. Draw custom Go widgets with `Canvas`.
+- Transactional model and view updates. File-backed Lua reloads keep the last valid app on failure and migrate compatible widget state on success.
+- Deterministic keyboard, mouse and clock tests with `tuitest.Pilot`. Opt-in DevTools and local JSON Lines IPC for inspection and automation.
 
 ---
 
 ## Quickstart
 
-### 1. 100% Pure Go (`QuickViewFunc`)
+### 1. Go library
+
+`@latest` installs the published release. Examples and development features documented here follow this checkout; build from source to try them before they are published.
 
 ```sh
 go get github.com/VintlGvard/LugoTUI@latest
@@ -50,11 +46,11 @@ func main() {
 				lugo.Textf("Filter: %s | Polls: %d", rt.String("query"), rt.Int("polls")).Bold(true).FG("cyan"),
 				lugo.Input("query").Placeholder("Filter services..."),
 				lugo.Row(
-					lugo.Button("Refresh").Chevrons().OnClickDo(func() { rt.AddInt("polls", 1) }),
+					lugo.Button("Refresh").Chevrons().OnClickErr(func() error { return rt.AddInt("polls", 1) }),
 					lugo.Button("Quit").Plain().OnClickErr(rt.Quit),
 				).Gap(1),
-			).Border("rounded").BorderFG("cyan").Grow(1).Padding(1).Gap(1),
-		).Padding(1).KeyErr("ctrl+q", rt.Quit)
+			).BorderStyle("rounded").BorderFG("cyan").Grow(1).Padding(1).Gap(1),
+		).Padding(1)
 	}, nil, lugo.WithState("polls", 1))
 	if err != nil {
 		log.Fatal(err)
@@ -62,9 +58,9 @@ func main() {
 }
 ```
 
-### 2. Hybrid Go + Lua Live Hot-Reload
+### 2. Lua view with Go actions
 
-Define UI in `app.lua` and edit it live without stopping your Go process:
+Save the retained view as `app.lua`. The file-backed runner polls every 150 ms by default; a reload can take more than one poll.
 
 ```lua
 local ui = require('ui')
@@ -111,30 +107,42 @@ Use `ui.slot("name", layout)` and `WithSlot("name", builder)` when the Lua layou
 
 Use `WithLuaRoot(dir)` or `--lua-root dir` to load local Lua modules. Hot reload tracks nested imports and keeps the last working app if a change fails. See [multi-file Lua applications](docs/lua-apps.md).
 
+For a view derived from state, use Go `WithViewFunc` or Lua `render(state)` instead of imperative tree patches. See the [v0.4.1 → v0.5.0 migration guide](docs/migrate-0.5.0.md) for both versions of the same example.
+
 ### 3. Standalone CLI
 
-Run Lua applications without writing Go:
+The CLI runs Lua apps that don't depend on Go callbacks or slots. Save a separate `standalone.lua` (the `app.lua` above needs the `greet` handler in its Go host):
+
+```lua
+local ui = require("ui")
+return {view = ui.text {id = "hello", text = "Hello from Lua"}}
+```
 
 ```sh
 go install github.com/VintlGvard/LugoTUI/cmd/lugotui@latest
 
-lugotui --app app.lua          # Run UI
-lugotui --app app.lua --check  # Headless validation
+lugotui --app standalone.lua          # Run UI
+lugotui --app standalone.lua --check  # Headless validation
+lugotui --app standalone.lua --snapshot
 ```
 
-Or download pre-built binaries from [Releases](https://github.com/VintlGvard/LugoTUI/releases/latest). See [CLI Installation Guide](docs/install.md).
+See [installation and CLI usage](docs/install.md) for release binaries, source builds and platform notes. The Lua runtime does not expose arbitrary filesystem, network or process APIs, but it is not a process isolation boundary. Use the [Linux sandbox](docs/sandbox.md) for untrusted scripts.
 
 ---
 
-## Documentation
+## Examples and reference
 
-* 🧩 **[Widgets & Lua Reference](docs/widgets.md)** — Layout rules, widget properties, and keybindings.
-* 🤝 **[Architecture & Concurrency](docs/architecture.md)** — Goroutine ownership, task workers, and engine internals.
-* 📊 **[Performance & Benchmarks](docs/benchmarks.md)** — Latency numbers, memory allocation stats, and reproduction steps.
-* 🤖 **[Agent IPC Socket Protocol](docs/socket-protocol.md)** — JSON Lines API (`snapshot`, `apply`, `events`).
-* 🔒 **[Linux Sandbox](docs/sandbox.md)** — Bubblewrap containerization for untrusted UI scripts.
-* 💻 **[CLI Installation](docs/install.md)** — Binary archives, checksums, and environment configuration.
-* 🧠 **[Developer & Agent Skill](skills/lugotui/SKILL.md)** — Complete Pure-Go and Go+Lua guide for developers and AI coding agents.
+Try [Harbor Log](examples/reference/README.md), the same watch desk in Pure Go and multi-file Lua with a Go slot:
+
+```sh
+go run ./examples/reference
+go run ./examples/reference -hybrid
+```
+
+- [More runnable examples](examples/README.md) and [widgets, layout and input](docs/widgets.md)
+- [Component schema](docs/component-schema.md), [JSON Schema](docs/component-schema.json), [LuaLS setup](docs/lua-apps.md#lua-language-server) and [Go/Lua parity](docs/go-lua-parity.md)
+- [Architecture, transactions and ownership](docs/architecture.md) and [benchmark measurements](docs/benchmarks.md)
+- [DevTools](docs/dev-tools.md), [IPC v1](docs/socket-protocol.md) and the [LugoTUI skill for coding agents](skills/lugotui/SKILL.md)
 
 ---
 

@@ -1,5 +1,28 @@
 # Performance & Benchmarks
 
+## v0.5.0 development checkpoint
+
+These are checkpoint measurements from [W7-01–06](../W7_PROGRESS.md#производительность), not the final v0.5.0 gate. W0 is the baseline fixture commit `9dc3118`, W6 is `1a7d659`, and W7 is `fddc9dd` with DevTools off. Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, pinned to CPU 4, five alternating runs with `-benchtime=250ms` per fixture. Values are median time/op, bytes/op and allocations/op. The simulation screen does not measure terminal throughput.
+
+| Fixture | W0 | W6 | W7 |
+| --- | ---: | ---: | ---: |
+| Unchanged render diff | 195.63 µs / 160 / 7 | 251.94 µs / 1,040 / 20 | 248.23 µs / 1,040 / 20 |
+| Viewport, 5,000 lines | 66.621 ms / 27,480,832 / 5,005 | 125.88 µs / 368 / 4 | 124.83 µs / 368 / 4 |
+| VirtualList, 50,000 variable-height rows, warm | — | 146.82 µs / 368 / 4 | 144.73 µs / 368 / 4 |
+| Sparse patch, 4,000 leaves (no draw) | 12.479 ms / 5,395,600 / 24,159 | 1.180 ms / 482,061 / 64 | 1.188 ms / 482,057 / 64 |
+
+In the separate 80×24, 97-node DevTools fixture, default mode and an enabled but closed inspector both measured 352 B/op and 2 allocs/op (68.10 and 68.06 µs/op). Debug IPC alone measured 416 B/op and 3 allocs/op (87.99 µs/op). Do not compare the default render fixture against a measured overlay as if both did the same work.
+
+```sh
+go test ./tui -run '^$' -bench '^Benchmark(InitLoad|RenderDiffPass|Viewport5000|VirtualList50000)$' -cpu 1 -benchmem -benchtime=250ms
+go test ./tui -run '^$' -bench '^BenchmarkFoundation$/^4000$/^sparse-patch$' -cpu 1 -benchmem -benchtime=250ms
+go test ./internal/runtime -run '^$' -bench '^BenchmarkDevToolsFrame$' -cpu 1 -benchmem -benchtime=250ms
+```
+
+For a comparison, use the same scene, toolchain, affinity and flags on each revision; alternate the revisions across trials. Report p95 separately from `ns/op`. W7's maximum sparse-patch p95 in this series was 1.968 ms, but W6 reached 3.534 ms against a 3 ms target. W7's maximum Linux PTY idle RSS was 16,364 KiB with THP `always`, just 20 KiB below the 16 MiB budget; earlier series exceeded it. Neither budget is closed by this sample. Reactive Lua still retains model and VM rollback snapshots. The full comparison, soak and native platform runs remain separate gates.
+
+## v0.4.1 comparison
+
 In ten interleaved Linux PTY launches per version, median idle RSS for the same file-backed Lua scene was 13,624 KiB on v0.4.0 and 13,522 KiB on the v0.4.1 candidate. The earlier single-sample increase did not reproduce. The cached textarea benchmark returned to zero allocations, and p95 message latency in the matched 60-second Linux PTY/Unix IPC test was 0.580 ms on v0.4.0 and 0.532 ms on the candidate. These are Linux measurements, not cross-platform latency or FPS guarantees.
 
 The historical measurements below compared `v0.3.3`, `v0.4.0`, and the former hardening tree before restoration of the published `Node.Cache`. They were taken on Linux amd64 (Intel Core i5-12450H, Go `1.27.4-X:nodwarf5`).

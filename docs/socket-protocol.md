@@ -1,30 +1,30 @@
 # Agent IPC Socket Protocol
 
-LugoTUI provides an optional Unix Domain Socket interface using a **JSON Lines** protocol, designed for programmatic UI inspection, external test automation, and bi-directional integration with AI agents.
+LugoTUI exposes an opt-in local JSON Lines connection for semantic snapshots, actions and host events. It is not a terminal input stream, a remote administration API or a sandbox.
 
 ---
 
 ## 1. Connection & Transport Security
 
-- **Socket Creation:** Configured via `--socket /path/to/socket.sock` in the CLI or `Options.SocketPath` in Go. On Windows, Named Pipes (`\\.\pipe\...`) are supported in addition to `AF_UNIX` socket paths.
+- **Socket creation:** Configure `--socket /path/to/private-dir/app.sock`, `WithSocket(path)` or `Options.SocketPath`. On Windows, named pipes (`\\.\pipe\...`) are supported in addition to `AF_UNIX` paths. No transport is created for `--check` or `--snapshot`; sandbox rejects `--socket`.
 - **Filesystem & Pipe Permissions:** On Unix, the socket is created with strict file permissions **`0600`** (read/write only by the creating user) and existing socket paths are not overwritten. On Windows, Named Pipes enforce an owner-only DACL for the current user and `PIPE_REJECT_REMOTE_CLIENTS`.
 - **Connection Limits:** Supports up to **4 concurrent connections**; additional connections receive `{"ok":false,"code":"busy","error":"agent connection limit reached"}` before closing.
 - **Timeouts & Keep-Alive:** Persistent connections use a 30-second idle read deadline between frames. Once a frame is in progress, 2 seconds is the deadline between reads, not a fixed total frame deadline. Reply writes have their own 2-second deadline.
 - **Thread Safety:** Runtime message processing remains strictly serialized on the runtime owner goroutine.
 - **Lifecycle:** The managed runner automatically closes all active client connections and unlinks the socket file on shutdown.
 - **Low-level Embedding:** Embedders can decode JSON Lines and feed requests to `Runtime.AgentReply(data []byte) []byte` on the owner loop, outside an active action. To change the tree inside an action, use the staged `Patch` and `Replace` methods instead of `ApplyJSON`.
-- **Security Notice:** The socket provides no network authentication. Do not expose this socket to untrusted local users or bridge it over unauthenticated networks. While `snapshot` excludes internal model values, it is not a general secret-redaction mechanism.
+- **Trust boundary:** A socket client can dispatch allowed actions, write retained tree properties and destructively drain events. Use a private local endpoint and trusted clients only. There is no application-level authentication; do not proxy it to a network. Keep secrets out of IDs, action names, payloads and errors. A semantic snapshot is not a general secret-redaction mechanism.
 
 ---
 
 ## 2. Protocol Wire Format
 
-Messages are exchanged as single-line JSON objects terminated with a newline (`\n`). Maximum line length is **1 MiB** (excluding the line delimiter).
+Send one JSON object on one line, terminated by `\n`. The maximum request line length is **1 MiB** excluding the delimiter. Multi-line examples below are formatted for reading; serialize them to one line before sending.
 
 ### Request Methods
 
 #### 1. Snapshot (`snapshot`)
-Inspect a flat semantic node list, focus, bounds, and protocol version. The current beta uses the exact case-sensitive field names shown below.
+Inspect a flat semantic node list, focus, bounds and protocol version. The field names below are case-sensitive.
 ```json
 {"method":"snapshot"}
 ```
@@ -36,7 +36,7 @@ Response payload includes:
 - `Focus`: ID of the focused node.
 - `Nodes`: Flat preorder list, including unnamed nodes. Each entry has `ID`, `Type`, `Bounds` (`X`, `Y`, `W`, `H`), `Visible`, `Enabled`, `Focusable`, and `Children` (child IDs, or `null` for a leaf). Unnamed IDs can be empty; this is not a complete reconstructable widget tree.
 
-The snapshot does not include widget text, arbitrary properties, or the internal model. `--snapshot` prints this snapshot object directly; the socket wraps it in `{"ok":true,"result":...}`. Do not expect lowercase `revision`, `focus`, or a `tree` field in the snapshot.
+The snapshot does not include widget text, arbitrary properties, or the internal model. Do not use bounds as current geometry when `LayoutValid` is false. `--snapshot` prints the object directly; the socket wraps it in `{"ok":true,"result":...}`. Do not expect lowercase `revision`, `focus`, or a `tree` field.
 
 #### 2. Apply Mutations (`apply`)
 Stage transactional updates against a specific tree revision:
@@ -59,10 +59,10 @@ Supported operations in the packet:
 - `"op": "patch"`: Updates specified properties of node `id`.
 - `"op": "replace"`: Replaces the entire subtree at node `id` with a new node definition in `tree`, for example `{"op":"replace","id":"answer","tree":{"type":"text","id":"answer","props":{"text":"Hello"}}}`. Node definitions use lowercase `type`, `id`, `props`, and optional `children`; they are not snapshot `Nodes` entries.
 
-Reactive Go `ViewFunc` mode rejects `apply`. A rejected packet does not change focus or the tree. Clients should always send an explicit `revision`, even when it is zero. For v1 compatibility an omitted or `null` revision decodes as zero; it is not a wildcard on later revisions.
+The packet accepts at most 256 operations and cannot declare Go slots. Reactive Go `ViewFunc` and Lua `render(state)` reject `apply`; use a named action that updates the model instead. A rejected packet does not change focus or the tree. Always send the explicit `revision` from a snapshot. For v1 compatibility an omitted or `null` revision decodes as zero, not as a wildcard. On `revision_conflict`, fetch a new snapshot and reevaluate the intended change before retrying.
 
 #### 3. Dispatch Message (`message`)
-Trigger a named Lua action with an optional payload dictionary:
+Trigger a registered Go or Lua action through the same command guard as app actions. The payload field is `payload`, not `event`:
 ```json
 {
   "method": "message",
@@ -71,7 +71,7 @@ Trigger a named Lua action with an optional payload dictionary:
 }
 ```
 
-The socket does not provide a program lifecycle or quit command. Use the runner's reserved keys or the host `Program` API to stop the session.
+Successful `apply` and `message` replies include a lowercase `result.revision`; it is not the snapshot shape. The socket has no built-in quit, keypress or raw runtime execution command. Use the managed runner's reserved keys or the host `Program` API for lifecycle and use `tuitest.Pilot` for native-widget input tests in Go.
 
 #### 4. Drain Host Events (`events`)
 Retrieve queued events emitted by Lua via `host.dispatch`:

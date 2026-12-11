@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Lua `api_version` and IPC `protocol_version` stay at `1`. Keep existing retained apps, or adopt reactive rendering incrementally. Use keyed literals for public structs with new fields. See the [v0.4.1 → v0.5.0 guide](docs/migrate-0.5.0.md).
+
+### Added
+- Add flex wrapping, grid, responsive sizing, portals and anchored overlays. Modal stacks restore focus and expose close reasons, backdrop gestures and activation guards.
+- Add a multiline composer, grapheme-aligned editor spans, virtual lists, richer collections, choice controls, draggable splits, tabs, forms, dialogs, toast stacks, tooltips and a command palette.
+- Render styled documents, safe ANSI text, CommonMark/GFM streams, code blocks and unified diffs in viewports.
+- Add key chords, mouse and window focus events, optional system clipboard adapters and terminal handoff with `Exec` and `Suspend`. Extend custom painting via optional Canvas interfaces without changing `Canvas`.
+- Add `Runtime.Batch`, reactive subtree `Memo`, Lua `render(state)` and post-commit watchers, Go slots, declarative Lua appearance and opt-in confined Lua modules.
+- Add the deterministic `tuitest.Pilot`, Harbor Log in Pure Go and hybrid modes, and generated JSON Schema and LuaLS references alongside the component catalog.
+- Add opt-in local DevTools and separate read-only `inspect_metrics` on trusted local IPC sockets. Neither is enabled by default.
+
+### Changed
+- File-backed Lua reload tracks imported modules, validates a candidate before swapping, and keeps the last valid app on failure.
+- Retained sparse edits can validate path-copied branches; layout and viewport projections reuse bounded caches. See the [checkpoint benchmarks](docs/benchmarks.md) for measured workloads and open budgets.
+
+### Fixed
+- Report schema validation paths and Lua callsites when known without echoing unknown property spellings or values. Keep masked editor values out of selection copies and error diagnostics.
+- Discard stale asynchronous clipboard results on a focus, modal or runtime change. Restore input and terminal modes after a child exits, including error paths.
+
 ## [0.4.1] - 2026-12-03
 
 ### Fixed

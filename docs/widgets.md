@@ -1,8 +1,19 @@
 # Widgets, Pure-Go DSL & Lua Contract
 
-See the [generated component catalog](component-schema.md) for canonical widget kinds, properties and events.
+Use this guide for widget behavior and the [component catalog](component-schema.md) for exact kinds, properties and events. See [Go/Lua parity](go-lua-parity.md) before moving a widget between languages.
 
-This document provides a complete reference for the LugoTUI declarative widget system, the Pure-Go View Builder DSL, the Lua application contract, lifecycle rules, Flexbox layout properties, and interaction behaviors.
+### Component schema and generated references
+
+`internal/core` holds the canonical component metadata. It generates the [Markdown catalog](component-schema.md), [JSON Schema](component-schema.json) and [LuaLS annotations](lugotui.d.lua). JSON Schema describes canonical JSON node authoring, not the IPC request envelope, Go callbacks or Lua-only values. It does not capture every legacy form or cross-field check; the runtime remains authoritative. `Dialog` and other convenience constructors may emit a different canonical kind than their constructor name.
+
+When metadata or Lua signatures change, regenerate and review the artifacts together:
+
+```sh
+go test ./internal/core -run '^TestComponentSchemaReference$' -update-schema-reference
+go test ./internal/script/lua -run '^TestLuaLSReference$' -update-luals
+```
+
+Normal `go test` checks drift and parity between the schema, registry, Lua constructors and runtime validation. The annotations are an editor library, not a module to load from Lua; see [LuaLS setup](lua-apps.md#lua-language-server).
 
 ---
 
@@ -19,7 +30,7 @@ LugoTUI provides a type-safe, fluent Go API (`github.com/VintlGvard/LugoTUI` or 
   - `Panel(title string, children ...*Node) *Node` — Styled container with title, border, and padding.
   - `Scroll(children ...*Node) *Node` — Scrollable container.
   - `Overlay(children ...*Node) *Node` — Floating container placed above standard layout flow.
-  - `Modal(id, title string, children ...*Node) *Node` — Modal dialog (`modal: true`, `border: true`) that traps focus and auto-closes on `Escape`.
+  - `Modal(id, title string, children ...*Node) *Node` — Modal panel with focus trapping and a default Escape close request. For a body and footer use `Dialog`.
   - `Spacer() *Node` — Flex space consumer (`Box().Grow(1)`).
 - **Primitives & Indicators**:
   - `Text(text string) *Node` — Static or bound text display.
@@ -156,13 +167,15 @@ func view(rt *tui.Runtime) *tui.Node {
 ### Custom Canvas API (`Canvas`)
 Widgets created with `Custom(paintFn)` or nodes with `.OnPaint(paintFn)` receive a `Canvas` interface with local coordinates `(0, 0)` at content top-left:
 - `c.Width() int`, `c.Height() int`, `c.Bounds() Rect`
-- `c.SetCell(x, y int, r rune, st ...Style)` writes one cell. Use `Print` for wide or combining graphemes.
-- `c.Print(x, y int, text string, st ...Style)`
-- `c.Printf(x, y int, st Style, format string, args ...any)`
-- `c.Fill(r Rect, ch rune, st ...Style)`
-- `c.LineH(x, y, w int, ch rune, st ...Style)`
-- `c.LineV(x, y, h int, ch rune, st ...Style)`
+- `c.SetCell(x, y int, r rune, st ...tcell.Style)` writes one cell. Use `Print` for wide or combining graphemes.
+- `c.Print(x, y int, text string, st ...tcell.Style)`
+- `c.Printf(x, y int, st tcell.Style, format string, args ...any)`
+- `c.Fill(r Rect, ch rune, st ...tcell.Style)`
+- `c.LineH(x, y, w int, ch rune, st ...tcell.Style)`
+- `c.LineV(x, y, h int, ch rune, st ...tcell.Style)`
 - `c.IsFocused() bool`
+
+`tui.Style` is the neutral style value used elsewhere; it is not `tcell.Style`. Check for `CursorCanvas`, `ClusterCanvas` or `BlendCanvas` with type assertions before using those extensions. Do not require new methods on existing `Canvas` implementations or store a canvas past the paint callback.
 
 ---
 
@@ -187,11 +200,13 @@ The embedded module is loaded via `local ui = require('ui')`.
 - If `view` is a function, it runs **once** when `Load` or `Reload` reaches view construction (including attempts that later fail validation).
 - A table is also accepted directly as `view`.
 - `ui.set` does **not** re-invoke `view`; changing model data alone does not rebuild node properties or child hierarchies.
-- `ui.memo(key, fn)` runs `fn` on every call and returns its node table. The key must be a string of 1–128 bytes. The result goes through normal Lua node conversion with sandbox limits, and mounting it still requires normal validation. There is no subtree cache in retained Lua mode.
+- `ui.memo(key, fn)` runs `fn` on every call in retained mode and returns its node table. The key must be a string of 1–128 bytes; the result is still validated. There is no retained Lua subtree cache.
+
+Use `render = function(state) ... end` **instead of** `view` for a reactive app. Render reads a detached model snapshot and must not perform host mutations. Change the model with `ui.set` in an action or watcher; `ui.patch` and `ui.replace` are for retained views only. In a reactive render, `ui.memo` uses the [same successful-render cache as Go](#memoizing-a-subtree-in-a-go-viewfunc). For examples and execution budgets see [Lua applications](lua-apps.md#reactive-views).
 
 ### Explicit Update Paths
 
-To update the interface, use one of three explicit paths:
+In a retained view, use one of three explicit update paths:
 
 1. **`bind` / `source`:**
    - `bind`: displays model strings and synchronizes editor values bidirectionally.
@@ -241,13 +256,13 @@ return {
 - `ui.replace(id, tree)`: Stage subtree replacement for the node with identifier `id`.
 - `ui.get(key)`: Read a value from the explicit model.
 - `ui.set(key, value)`: Write a value to the explicit model.
-- `ui.focus(id)`: Request keyboard focus for node `id`.
+- `ui.focus(id)`: Stage a request for keyboard focus, validated against the final tree and active scope.
 - `ui.focused()`: Return the ID of the currently focused node, or `nil`.
 - `ui.focus_direction(dir)`: Move focus in direction `'up'`, `'down'`, `'left'`, or `'right'` using explicit and spatial navigation. Returns target ID or `nil`.
 - `ui.focus_next()`: Advance focus forward in document order (equivalent to Tab). Returns target ID or `nil`.
 - `ui.focus_prev()`: Retreat focus backward in document order (equivalent to Shift+Tab). Returns target ID or `nil`.
 - `host.dispatch(action, payload)`: Queue a host event to Go; no external side effects during candidate initialization.
-- `ui.clipboard_set(text)` / `ui.clipboard_get()`: In an action, read back a staged clipboard value before commit. Only the final staged write is sent to the backend after commit. Initialization cannot write the clipboard. A post-commit backend error does not undo the committed UI update.
+- `ui.clipboard_set(text)` / `ui.clipboard_get()`: An action can read back its staged value. Only the final staged write reaches the configured backend, after commit. Initialization cannot access the host clipboard; `render` cannot perform clipboard I/O. A post-commit backend error does not undo the committed UI update. See [clipboard capability and trust](terminal.md#clipboard).
 
 ### Action Transactions & Reload Semantics
 
@@ -272,10 +287,10 @@ LugoTUI implements a subset of Flexbox optimized for terminal cell grids:
   - `align_self`: override container alignment for individual items (`'start'`, `'center'`, `'end'`, `'stretch'`).
 - **Spacing:** Uniform `padding`, `margin`, `gap` (in terminal cells).
 - **Positioning:** `position = 'absolute'`, with offsets (`top`, `bottom`, `left`, `right`) and `z_index` stacking.
-- **Sizing model:** Border-box sizing. Flex-wrap is not supported.
+- **Sizing model:** Border-box sizing. [Flex wrapping](#grid-and-wrapping-flex-containers) is an opt-in container setting (`flex_wrap = true`), independent of text `wrap`.
 - **Text wrapping:** `wrap = 'none'` disables word wrapping (soft-wrap by default).
 - **Rich text styling:** `spans = {{ text = '...', fg = 'red', bold = true }}` supplies rich text spans.
-- **Modals:** `modal = true` traps focus within the container; pressing `Escape` hides the modal.
+- **Modals:** `modal = true` traps focus within the active scope. Escape requests a close by default; see [focus and close semantics](#5-interaction-focus--navigation-standards).
 
 ---
 
@@ -339,7 +354,7 @@ Mount `ToastHost(Toast("saved-42", "Settings saved", "success").TTL(2500))` insi
 
 ### CommandPalette
 
-`CommandPalette("commands", NewKeyBinding([]string{"Ctrl+S"}, "save", "Save changes").WithCategory("File"))` uses the same `KeyBinding` values as `HelpFromBindings`. With no explicit bindings, it reads the runtime key registry, including `SetKeyBindingEnabled` updates. Lua uses `ui.command_palette {id="commands", keys={ui.key {keys={"Ctrl+S"}, action="save", help="Save changes", category="File"}}}` and the same default to registered bindings when `keys` is omitted. Use `.Title(...)` / `title` for a custom heading. The first 256 bindings are considered; duplicate action names take the first binding. An explicit `keys` list supplies metadata only; it does not create global shortcuts.
+`CommandPalette("commands", NewKeyBinding([]string{"Ctrl+S"}, "save", "Save changes").WithCategory("File"))` uses the same `KeyBinding` values as `HelpFromBindings`. With no explicit bindings, it reads the runtime key registry, including `SetKeyBindingEnabled` updates. Lua uses `ui.command_palette {id="commands", keys={ui.key {keys={"Ctrl+S"}, action="save", help="Save changes", category="File"}}}` and the same default to registered bindings when the palette's `keys` prop is omitted. A descriptor may omit its shortcut list in a palette. `help` is the label; `enabled = false` disables that entry. Use `.Title(...)` / `title` for a custom heading. The first 256 bindings are considered; duplicate action names take the first binding. An explicit `keys` list supplies metadata only; it does not create global shortcuts.
 
 The palette is a Dialog with an AlwaysFilter Rich List. Type or paste to search labels, actions, groups and shortcuts. Arrow keys skip disabled entries; Enter or mouse activates an available action using the normal widget command pipeline. Actions can close the palette or leave it open. Escape dismisses it even with a nonempty query and restores the preceding focus. The list retains its query unless the app resets it. Go/Lua actions and an explicitly enabled host fallback determine availability; ordinary command guards still apply at dispatch.
 
@@ -428,7 +443,7 @@ Selection and the clipboard use the same logical graphemes as wrapping, preservi
 
 #### Markdown
 
-`tui.ParseMarkdown(source, tui.MarkdownOptions{Width: 60, Theme: theme})` and `ui.parse_markdown(source, 60)` return styled documents for `RichView` / `ui.viewport`. The width is optional and fits tables to the available content columns when possible; the viewport handles ordinary soft wrapping. In Go, pass the desired theme to color fenced code. Lua uses the default syntax palette.
+`tui.ParseMarkdown(source, tui.MarkdownOptions{Width: 60, Theme: theme})` and `ui.parse_markdown(source, 60)` return styled documents for `RichView` / `ui.viewport`. The width is optional and fits tables to the available content columns when possible; the viewport handles ordinary soft wrapping. In Lua, pass `{width = 60, theme = theme}` instead of the width alone to use a custom syntax palette for fenced code.
 
 The renderer supports CommonMark and GFM tables, task lists, strikethrough, and autolinks. Fences share CodeBlock's syntax highlighter and control-sequence filtering. Raw HTML is not rendered; images become `[image: alt text]` and are never fetched. Links use the same HTTP(S)-only policy as `ParseANSI`. Input and styled output are limited to 1 MiB, nesting to 32 levels, and tables to 32 columns and 1,024 body rows.
 
@@ -613,7 +628,7 @@ ui.tree {
 - **`ui.textarea`:** Multi-line text editor with `line_numbers`, full grapheme navigation, and multiline editing.
 
 ### Keybindings & Help
-- **`ui.help`:** Interactive help overlay displaying configured key bindings: `keys = { ui.key { keys = { 'x' }, help = 'Example', action = 'example' } }`. Supports expanded help (`full = true`, toggled with `?`). Disabled bindings do not execute.
+- **`ui.help`:** Interactive help overlay displaying configured key bindings: `keys = { ui.key { keys = { 'x' }, help = 'Example', action = 'example' } }`. Each help entry needs 1–32 key names. Supports expanded help (`full = true`, toggled with `?`). Entries with `enabled = false` do not execute.
 
 ### Filesystem Controls
 - **`ui.filepicker`:** Renders host-supplied filesystem entries passed via `items` or `source`. Displays human-readable file sizes (`show_size`) and permission bits (`show_permissions`). Directory navigation triggers `on_navigate`; Lua code receives no direct filesystem access.
@@ -623,6 +638,9 @@ ui.tree {
 ## 5. Interaction, Focus & Navigation Standards
 
 - **ID stability:** Stateful widgets require stable `id` properties across reloads.
+- **Overlay priority:** Promoted overlays (`portal`, `layer`, or an anchor) paint above the regular tree, ordered by layer (`base` < `popup` < `dialog` < `toast` < `critical`), then `z_index`, then stable traversal order. Promotion keeps the logical parent. A stock popup or tooltip owned by a dialog stays with that dialog's layer when it would otherwise be below it. Hit testing follows the stack from front to back; passive tooltips pass through. Assign a confirmation to `critical` when it must appear above notifications.
+- **Top modal:** The frontmost visible modal establishes the active focus scope. Tab/Shift+Tab, directional navigation and keymaps stay in it; covered content does not receive the modal's input. When the top scope closes, restore the previously focused eligible widget in the underlying scope, falling back to an eligible target there if needed. A stale focus ID is not enough to restore an unmounted or disabled widget.
+- **Close requests:** Unconsumed Escape with `close_on_esc` enabled requests closure of the active modal only. `OnClose` / `on_close` receives `{ id, reason }`, not an automatic hide after the callback; the action decides visibility. Retained modals without a close action can hide themselves. In reactive views provide a close action that updates the model. Failed close actions keep committed visibility and focus.
 - **Backdrop gestures:** `CloseOnBackdrop(true)` / `close_on_backdrop = true` requests closure with `reason = "backdrop"`. The press and release must both be outside the visible clip of the same top modal; its border is inside. Overlays above the modal still receive their own clicks. `OnBackdropClick` / `on_backdrop_click` runs even without automatic closing; if both callbacks are configured, it runs before `on_close` in the same transaction. Both receive `{ id, reason }` and share the close latch with Escape.
 - **Approval dialogs:** `GuardActivation(true)` / `guard_activation = true` prevents Enter, Space and paste (including Ctrl+V) until the modal has been painted and 150 ms have passed since opening. `ArmDelay(ms)` / `arm_delay` overrides the delay; a positive delay enables the guard on its own. Tab and Escape are not suppressed. A custom renderer must call `Runtime.Draw` to satisfy the paint condition.
 - **Widget focus lifecycle:** `OnBlur` / `on_blur` runs before `OnFocus` / `on_focus`, as separate actions with `OriginFocus` and `{ id, focus }` (`focus` is the currently focused ID). Notifications follow the committed owner event; redraw, a rolled-back focus change and terminal focus loss don't emit widget notifications. When the old widget is hidden, removed or replaced by a different type, blur uses its pre-commit handler. A callback can change focus; feedback is capped at eight transitions per event and reported as an error.
@@ -650,10 +668,9 @@ ui.tree {
 - **Hierarchical Key Event Bubbling:**
   - When a keystroke is not consumed by the focused widget, it bubbles upward through ancestor containers (`Node` -> `Parent` -> `Grandparent` -> `Root/Modal`).
   - Keymaps attached to parent containers (`Column(...).KeyDo("ctrl+s", fn)` or `ui.column{ keymap = { ... } }`) catch unhandled hotkeys from their children.
-- **Default Keybindings:**
+- **Managed runner defaults:**
   - `Tab` / `Shift+Tab`: Move focus forward / backward.
-  - `Ctrl+P`: Command palette.
-  - `F2`: Scratchpad toggle.
   - `F5`: Manual reload trigger.
-  - `Ctrl+Q` / `Ctrl+C`: Quit application.
+  - `Ctrl+Q` / `Ctrl+C`: Quit application. Use `AppReservedKeys()` to leave Ctrl+C to the app.
+  - No global palette or scratchpad shortcut is installed. Register app actions explicitly with `WithKeyBindings` or a scoped keymap. `WithLeader("F3", time.Second)` and a binding for `"F3 r"` are used in [Harbor Log](../examples/reference/view.go); `PendingChord()` / `ui.pending_chord()` reports the prefix while waiting.
   - Mouse: Click to focus/select, wheel scroll, drag selection (requires terminal mouse reporting).

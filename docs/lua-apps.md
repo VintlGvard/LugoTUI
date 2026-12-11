@@ -60,7 +60,7 @@ A watch error is reported as `action committed; watch: ...`: the original commit
 
 Use `render = function(state) return ... end` **instead of** `view` to opt in. `state` is a detached snapshot of the draft model and includes preceding writes in the current transaction. Use `ui.set` in an action or a watcher to change it. Host mutations, clipboard I/O and dispatch are unavailable from `render`; ordinary Lua computations and detached table edits are allowed. A failed render rolls back Lua globals/upvalues and staged changes with the transaction. An invalid resize retains the last valid view and lays it out at the new size. Only a render that read the viewport (`ui.viewport_size()` or `ui.breakpoint()`) runs again for resize. Draw never calls `render`.
 
-The initial and subsequent Lua calls have an interruptible 50 ms execution deadline. Import dependencies in the entry/module initialization, outside `render`. Only previously loaded imports may be used inside it. Trusted native builders must still return promptly. Retained `view` accepts patches and replacements as before; reactive views change structure through the model, not `ui.patch` or `ui.replace`.
+The first and subsequent calls to `render` have an interruptible 50 ms execution deadline. Import dependencies in the entry/module initialization, outside `render`. Only previously loaded imports may be used inside it. Trusted native builders must still return promptly. Retained `view` accepts patches and replacements as before; reactive views change structure through the model, not `ui.patch` or `ui.replace`.
 
 Within `render`, `ui.memo("key", function() return node end)` uses the same successful-render cache as Go. A hit does not call the builder or reconvert its subtree; change a key to reflect changes to values captured by the builder. Keep widget IDs stable to preserve widget state and focus. Place a memo result at most once in the returned tree and configure it inside its builder. Outside a reactive render, `ui.memo` remains a validated, uncached builder call.
 
@@ -70,7 +70,16 @@ See the [Go and Lua parity table](go-lua-parity.md) for constructor aliases and 
 
 ## Lua Language Server
 
-Add [lugotui.d.lua](lugotui.d.lua) to your workspace library, and select the Lua 5.1 runtime in your editor. The file describes the sandbox's `require("ui")` module and `host` global; it is not a runtime module. Annotate your returned application with `---@type Lugo.ReactiveApp` or `---@type Lugo.RetainedApp` if you want checking of the application and callback fields.
+Copy [lugotui.d.lua](lugotui.d.lua) from the LugoTUI version you build against into a library directory for your editor. For example, put it in `../lugotui-types/` relative to your Lua project, and add this `.luarc.json` in the project:
+
+```json
+{
+  "runtime.version": "Lua 5.1",
+  "workspace.library": ["../lugotui-types"]
+}
+```
+
+The annotation file describes `require("ui")` and `host`; it is not a runtime module or a directory to pass to `--lua-root`. Annotate an app table with `---@type Lugo.ReactiveApp` or `---@type Lugo.RetainedApp` for checking of application and callback fields. From the Lua project, run `lua-language-server --check=. --checklevel=Warning` (verified with LuaLS 3.19.2). Also run the app's `--check` or Go host's headless check: a type check does not validate the mounted tree or runtime policy.
 
 Regenerate after changing component metadata or Lua signatures:
 
@@ -82,4 +91,4 @@ The normal Go test suite (including CI) checks the generated file byte-for-byte,
 
 ## Runnable example
 
-From the repository root, run `go run ./examples/reactive` for a multi-file Lua app with a Go editor slot and `go run ./examples/reactive -go` for the same scene in Pure Go. Type a draft, press Tab and Enter to save; resize the terminal to exercise the reactive viewport. In Lua mode edit `examples/reactive/scene/appearance.lua` to change the theme or named heading style without losing the draft. `-check` validates either variant without a terminal.
+From the repository root, run `go run ./examples/reactive` for a multi-file Lua app with a Go editor slot and `go run ./examples/reactive -go` for the same scene in Pure Go. Type a draft, press Tab and Enter to save; resize the terminal to exercise the reactive viewport. In Lua mode edit `examples/reactive/scene/appearance.lua` to change the theme or named heading style without losing the draft. `-check` validates either variant without a terminal. For an embedded Lua filesystem that needs no checkout at runtime, see [Harbor Log](../examples/reference/README.md).

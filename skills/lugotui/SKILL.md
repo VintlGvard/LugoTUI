@@ -1,238 +1,64 @@
 ---
 name: lugotui
-description: Build, inspect, test, and debug Pure Go and Go+Lua TUI applications with LugoTUI (v0.4.0+). Covers the Go DSL (`github.com/VintlGvard/LugoTUI`), Lua UI declaration, Flexbox widgets, grapheme-safe state binding, 2D spatial/directional navigation, widget keymaps, background tasks, live reload, CLI/sandbox flags, and JSON Lines IPC socket control.
+description: Build, test, debug or migrate LugoTUI terminal apps in Pure Go or Go and Lua. Use for the LugoTUI DSL, require("ui"), slots, reactive rendering, composer, modal focus, key chords, rich views, tuitest.Pilot, DevTools, local JSON Lines IPC or the Linux Lua sandbox.
 ---
 
-# LugoTUI Development & Agent Control Skill (v0.4.0)
+# LugoTUI v0.5.0
 
-Build terminal user interfaces in **Pure Go** (`github.com/VintlGvard/LugoTUI`, Go 1.24+) or **Go + Embedded Lua** (`require("ui")`) with deterministic Flexbox layout, grapheme-safe editing, background task orchestration, panic-safe terminal recovery, and JSON Lines IPC.
+Check the consumer's module version before suggesting APIs. This guide describes v0.5.0; follow the pinned revision's source and `--help` on an older app. Lua `api_version` and IPC `protocol_version` remain `1`. See the [v0.4.1 migration guide](../../docs/migrate-0.5.0.md) for runnable old and new code.
 
-## When to Activate
-- Creating or editing LugoTUI applications in Pure Go (`lugotui` / `tui`) or Lua (`app.lua`).
-- Configuring `Program` options, `Middleware`, Go actions (`WithAction`, `WithHandlers`), `OnEvent`, custom `Canvas` widgets, or themes.
-- Debugging layout, focus isolation, modal `z_index` mouse blocking, keymap/editor conflicts, Lua rollbacks, or Unicode/emoji text editing.
-- Running `lugotui` CLI checks (`--check`, `--snapshot`, `--sandbox`) or automating a live TUI over `--socket` JSON Lines IPC.
+## Choose the view model
 
----
+| View model | Use | Change the view |
+| --- | --- | --- |
+| Retained Go | `lugotui.QuickView` or `WithView(root)` | Model bindings and `rt.Patch` / `rt.Replace`. |
+| Reactive Go | `lugotui.QuickViewFunc` or `WithViewFunc(fn)` | Derive a new tree from model values. Do not patch or replace it. |
+| Retained Lua | `WithAppFile`, `RunApp` or CLI `--app`; return `view` | A table or one-time factory, with bindings and `ui.patch` / `ui.replace` in actions. |
+| Reactive Lua | Same host; return `render = function(state) ... end` **instead of** `view` | Write the model with `ui.set` in actions; render reads a detached draft snapshot. |
+| Hybrid | `WithSlot("workspace", builder)` and `ui.slot("workspace", {...})` | Go and Lua share one tree and one runtime. The slot factory runs on mount, not every model change. |
 
-## 1. Execution Models & Entry Points
+Use a managed `Program` for terminal and lifecycle control. For headless Go embedding use `tui.Load`, `LoadView` or `LoadViewFunc`; the embedder owns input, drawing, task delivery and closing. Go source contracts are in [`tui/`](../../tui/) and the [root facade](../../lugotui.go). For Lua, read the [schema](../../docs/component-schema.md), [LuaLS annotations](../../docs/lugotui.d.lua) and [Go/Lua parity](../../docs/go-lua-parity.md) before inventing a property or constructor. The annotations are for the editor, not `require`.
 
-### Model A: Pure Go (`github.com/VintlGvard/LugoTUI`)
-Import `lugotui "github.com/VintlGvard/LugoTUI"` (or `tui "github.com/VintlGvard/LugoTUI/tui"`):
+## Use the existing widgets
 
-```go
-package main
+- Give widgets stable explicit IDs when targeting them, testing focus or preserving state on resize and reload. Do not depend on the generated IDs of internal widget pieces.
+- Use `Dialog` and `ConfirmDialog` for nested overlays; the top visible modal owns focus and the backdrop. Use a close action to update model-driven visibility. The confirmation guard needs a paint and elapsed time before activation. Use `Select` for an anchored choice and `Tooltip` for a passive hint; do not hand-roll draw or mouse hit regions for these.
+- For a composer choose `Textarea(...).SubmitOnEnter(true)` / `submit_on_enter = true`. `Ctrl+J` adds a hard newline if the terminal cannot report modified Enter. Keep ordinary typing and terminal paste usable; add app shortcuts deliberately. `AppReservedKeys()` lets Ctrl+C reach the editor; the default managed runner reserves it for quit. A command palette does not install a global shortcut by itself.
+- Use `RichView` (Lua `ui.viewport{document=...}`), `MarkdownStream`, `CodeBlock` and `DiffView` for rich content. Start with `VirtualList` for a large passive list; its bounded row cache can rebuild on resize or eviction. Go `Canvas` extensions are optional interfaces, not new required methods.
 
-import (
-	"log"
+[Harbor Log](../../examples/reference/README.md) combines these widgets, key chords and a terminal handoff. The [widget guide](../../docs/widgets.md) describes overlay priority, focus restoration, close reasons and scroll. Use [terminal fallbacks](../../docs/terminal.md) for keyboards without modified Enter, monochrome and mouse/clipboard limits.
 
-	lugotui "github.com/VintlGvard/LugoTUI"
-)
+## Keep work on the right side of a commit
 
-func main() {
-	err := lugotui.QuickViewFunc(
-		func(rt *lugotui.Runtime) *lugotui.Node {
-			name := rt.String("name", "world")
-			return lugotui.Panel("Hello",
-				lugotui.Input("name", "Your name...").Width(30),
-				lugotui.Textf("Hi, %s!", name),
-				lugotui.Button("Quit", "quit"),
-			).Padding(1).Gap(1)
-		},
-		map[string]lugotui.ActionHandler{
-			"quit": func(rt *lugotui.Runtime, _ any) error {
-				return rt.Quit()
-			},
-		},
-		lugotui.WithInitialData(map[string]any{"name": "Lugo"}),
-	)
-	if err != nil {
-		log.Fatal(err)
-	}
-}
+1. Use `Runtime` only on its owner goroutine, even for reads. Do not keep it or Lua VM values in goroutines. Pass detached inputs to worker functions. Outside the owner, submit through `Program`; inside callbacks, use the current `Runtime` or `Post*`, never a blocking `Program` call. Views, slot builders and paint callbacks must be read-only.
+2. Actions already stage framework-owned state. Use `rt.Batch` for groups of owner writes outside an action. Focus/scroll intents validate against the final tree. Failed actions suppress staged host events, effects and clipboard writes, but cannot undo Go closure changes or external I/O. Use `StageEffect` for work that must start after commit; `StartTask` launches immediately. A Lua `watch` callback runs in its own post-commit transaction, so a watcher failure does not undo the original change.
+3. Keep interactive `Exec` / `Suspend`, system clipboard and files in trusted Go. Queue handoff from an owner callback or call `Program.ExecContext` from a worker, as Harbor Log does. Give Lua only the capabilities it needs; `ui.clipboard_get` can read the configured adapter in actions and `ui.clipboard_set` stages a write. Default OSC 52 reads the last local write, not the system clipboard.
+4. In a reactive view, memoize an expensive subtree only if its inputs are stable. Change the `Memo` / `ui.memo` key when captured values change; configure the node inside the builder and mount it once. Keys are not widget IDs. Only mounted entries from the last successful render survive; reload starts with an empty memo cache. Retained Lua's `ui.memo` does not cache.
+
+For file-backed Lua use `WithLuaRoot` or `--lua-root` to allow confined imports, `WithLuaFS` for a trusted Go filesystem. Load new imports during initialization; hot reload watches the dependency graph and preserves the last valid app. Without that explicit filesystem, only `require("ui")` is supported. The in-process VM is not a security boundary. Use the stock static CLI with [Linux `--sandbox`](../../docs/sandbox.md) for untrusted scripts, without a socket, DevTools, module filesystem or Go hooks.
+
+## Verify before claiming success
+
+```sh
+lugotui --app app.lua --check
+lugotui --app app.lua --snapshot
+go run ./examples/reference -hybrid -check
+go test ./examples/reference
 ```
 
-Key entry points on `lugotui`:
-- `QuickViewFunc(fn ViewFunc, handlers map[string]ActionHandler, opts ...Option) error`
-- `QuickView(root *Node, handlers map[string]ActionHandler, opts ...Option) error`
-- `QuickRun(luaSource string, handlers map[string]ActionHandler, opts ...Option) error`
-- `RunApp(appFile string, opts ...Option) error`
-- `RunSource(luaSource string, opts ...Option) error`
-- `NewProgram(opts ...Option) *Program` (`p.Run() error`)
+`--check` loads, lays out and paints one headless frame. `--snapshot` prints semantic JSON, not the terminal content. For interactive tests, drive `tuitest.Pilot` with keyboard, paste, clicks, resize and `Advance`; assert text, focus, bounds and clipping. Use `WithProgramFactory` to run the same options as the app alongside the harness options. Synchronize worker completion separately from the virtual clock. A green headless test or cross-build does not replace a native terminal handoff/restore test. Review the [architecture and test contracts](../../docs/architecture.md#deterministic-tests).
 
-### Program Options (`Option`)
-- **View / Source**: `WithViewFunc(fn)`, `WithView(root)`, `WithAppFile(path)`, `WithSource(luaSource)`
-- **Initial State**: `WithInitialData(map[string]any)`, `WithState(key, val)`
-- **Actions, Events & Hooks**:
-  - `WithAction(name, handler)` / `WithHandlers(map[string]ActionHandler)` — register Go actions (and auto-wire host dispatch). `WithHandlers` snapshots the caller map so later mutations do not affect the program.
-  - `WithOnEvent(func(*Runtime, HostEvent) error)` — chained cleanly with other `WithOnEvent` / `WithHandlers` options regardless of option order; invoked **only after** action state commits.
-  - `WithMiddleware(mw ...EventMiddleware)` — composes cleanly alongside `WithAction` / `WithHandlers` (`GoActions` are preserved alongside `Middlewares`).
-  - `WithInputFilter(InputFilter)`, `WithStateObserver(obs ...StateObserver)`, `WithOnReady(func(*Runtime))`
-- **Terminal & Rendering**: `WithTheme(Theme)`, `WithAltScreen(bool)`, `WithInline(height int)`, `WithMouse(bool)`, `WithPaste(bool)`, `WithFPS(fps int)`, `WithClipboard(Clipboard)`, `WithRenderer(Renderer)`, `WithRendererFunc(...)`, `WithScreen(tcell.Screen)`, `WithReservedKeys(ReservedKeys)`, `WithoutPanicRecovery()`
-- **Tooling / Automation**: `WithSocket(path)`, `WithCheck()`, `WithSnapshot()`, `WithSandbox()`
+When editing component metadata or Lua bindings, regenerate the catalog/JSON Schema and LuaLS from [the documented commands](../../docs/widgets.md#component-schema-and-generated-references), then run the drift and parity tests. Do not hand-edit generated files. When authoring Lua, [configure LuaLS](../../docs/lua-apps.md#lua-language-server) and run a runtime check too.
 
-Default theme: `lugotui.DefaultTheme()` (returns `lugotui.Theme`).
+## Inspect a running app safely
 
-### Runtime Stability Invariants (v0.2.3)
-- **Panic recovery**: enabled by default; panics inside `Program.Run()` restore the terminal cleanly and return an error wrapping `lugotui.ErrPanicRecovered`.
-- **Dynamic idle tick & diff skip**: when `NeedsTick() == false`, the idle ticker stops to avoid spinning CPU; redraw skips `screen.Show()` when neither the cell buffer nor cursor state changed, and updates cursor state before `screen.Show()`.
+- For visual geometry and focus, start with `--dev-tools` or `WithDevTools()`, then F12. Use `--dev-tools-key` if needed. It is local and does not enable the socket. Model values are not shown by default; do not opt secrets into the model allowlist or use them as node IDs.
+- For agent automation, use a private local `--socket` / `WithSocket(path)` endpoint and the [v1 wire contract](../../docs/socket-protocol.md). Send one JSON object per line. Socket clients are trusted: `message` can invoke app actions, `apply` can mutate retained trees, and `events` drains the only queue (if Go `OnEvent` does not consume it). Do not forward the socket over a network.
 
----
-
-## 2. Declarative Go DSL & Widget Constructors
-
-All constructors below are exported by both `lugotui` and `tui`:
-
-### Containers & Control Flow
-- `NewNode(kind string, children ...*Node) *Node`
-- `Column(children ...*Node) *Node`, `Row(children ...*Node) *Node`, `Box(children ...*Node) *Node`
-- `Overlay(children ...*Node) *Node`, `Spacer() *Node`
-- `Panel(title string, children ...*Node) *Node` (sets border + title)
-- `Scroll(children ...*Node) *Node`
-- `Modal(id, title string, children ...*Node) *Node`
-- `If(cond bool, node *Node) *Node`, `IfElse(cond bool, thenNode, elseNode *Node) *Node`
-- `Map[T any](items []T, fn func(index int, item T) *Node) []*Node`
-
-### Standard Widgets
-- `Text(text string) *Node`, `Textf(format string, args ...any) *Node`
-- `Button(label string, onClick ...string) *Node` (`text` defaults to `label` when absent)
-- `Input(bindKey string, placeholder ...string) *Node`
-- `Textarea(bindKey string, placeholder ...string) *Node`
-- `List(items ...string) *Node`
-- `Table(columns []TableColumn, rows [][]string) *Node` (`TableColumn{Title string, Width int, Align string}`)
-- `Tree(items ...TreeItem) *Node` (`TreeItem{ID string, Text string, Expanded bool, Children []TreeItem}`)
-- `Viewport(text string, highlights ...HighlightSpan) *Node` (`HighlightSpan{Start int, End int}`)
-- `Filepicker(entries ...FileEntry) *Node` (`FileEntry{Text string, Name string, Path string, IsDir bool, Size any, Permissions string}`)
-- `Spinner(preset ...string) *Node`, `Progress(percent float64) *Node`
-- `Paginator(page, perPage, total int) *Node`
-- `Timer(durationMs int, onTimeout ...string) *Node`, `Stopwatch() *Node`
-- `Help(bindings ...HelpBinding) *Node` (`HelpBinding{Keys []string, Description string, Action string, Disabled bool}`)
-- `Cursor() *Node`
-
-### Custom Drawing Widget (`Canvas`)
-Use `Custom(paintFn func(c Canvas)) *Node`:
-```go
-lugotui.Custom(func(c lugotui.Canvas) {
-    b := c.Bounds()
-    c.Fill(b, ' ')
-    c.Printf(b.X+1, b.Y, tcell.StyleDefault.Bold(true), "W:%d H:%d Focused:%v", b.W, b.H, c.IsFocused())
-}).Focusable(true).Size(40, 8)
+```jsonl
+{"method":"snapshot"}
+{"method":"message","action":"record","payload":{"text":"local example"}}
+{"method":"inspect_metrics"}
 ```
-Exact `Canvas` methods:
-- `Bounds() Rect`
-- `SetCell(x, y int, r rune, st ...tcell.Style)`
-- `Print(x, y int, text string, st ...tcell.Style)`
-- `Printf(x, y int, st tcell.Style, format string, args ...any)`
-- `Fill(r Rect, ch rune, st ...tcell.Style)`
-- `LineH(x, y, w int, ch rune, st ...tcell.Style)`
-- `LineV(x, y, h int, ch rune, st ...tcell.Style)`
-- `IsFocused() bool`
 
-For direct low-level keyboard handling on a custom node, chain `.OnRawKey(func(e *tcell.EventKey) bool)`.
-
----
-
-## 3. Chainable `*Node` Methods (Verified API)
-
-- **Identity, Binding & Composition**:
-  - `.SetID(id)`, `.Prop(key, val)`, `.PropsMap(map[string]any)`, `.Add(children...)`
-  - `.When(cond bool, fn func(*Node))` *(mutates conditionally only when `cond` is true)*
-  - `.Bind(key)`, `.Source(key)`
-- **Dimensions & Positioning**:
-  - `.Width(w)`, `.Height(h)`, `.Size(w, h)`, `.MinWidth(w)`, `.MaxWidth(w)`, `.MinHeight(h)`, `.MaxHeight(h)`
-  - `.Grow(g)` / `.Flex(g)`, `.Shrink(s)`, `.Padding(p)`, `.Margin(m)`, `.Gap(g)`
-  - `.Absolute(left, top)`, `.Top(v)`, `.Right(v)`, `.Bottom(v)`, `.Left(v)`, `.Inset(top, right, bottom, left)`
-- **Text, Borders & Colors**:
-  - `.Text(s)`, `.Textf(format, args...)`, `.Title(s)`, `.Placeholder(s)`
-  - `.FG(color)`, `.BG(color)`, `.Color(fg, bg)`, `.Bold(bool)`, `.Gradient(startColor, endColor)`
-  - `.Align(s)`, `.Justify(s)`, `.Wrap(bool)`, `.WrapMode(mode)`
-  - `.Border(v...)`, `.BorderStyle(s)`, `.BorderFG(c)`, `.BorderBG(c)`, `.BorderColor(fg, bg...)`, `.TitleFG(c)`
-  - `.BorderGlyphs(bg)` with presets: `BorderSingle`, `BorderRounded`, `BorderDouble`, `BorderThick`, `BorderASCII`
-  - `.ButtonStyle(s)`, `.Plain()`, `.Filled()`, `.Chevrons()`, `.Parens()`, `.Prefix(p)`, `.Suffix(s)`
-  - `.CursorPrefix(cp)`, `.SelectedFG(c)`, `.SelectedBG(c)`, `.SelectedBold(v...)`
-- **Behavior, State & Navigation**:
-  - `.Hidden(bool)`, `.Disabled(bool)`, `.Focusable(v...)`
-  - `.Modal(bool)`, `.Backdrop(mode)`, `.CloseOnEsc(bool)`, `.ZIndex(z)`
-  - `.Echo(mode)`, `.Masked(bool)`, `.CharLimit(n)` / `.MaxLength(n)`, `.ValidationPattern(regex)`
-  - `.Filterable(bool)`, `.MultiSelect(bool)`, `.ItemHeight(h)`
-  - `.ShowIcons(bool)`, `.ShowHidden(bool)`, `.CurrentDir(dir)`
-  - `.Items(items...)`, `.Selected(idx)`, `.Running(bool)`, `.Percent(p)`, `.ShowPercentage(bool)`
-  - `.ShowHeader(bool)`, `.ShowLineNumbers(bool)`, `.SoftWrap(bool)`, `.Mode(m)`, `.Preset(p)`, `.Duration(ms)`, `.Interval(ms)`
-  - `.Page(page, perPage, total int)`
-  - `.NavUp(id)`, `.NavDown(id)`, `.NavLeft(id)`, `.NavRight(id)`, `.Nav(up, down, left, right)`
-- **Events & Keymaps**:
-  - Action names: `.OnClick(action)`, `.OnChange(action)`, `.OnSubmit(action)`, `.OnSelect(action)`, `.OnNavigate(action)`, `.OnTimeout(action)`, `.OnKey(action)`
-  - Typed Go callbacks: `.OnClickDo(func())`, `.OnClickErr(func() error)`, `.OnChangeText(func(string))`, `.OnChangeTextErr(func(string) error)`, `.OnSubmitText(func(string))`, `.OnSubmitTextErr(func(string) error)`, `.OnSelectItem(func(int, any))`, `.OnSelectItemErr(func(int, any) error)`, `.OnTimeoutDo(func())` *(plus dynamic `...Func(any)` variants)*
-  - Keymaps: `.Key(k, action)`, `.KeyDo(k, func())`, `.KeyErr(k, func() error)`, `.KeyFunc(k, fn)`, `.Keymap(map[string]string)`
-
-*(Note: `*Node` does **not** have `.Italic()`, `.Underline()`, or `.PageSize()`; use `.Page(page, perPage, total)` for paginators.)*
-
----
-
-## 4. Input, Layout, Focus & Unicode Rules (v0.2.3)
-
-- **Editor key capture**: Active focused `input`, `textarea`, and active collection filter editing (`/`) consume typing and editing keys *before* global or ancestor `keymap` / `help` bindings. Typed runes like `'q'` or `'?'` no longer fall through to global hotkeys while editing.
-- **Grapheme-cluster correctness**: Text measurement (`TextWidth`), wrapping, truncation, `input`/`textarea` cursor movement, selection, and `char_limit` all count **Unicode grapheme clusters** via `uniseg` (so Cyrillic and multi-codepoint emoji stay intact).
-- **Modal focus isolation & Z-order mouse blocking**:
-  - Open modals trap keyboard focus traversal inside the modal scope.
-  - Sibling overlays with higher `z_index` block mouse clicks and scroll wheel pass-through to lower layers (such as underlying `scroll` containers).
-- **Read-only Draw & styled wrapping**: `Draw` does not mutate layout tree nodes (e.g., `scroll` computes bounds without mutating node props), and wrapped lines preserve spans cleanly by `[StartByte, EndByte)` byte offsets.
-
----
-
-## 5. Embedded Lua Apps (`require("ui")`) & Safety Budgets
-
-Lua apps (`--app app.lua`, `RunApp`, `RunSource`, `QuickRun`, `Load`) run inside embedded `gopher-lua` with **no** `os`, `io`, or arbitrary `require` — only `require("ui")`.
-
-- `ui.panel { title = "...", ... }` already implies borders (`border = true` is optional).
-- **Transactional rollback**: if a Lua action errors or times out, LugoTUI restores `_G` globals, model `Data`, widget state, **and** Lua closure upvalues (`*lua.Upvalue`), while discarding uncommitted `HostEvent`s so `OnEvent` never observes rolled-back state.
-- **Built-in limits** (`internal/core` + `internal/runtime` + `internal/script/lua`):
-  - Execution budgets: `250ms` init timeout, `50ms` action timeout, bounded expansion budget (`scriptlua.Budget`) and `string.rep` cap.
-  - Structural limits: `MaxNodes = 4096`, `MaxText = 1 MiB` (`1 << 20`), `MaxDepth = 64`, `MaxIDBytes = 128`, `MaxModelKeys = 1024`, `MaxValueDepth = 32`.
-
----
-
-## 6. Runtime State, Background Tasks & Live Program Control
-
-Inside action handlers / `ViewFunc` (`rt *lugotui.Runtime`):
-- **Model access**: `Model`, `String`, `Int`, `Float`, `Bool`, `Strings`, `Map`, `Set`, `Update`, `AddInt`, `ToggleBool`, `Toggle`
-- **Focus & UI**: `Revision()`, `Focus()`, `SetFocus(id)`, `FocusDirection(dir)`, `FocusNext()`, `FocusPrev()`, `Quit()`, `Theme()`, `SetTheme(t)`, `Emit(action, payload)`, `On(action, handler)`
-- **Dynamic tree & JSON**: `Action(name, event)`, `Patch(id, props)`, `Replace(id, subtree)`, `ApplyJSON(data)`, `ReconcileTree(root)`, `State(id) WidgetState`
-- **Background tasks**:
-  - `StartTask(action string, work func(context.Context) (map[string]any, error)) (uint64, error)`
-  - `StartTaskNamed(name, action string, work func(context.Context) (map[string]any, error)) (uint64, error)`
-  - `StartTaskDebounced(name string, delay time.Duration, action string, work func(context.Context) (map[string]any, error)) (uint64, error)`
-  - `CancelTask(id uint64)`, `CancelTaskNamed(name string)`
-- **Headless testing / rendering**: `Layout(w, h)`, `Draw(screen, diagnostic)`, `Key(ev)`, `Mouse(ev)`, `Paste(text)`, `Tick(now)`, `NeedsTick()`, `Snapshot()`, `AgentReply(data)`
-
-From outside `p *lugotui.Program` (goroutine-safe control channel):
-- `p.Send(action, payload)`, `p.Set(key, val)`, `p.Patch(id, props)`, `p.Reload()`, `p.EnterAltScreen()`, `p.ExitAltScreen()`, `p.Quit()`
-
----
-
-## 7. CLI Flags, Testing & JSON Lines IPC
-
-### CLI (`cmd/lugotui`)
-```bash
-lugotui --app app.lua                 # Run Lua app (default: embedded demo)
-lugotui --app app.lua --check         # Validate & render without terminal
-lugotui --app app.lua --snapshot      # Print semantic JSON snapshot (implies --check)
-lugotui --app app.lua --socket /tmp/app.sock
-lugotui --sandbox --app app.lua --check
-lugotui --version
-```
-`--sandbox` enforces Linux `bubblewrap` + `prlimit` process isolation: requires a static `CGO_ENABLED=0` binary on Linux, regular `--app` file `<= 1 MiB`, no network or host filesystem access, and `--socket` is disabled.
-
-When a Go action must schedule work only after a successful commit, use
-`rt.StageEffect(lugotui.Effect{Action: "done", Work: work})`. `StartTask` starts
-immediately. A failed post-commit effect launch is not a rollback.
-Lua clipboard writes also wait for commit and are rejected during initialization.
-
-### JSON Lines IPC Protocol (`--socket`, permissions `0600`)
-Each request/response is one JSON object per line:
-- **Snapshot**: `{"method":"snapshot"}` -> returns snapshot with `Revision`, `Focus`, `Nodes` (including `Bounds`), etc.
-- **Apply**: `{"method":"apply","packet":{"revision":N,"operations":[...]}}` -> revision-checked atomic `patch` / `replace` operations.
-- **Message**: `{"method":"message","action":"...","payload":{...}}` -> dispatches an action.
-- **Events**: `{"method":"events"}` -> drains queued host events.
-
-Exported protocol error codes (`lugotui.ErrorCode(err)`): `CodeInvalidJSON`, `CodeUnknownCommand`, `CodeValidationError`, `CodeRevisionConflict`, `CodeLuaError`, `CodeTaskLimitExceeded`, `CodeInternalError`.
+Use `snapshot.result.Revision` in `packet.revision` for `apply`, and check `LayoutValid` before using `Bounds`. Reactive views reject `apply`; register an action that updates the model instead. Use the `payload` field for `message`, not `event`. `inspect_metrics` needs explicit `--debug-ipc` or `WithIPCDebug(true)` and a live socket; without it expect `unknown_command`. It returns frame timings and bounded event categories, not payloads, text, geometry, or the model. No debug write method exists. See [DevTools and diagnostics](../../docs/dev-tools.md) for redaction limits and check error `code` rather than matching the prose.

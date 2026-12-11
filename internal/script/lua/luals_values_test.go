@@ -167,9 +167,9 @@ const luaLSValueTypes = `---@meta ui
 ---@field disabled? boolean
 
 ---@class Lugo.Key
----@field keys string[]
----@field description string
+---@field keys? string[]
+---@field help? string
 ---@field action? string
 ---@field category? string
----@field disabled? boolean
+---@field enabled? boolean
 `

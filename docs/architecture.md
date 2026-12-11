@@ -1,6 +1,6 @@
 # Architecture, Embedding & Engine Limits
 
-This document details the internal design of LugoTUI, directory layout conventions, Go integration models (Pure-Go Reactive/Retained vs. Managed Runner vs. Low-level Embedding), concurrency and goroutine ownership rules, and engine capacity limits.
+Start with the managed `Program` unless you need to own the terminal loop. The same runtime serves Pure Go and Lua trees; the language and rendering mode determine how you change the tree, not who owns it.
 
 ---
 
@@ -16,12 +16,13 @@ tui/
   types.go                   public type aliases, themes, and error codes
   builder.go                 Pure-Go View Builder DSL constructors
   *_test.go                  public API, architecture, oracle, and integration tests
+tuitest/                    deterministic runner and simulation screen for tests
 internal/
   assets/                    embedded demo.lua asset and string export
   core/                      stdlib-only values, neutral tree, identity, schema, commands
   runtime/                   Runtime coordinator (runtime, lifecycle, reconcile, transaction, reload)
   state/                     widget/collection/primitive state, edit history, revisions, observers
-  layout/                    flexbox layout, geometry, measurement, layout/scroll caches
+  layout/                    flex/grid layout, anchoring, measurement and scroll caches
   render/                    double-buffered CellBuffer, diff, Canvas, styles, renderer
   widgets/
     node.go, registry.go     mutable widget Node DSL, Context, traversal and tree validation
@@ -33,8 +34,8 @@ internal/
   scheduler/                 background task manager, timers, debouncing, cancellation
   protocol/                  IPC JSON protocol codecs, errors, and snapshot DTOs
   transport/                 IPC server, framing, Unix sockets and Windows named pipes
-  terminal/                  terminal canvas, clipboard (OSC 52), cell helpers, key matching
-  text/                      Unicode width, grapheme stepping, wrapping and offsets
+  terminal/                  Canvas, session ledger, capabilities and clipboard adapters
+  text/                      graphemes, styled documents, Markdown, ANSI, code and diff
   runner/                    CLI adapter, Options, event loop, sandbox, OS signal handling
 ```
 
@@ -51,10 +52,10 @@ Users import `github.com/VintlGvard/LugoTUI` (root facade) or `github.com/VintlG
 - The public runtime wraps the internal runtime; getters return detached data copies, and mutations use validated methods.
 
 ### Extension Guide
-- **Add a component:** Register its canonical kind in `internal/core/schema.go`, then regenerate [the catalog](component-schema.md) with `go test ./internal/core -run '^TestComponentSchemaReference$' -update-schema-reference`. Lua uses those names except for Go-only `custom`; aliases live in the Lua bridge. The internal registry dispatches Text/Button paint and sizing, Button activation, and editor initial values. Collections and advanced primitives keep their specialized paths. This is not a public plugin API.
+- **Add a component:** Update the canonical metadata in `internal/core` and regenerate [the component references](widgets.md#component-schema-and-generated-references). Lua uses canonical kinds where exposed; aliases and convenience constructors live in the Lua bridge. The internal registry is not a public plugin API.
 - **Add a Lua operation:** Binding in `internal/script/lua/bindings.go`, host bridge in `internal/runtime/lifecycle.go`, atomic application in `internal/runtime/transaction.go`.
 - **Transport or protocol changes:** Belong in `internal/protocol/` and `internal/transport/`, wired by `internal/runtime/reload.go` and never in the terminal loop.
-- **Verification:** Run `make test check`. Benchmark checks: `go test -bench=Benchmark -benchmem ./internal/runtime ./internal/widgets ./tui`. Integration checks: `go test ./tui`. External Lua applications can live anywhere selected with `--app`.
+- **Verification:** Run `make test check`. Use the public [Pilot harness](#deterministic-tests) for integration behavior and the [benchmark fixtures](benchmarks.md) for performance comparisons.
 
 ---
 
@@ -66,9 +67,11 @@ Choose your Go integration path:
 
 - **Pure-Go Reactive (`lugotui.QuickViewFunc` / `tui.WithViewFunc`):** Write a `func(rt *Runtime) *Node` view function. Zero Lua VM overhead. LugoTUI automatically reconciles new trees, preserving widget focus, cursor position, selection, and scroll offsets.
 - **Pure-Go Retained (`lugotui.QuickView` / `tui.WithView`):** Build the tree once; mutate via two-way `Bind` or surgical `rt.Set` / `rt.Patch`.
-- **Hybrid Go + Lua Live Hot-Reload (`lugotui.RunApp` / `tui.WithAppFile`):** Full 150ms live hot-reload for UI layout and themes without restarting Go. Widget events dispatch directly to Go handlers without Lua boilerplate.
+- **Lua (`lugotui.RunApp` / `tui.WithAppFile`):** `view` is a retained tree or an initial factory; `render(state)` is reactive. Both can use named Go actions and trusted Go [slots](hybrid-slots.md). File-backed apps [poll for reload](lua-apps.md#watching-files); inline source and embedded files do not poll by default.
 - **Program Runner (`lugotui.NewProgram`):** Full control with functional options (`WithMiddleware`, `WithInputFilter`, `WithStateObserver`, `WithRenderer`, `WithClipboard`) and thread-safe control from other goroutines (`Send`, `Set`, `Patch`, `Reload`, `Quit`).
-- **Low-level Embedding (`tui.Load` / `tui.LoadView`):** Creates only a headless runtime. Your own event loop owns the screen and calls `Key`, `Mouse`, `Paste`, `Draw`, `DrainEvents`, and `HandleTask`.
+- **Low-level Embedding (`tui.Load`, `tui.LoadView`, `tui.LoadViewFunc`):** Creates only a headless runtime. Your own event loop owns the screen and calls `Key`, `Mouse`, `Paste`, `Draw`, `DrainEvents`, and `HandleTask`.
+
+Use stable IDs and compatible widget types to keep state across reconciliation. For retained views, `Patch` and `Replace` change the tree. For reactive views, change the model and build from it; imperative tree mutations (including IPC `apply`) are rejected. Treat view functions, slot factories and paint callbacks as read-only. `Memo` avoids rebuilding a subtree, not running its layout or reading bound model values; see [the key and cache rules](widgets.md#memoizing-a-subtree-in-a-go-viewfunc).
 
 ---
 
@@ -141,15 +144,16 @@ return {
 For a complete worker flow with user-visible errors and cancellation, see [examples/worker](../examples/worker/).
 
 ### Managed Runner Details
-- **`OnEvent` Execution:** Runs synchronously on the runtime owner goroutine after input, socket mutations, and task completion. Keep it short; use `StartTask` for blocking work.
-- **Program calls:** Call synchronous `Program` methods (`Send`, `Set`, `Patch`, `Reload`, `Exec`, `Suspend`, `Sync`) from outside the owner goroutine; inside owner callbacks (`WithAction`, `WithOnEvent`, `WithOnReady`, `WithOnFocus`, `Node.OnClick`, `ViewFunc`, `Renderer`) use the current `Runtime` or non-blocking `Post*` methods (`Post`, `PostSet`, `PostPatch`, `PostReload`, `PostExec`, `PostSuspend`). Calling blocking `Program.Exec` or `Program.Suspend` synchronously from the owner goroutine returns `ErrCallFromOwner` immediately instead of deadlocking. Use `Runtime.Exec` / `Runtime.Suspend` (FIFO-serialized for same-turn calls) or `Program.PostExec` / `Program.PostSuspend` (`ErrAlreadySuspended` if another suspend/exec is already active) from owner callbacks: the runner executes them safely after the callback returns by stopping timers and the input pump, suspending terminal modes, running the child/hook off the owner loop, resuming the terminal, and invoking `onDone(err)` back on the owner goroutine. Context cancellation stops waiting; it does not retract commands already queued. `Post` and a canceled wait can return before the owner reads the payload, so pass an owned copy and do not mutate it after submission. `Send` reports the engine action result; subsequent `OnEvent` errors go to diagnostics.
+- **`OnEvent`:** Runs on the owner after commit. Keep it short; use a task or staged effect for blocking work.
+- **Program control:** Call blocking `Program` methods (`Send`, `Set`, `Patch`, `Reload`, `Exec`, `Suspend`, `Sync`) off the owner. In action or event callbacks use permitted `Runtime` methods or non-blocking `Post*` for a later owner turn. `Program.Send` returns the action result; subsequent `OnEvent` errors go to diagnostics. Cancellation of a control wait does not guarantee that an already queued mutation was withdrawn. Transfer ownership of command payloads when submitting them; `Post` or cancellation can return before the owner reads them.
+- **Terminal handoff:** `Program.Exec` / `Suspend` detect owner calls and return `ErrCallFromOwner`. Use `rt.Exec` / `rt.Suspend` or `Program.PostExec` / `PostSuspend` to queue a handoff from an owner callback. Same-turn runtime requests are serialized; a competing request during suspension can return `ErrAlreadySuspended`. The runner stops its timers and input pump, suspends terminal modes, runs the child or hook off the owner, then resumes before invoking `onDone` on the owner. If the handoff must wait for a successful commit, use a staged worker calling `Program.ExecContext` as in [Harbor Log](../examples/reference/README.md). Keep the command and arguments in trusted Go; Lua has no subprocess API.
 - **Handler registration:** For a directly named action the last registration wins. `WithHandlers` also chains host event callbacks, so registering the same name more than once can run multiple handlers for a Lua `host.dispatch` event. Register each side-effecting handler once unless chaining is intentional.
-- **Task Results:** The runner receives task results and invokes `HandleTask`. Success calls the named Lua action with the returned payload. A worker error (including a recovered panic) does not call that action; it appears in the diagnostic line, as do `OnEvent` errors. To show an application-specific error in a widget, return a successful payload describing that error and handle it in Lua.
+- **Task results:** The runner receives results and invokes `HandleTask`. Success calls the named Go or Lua action with the returned payload. A worker error (including a recovered panic) does not call that action; it goes to diagnostics. To show an expected application failure and a retry in the UI, return a result payload that describes it.
 - **Event Consumption:** When provided, `OnEvent` consumes host events exclusively (including when an agent socket is enabled; socket `events` is not a second subscriber). Without a callback, socket consumers retain the queue; without either, events are discarded.
 - **Headless Checks:** `Check` and `Snapshot` options validate and render a single frame without opening a terminal window; they do not run the interactive event/worker loop.
 - **Runtime Lifecycle:** The runner owns `Close`. Do not close a runtime passed to `OnEvent`, consume its task channel, or keep the runtime for later use. Successful reload closes the old runtime, cancels its tasks, and supplies a new runtime to subsequent callbacks; failure keeps the old runtime active. Shutdown cancels tasks without joining workers.
-- **Reserved Keys:** `ReservedKeys: nil` preserves `Ctrl+Q` / `Ctrl+C` to quit and `F5` to reload. A non-nil struct replaces both lists; omitted or empty lists disable that reserved action and let keys pass through to Lua. Names follow `tcell.EventKey.Name()`. OS interrupt/termination signals still terminate the process even when keyboard shortcuts are disabled.
-- **Theming:** `Theme{}` retains built-in defaults; empty fields inherit defaults. Set `Options.Theme` for the stock runner or call `Runtime.SetTheme(theme)` when embedding. Explicit node `fg`/`bg` and rich-span colors override theme colors. Reload preserves the runtime theme. `DefaultTheme()` returns built-in values.
+- **Reserved keys:** `ReservedKeys: nil` preserves `Ctrl+Q` / `Ctrl+C` to quit and `F5` to reload. A non-nil struct replaces both lists; an empty list disables that reserved action. `AppReservedKeys()` leaves `Ctrl+C` available for editing or app actions. Changing keyboard reservations does not disable OS interrupt/termination signals.
+- **Theming:** `DefaultTheme()` returns the built-in defaults. Explicit styles override theme tokens. Lua reload resolves its new `theme` and `styles` over the Go base, rather than retaining old Lua overrides. See [appearance](lua-apps.md#theme-and-named-styles) and [terminal fallbacks](terminal.md).
 - **Panic scope:** Managed startup, interactive callbacks and headless rendering recover panics by default. Low-level embedding owns its own recovery policy.
 
 ---
@@ -211,27 +215,32 @@ func main() {
 }
 ```
 
-- **Go-side tree updates:** `Runtime.Patch(id, props)` and `Runtime.Replace(id, *tui.Node)` validate and commit Go-side tree updates directly without JSON overhead.
+- **Retained tree updates:** `Runtime.Patch(id, props)` and `Runtime.Replace(id, *tui.Node)` validate Go-side updates without JSON. In an action or batch they stage changes; in a reactive view write model values instead.
 - **Manual Reload:** `Reload(source)` returns a candidate runtime. On success, close the old runtime and adopt the candidate. Failure leaves the old runtime fully usable. `Close` is idempotent; other calls require an active runtime.
 
 ---
 
 ## 5. Ownership, Goroutines & Background Tasks
 
-- **Single-Goroutine Ownership:** Every runtime method belongs to one owner goroutine, including `StartTask`, `CancelTask`, `TaskResults`, `Exec`, `Suspend`, and `Close`. `OnEvent` and `Exec`/`Suspend` completion callbacks (`onDone`) execute on that owner goroutine.
-- **Thread Isolation:** No `Runtime` method is goroutine-safe, including read-only getters. Never pass the `Runtime` or raw Lua values to background workers. Capture required input data by value or detached copy and return plain Go payloads. The worker's `context.Context` is safe to observe from the worker; cancellation is cooperative.
-- **Callback boundaries:** Build the tree from state in `ViewFunc`; do not drive lifecycle or protocol ingestion from a view or paint callback. Inside an action, use the staged model and retained-tree mutation methods. Call `ApplyJSON`, `AgentReply`, and `DrainEvents` at the owner boundary, not from an action. External I/O from Go callbacks is not rolled back.
-- **Detached Value Copies:** Read `Revision()` and `Focus()`; `Node(id) *Node`, `Model(key) any`, and `State(id) WidgetState` return detached deep copies. Modifying those copies has no effect on the runtime. Use `Patch`, `Replace`, `SetTheme`, and `SetFocus` for updates.
-- **Terminal node compatibility:** Go `Node` retains the v0.4.0 `Cache` field and its methods, `Canvas`, and raw callbacks. The flat cache selectors used in v0.3.3 moved under `Cache` in v0.4.0; for example, `node.IntrinsicValid` became `node.Cache.IntrinsicValid`. `LinesCache` became `Cache.LinesCacheData`. Let the runtime populate its caches rather than setting those fields in new code. Use keyed literals for `Theme` and `Options`, which gained fields in v0.4.0.
-- **Effects:** Use `StageEffect` when work must not start on rollback. Nested sequences execute depth-first and report the last leaf's payload to one result action. The descriptor tree is copied when staged; closures remain caller-owned. A post-commit launch error does not roll back state or already-started work. `StartTask` retains its immediate-launch behavior.
-- **Worker Management:** `StartTask(action, work)` validates an existing Lua action and starts a Go worker with a cancellable context (maximum 32 pending tasks, including completions not yet handled). The owner reads `TaskResults()` and calls `HandleTask(result)` to invoke the Lua action. `CancelTask(id)` cancels context and discards pending results; it does not wait for the worker. `HandleTask` ignores cancelled, stale and foreign results. Workers from an old runtime are not transferred during reload.
-- **Task Results Channel:** `TaskResults()` is `nil` before the first task is launched. Its channel is not closed by `Close`; do not `range` over it waiting for shutdown. `Close` signals context cancellation and returns without waiting to join workers.
-- **Supported Payload Types:** Workers must return supported Go types:
-  - `nil`, `string`, `bool`
-  - `int`, `int64` (within ±2^53 integer range)
-  - finite `float64`
-  - `[]string`, `[]any`, `map[string]any`
-  - Workers must not mutate payloads after returning. Worker panics are converted to error diagnostics.
+### Ownership and transactions
+
+All `Runtime` methods, even getters and `Close`, belong to one goroutine. The managed runner is that owner; an embedder supplies its own. `Node`, `Model` and `State` return detached values for inspection, not mutation handles. Copy worker inputs on the owner and return plain Go data. Never pass a live runtime, Lua VM value, borrowed screen or `Canvas` to a worker.
+
+An action already runs as a transaction. For related writes outside an action, use `rt.Batch(func() error { ... })` on the owner. A nested `Batch` joins the outer transaction; a nested action is not allowed. Model updates, retained tree edits, focus and scroll intents are validated against the final tree. A rejected transaction restores framework-owned state, including Lua globals and reachable closure upvalues, and suppresses staged host events, clipboard writes and effects. Keep `ApplyJSON`, `AgentReply` and `DrainEvents` at the owner boundary, outside actions.
+
+Arbitrary Go closure changes and external effects cannot be undone. Use `StageEffect` inside a transaction to launch work after a successful commit; `StartTask` launches immediately. Staging copies effect descriptors but not captured values. Nested effect sequences run in order and deliver the last leaf's payload to the result action. A launch or callback failure after commit does not undo the committed UI. In particular, [Lua `watch`](lua-apps.md#watching-model-changes) runs in a bounded follow-up transaction, and [focus callbacks](widgets.md#5-interaction-focus--navigation-standards) run after a committed owner event.
+
+### Background tasks
+
+- The owner starts a worker with `StartTask`, `StartTaskNamed` or `StartTaskDebounced`. `CancelTask` and shutdown signal cancellation; they do not join the worker. A successful reload cancels the old generation instead of transferring its workers.
+- In a custom loop, read `TaskResults()` on the owner and call `HandleTask(result)`. The channel is initially `nil` and is not closed by `Close`; do not range over it waiting for shutdown. Cancelled, stale and foreign results are ignored.
+- A worker returns `map[string]any` with plain values (`nil`, strings, booleans, finite numbers, string-keyed maps and arrays). Keep integers within ±2⁵³ when passing them to Lua, and do not mutate the returned data afterward. The shared admission limit is 32 pending tasks, including delayed work, still-running cancelled workers and results not yet consumed.
+
+## Deterministic tests
+
+In Go tests, use `tuitest.New(t, ...)` with `WithView`, `WithViewFunc`, `WithSource`, `WithAppFile`, or `WithProgramFactory` for a real app factory. The factory must apply the supplied options so Pilot can attach its simulation screen and `VirtualClock`. Use `Press`, `Paste`, `Click`, `Drag`, `Resize` and `Advance` instead of wall-clock sleeps. `Drain` synchronizes queued runner turns; it does not wait for arbitrary worker I/O. Synchronize worker results separately when testing them.
+
+Assert rendered text and focus, `Bounds`/`Clip`, or use `AssertGolden` and `AssertGoldenStyled` for whole frames. Review golden updates explicitly (`go test ./path/to/package -update-golden`). [Harbor Log tests](../examples/reference/main_test.go) cover both languages and a subprocess round-trip. Simulation verifies application behavior; test native input, modes and restoration in a PTY or the actual platform backend too.
 
 ---
 
@@ -248,57 +257,10 @@ func main() {
 | Lua-to-Go Expanded Values | 262,144 values (including keys; aliases count on each visit) |
 | Aggregate String Budget | 1 MiB per conversion pass |
 | Lua Init Timeout | 250 ms |
-| Lua Action Timeout | 50 ms |
+| Lua Action / Reactive Render / Watch Deadline | 50 ms each (shared by callbacks in one watch transaction) |
 | Socket Request Size | 1 MiB (excluding line delimiter) |
 | Max Concurrent Tasks | 32 pending tasks |
 
-### Rendering & Layout Performance
-- **Diff Painting:** The renderer paints only the visible scene; `tcell` emits changed terminal cells via double-buffered diffing.
-- **Text Efficiency:** Text painting stops immediately after reaching the viewport boundary.
-- **Measurement Cache:** Layout caches intrinsic measurements per layout pass. Suggestions skip text scanning when unavailable.
-- **Textarea Indexing:** Textarea reuses an internal grapheme/position index, rebuilding only on edits or container width changes, painting only visible rows.
-- **Idle Scheduling:** No perpetual FPS loop or continuous compositor thread. The 16ms animation ticker runs only while `NeedsTick()` is true (including a blinking editor cursor). File-backed apps poll metadata every 150ms for reload. Idle CPU depends on the UI and environment; no universal 0.00% claim is made.
+Sparse retained edits path-copy affected branches when eligible. Other updates can rebuild or validate more of the tree. Reactive Lua still keeps model and VM rollback snapshots; a Memo hit does not remove those costs. Treat `Node.Cache` as runtime-owned even though it remains public for compatibility.
 
-### Automated Benchmarks & Hot-Path Latency
-
-Reproduce full test and benchmark suite locally:
-```bash
-go test -bench=. -benchmem ./...
-```
-
-#### Historical Benchmark Output
-
-These are pre-audit figures, not a result for the current tree. See [the audit comparison](benchmarks.md) for the tagged and hardened builds. Headless frame timings do not predict terminal FPS.
-```text
-goos: linux
-goarch: amd64
-pkg: github.com/VintlGvard/LugoTUI/internal/engine (migrated to internal/runtime and internal/widgets)
-cpu: 12th Gen Intel(R) Core(TM) i5-12450H
-BenchmarkVisibleNodes-12    	  117946	      9976 ns/op	       0 B/op	       0 allocs/op
-BenchmarkLargeScene-12      	    2359	    535089 ns/op	   50240 B/op	      12 allocs/op
-BenchmarkLayout-12          	   25378	     47100 ns/op	     768 B/op	      11 allocs/op
-
-pkg: github.com/VintlGvard/LugoTUI/tui
-cpu: 12th Gen Intel(R) Core(TM) i5-12450H
-BenchmarkInitLoad-12              	     292	   4137183 ns/op	 2591032 B/op	   35525 allocs/op
-BenchmarkLayoutPass-12            	   25824	     47256 ns/op	     768 B/op	      11 allocs/op
-BenchmarkRenderDiffPass-12        	    4129	    297008 ns/op	     248 B/op	      18 allocs/op
-BenchmarkStateMutation-12         	    6831	    165116 ns/op	   55768 B/op	     419 allocs/op
-BenchmarkStateMutationPatch-12    	     444	   2649788 ns/op	  331930 B/op	   42590 allocs/op
-BenchmarkLargeTextDraw-12         	    1208	    968547 ns/op	  237698 B/op	   25611 allocs/op
-BenchmarkTextareaCachedDraw-12    	    6106	    194894 ns/op	       0 B/op	       0 allocs/op
-```
-
-#### Technical Rationale for Performance
-1. **In-Memory Retained Tree:** Direct pointer traversal (`*Node`) eliminates IPC and JSON serialization overhead during frame updates. Tree mutations clone the candidate tree transactionally before committing.
-2. **Zero Reflection in Hot Paths:** Traversal, layout calculations, and rendering use typed switch dispatch and fast property accessors without Go runtime `reflect.Value` costs.
-3. **Double-Buffered Cell Diffing (`cellBuffer` + `tcell`):** Writes characters to an in-memory double-buffer diff matrix. Only mutated cells are sent to `tcell` and emitted over stdout as terminal escape sequences.
-4. **Layout Dirty Cache:** Unchanged frames skip expensive Flexbox calculations via `scrollDigest` and `layoutValid` state tracking.
-5. **Buffer & Measurement Reuse:**
-   - Multi-line text editors reuse cached grapheme and line-break offsets (`EditorIndex`), recalculating only on content mutations or container resizes.
-   - Text rendering caches split lines and skips off-screen lines immediately after reaching viewport boundaries (`0 B/op`, `0 allocs/op` on cached draws).
-   - Visible node collection allocates zero heap memory (`0 B/op`, `0 allocs/op`).
-
-### Architectural Boundaries & Ceilings
-- LugoTUI implements a Flexbox subset, not full CSS compatibility.
-- Parity with general-purpose GUI or heavy code editor frameworks is not claimed.
+Layout and widget projections use bounded caches keyed by the inputs they consume. Resize invalidates geometry; text, source, width and style changes can invalidate wrapped rows or measurements. A `VirtualList` only caches a bounded set of rows and may call templates again after eviction. Draw uses a cell diff, and the managed runner stops the animation ticker when nothing needs it. File polling and pending timers are separate wakeup sources. See [benchmarks](benchmarks.md) for fixture-specific results, not terminal FPS or cross-platform guarantees.
