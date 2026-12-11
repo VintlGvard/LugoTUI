@@ -173,7 +173,7 @@ func New(t testing.TB, opts ...Option) *Pilot {
 	var readyOnce, drawOnce sync.Once
 
 	harnessOpts = append(harnessOpts,
-		tui.WithScreen(sim),
+		tui.WithScreen(pilotScreen{sim}),
 		tui.WithClock(clk),
 		tui.WithInputFilter(func(ev tcell.Event) tcell.Event {
 			if b, ok := ev.(*barrierEvent); ok {

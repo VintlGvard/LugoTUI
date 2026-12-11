@@ -161,18 +161,14 @@ func (p *Pilot) Type(text string) {
 
 func (p *Pilot) Paste(text string) {
 	p.t.Helper()
-	_ = p.sim.PostEvent(tcell.NewEventPaste(true))
-	for _, r := range text {
-		switch r {
-		case '\n':
-			_ = p.sim.PostEvent(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
-		case '\t':
-			_ = p.sim.PostEvent(tcell.NewEventKey(tcell.KeyTab, 0, tcell.ModNone))
-		default:
-			_ = p.sim.PostEvent(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
-		}
+	select {
+	case <-p.program.Done():
+		return
+	default:
 	}
-	_ = p.sim.PostEvent(tcell.NewEventPaste(false))
+	if err := p.sim.PostEvent(&pasteBatch{text: text}); err != nil {
+		p.t.Fatalf("tuitest: enqueue paste: %v", err)
+	}
 	p.Drain()
 }
 
