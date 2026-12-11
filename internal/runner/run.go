@@ -107,6 +107,7 @@ type Options struct {
 	LuaRoot              *string
 	HotReloadInterval    *time.Duration
 	SocketPath           string
+	IPCDebug             bool
 	DevTools             bool
 	DevToolsKey          string
 	DevToolsModelPaths   [][]string
@@ -151,6 +152,7 @@ func RunCLI(args []string, buildVersion string) error {
 	reloadInterval := flags.Duration("hot-reload-interval", defaultHotReloadInterval, "Lua file polling interval (0 disables)")
 	check := flags.Bool("check", false, "validate and render without terminal")
 	socket := flags.String("socket", "", "local agent Unix socket path (permissions 0600)")
+	debugIPC := flags.Bool("debug-ipc", false, "enable read-only inspect_metrics on the local socket")
 	devTools := flags.Bool("dev-tools", false, "enable the local DevTools inspector")
 	devToolsKey := flags.String("dev-tools-key", "F12", "inspector toggle when --dev-tools is enabled")
 	sandbox := flags.Bool("sandbox", false, "Linux process isolation via bubblewrap; no network or host filesystem")
@@ -168,7 +170,7 @@ func RunCLI(args []string, buildVersion string) error {
 		fmt.Fprintf(os.Stdout, "%s\n", buildVersion)
 		return nil
 	}
-	options := Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox, DevTools: *devTools, DevToolsKey: *devToolsKey}
+	options := Options{AppFile: *file, SocketPath: *socket, IPCDebug: *debugIPC, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox, DevTools: *devTools, DevToolsKey: *devToolsKey}
 	flags.Visit(func(flag *flag.Flag) {
 		switch flag.Name {
 		case "lua-root":
@@ -286,6 +288,11 @@ func RunOptions(options Options) (runErr error) {
 	}
 	if options.Sandbox {
 		return Sandbox(options)
+	}
+	if options.IPCDebug {
+		if err := validateDebugIPC(options); err != nil {
+			return err
+		}
 	}
 	luaEnv, err := openLuaEnvironment(options)
 	if err != nil {
@@ -406,6 +413,9 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 	}
 	if key.Valid() {
 		r.EnableDevTools(key, options.DevToolsModelPaths)
+	}
+	if options.IPCDebug {
+		r.EnableIPCDebug()
 	}
 	applyRuntimeOptions(r, options)
 	var pasteWG sync.WaitGroup

@@ -37,6 +37,7 @@ type Options struct {
 	LuaRoot              *string
 	HotReloadInterval    *time.Duration
 	SocketPath           string
+	IPCDebug             bool
 	Check                bool
 	Snapshot             bool
 	Sandbox              bool
@@ -222,6 +223,10 @@ func WithSocket(path string) Option {
 	return func(o *Options) { o.SocketPath = path }
 }
 
+func WithIPCDebug(enabled bool) Option {
+	return func(o *Options) { o.IPCDebug = enabled }
+}
+
 func WithDevTools() Option {
 	return func(o *Options) { o.DevTools = true }
 }
@@ -393,6 +398,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		LuaRoot:              options.LuaRoot,
 		HotReloadInterval:    options.HotReloadInterval,
 		SocketPath:           options.SocketPath,
+		IPCDebug:             options.IPCDebug,
 		DevTools:             options.DevTools,
 		DevToolsKey:          options.DevToolsKey,
 		DevToolsModelPaths:   options.DevToolsModelPaths,

@@ -9,6 +9,7 @@ import (
 
 type devTools struct {
 	toggle     terminal.KeySpec
+	ipcDebug   bool
 	open       bool
 	mouseLatch bool
 	page       devPage
@@ -31,7 +32,10 @@ const (
 )
 
 func (r *Runtime) EnableDevTools(toggle terminal.KeySpec, paths [][]string) {
-	r.devTools = &devTools{toggle: toggle}
+	if r.devTools == nil {
+		r.devTools = &devTools{}
+	}
+	r.devTools.toggle = toggle
 	for _, path := range paths {
 		r.devTools.model = append(r.devTools.model, newDevModelField(path))
 	}
@@ -64,7 +68,9 @@ func (r *Runtime) DevToolsCaptures(event tcell.Event) bool {
 
 func (d *devTools) show() {
 	d.open = true
-	d.telemetry = &devTelemetry{}
+	if d.telemetry == nil {
+		d.telemetry = &devTelemetry{}
+	}
 }
 
 func (d *devTools) key(e *tcell.EventKey) {
@@ -73,7 +79,9 @@ func (d *devTools) key(e *tcell.EventKey) {
 	}
 	if e.Key() == tcell.KeyEscape || d.toggle.Matches(e) {
 		d.open = false
-		d.telemetry = nil
+		if !d.ipcDebug {
+			d.telemetry = nil
+		}
 		d.page, d.selected, d.offset = devTreePage, 0, 0
 		return
 	}

@@ -80,6 +80,16 @@ Retrieve queued events emitted by Lua via `host.dispatch`:
 ```
 *Note:* The `events` call destructively drains the internal event queue (at-most-once delivery). If `OnEvent` is configured in Go, it consumes host events exclusively, leaving the socket queue empty.
 
+#### 5. Inspect Debug Metrics (`inspect_metrics`, opt-in)
+
+Use `--debug-ipc --socket /path/to/socket.sock`, or `WithIPCDebug(true)` with `WithSocket(path)`. This option requires a live socket and is rejected with `--sandbox`, `--check`, or `--snapshot`. A local DevTools overlay alone does not enable this method. The same socket permissions, connection limits and deadlines apply.
+
+```json
+{"method":"inspect_metrics"}
+```
+
+This method takes no arguments. Its result contains `protocol_version: 1`, current `revision`, `frame` (`null` before a measured draw), and `events` (at most 64, oldest first). The last completed draw reports `sequence`, `layoutUs`, `paintUs`, `flushUs`, `dirtyCells` (changed cell-buffer slots) and `nodeCount`. Events contain only `sequence`, `kind`, `source`, and `status` from fixed categories. The response does not include action names, node IDs or geometry, model paths or values, clipboard contents, payloads, or error strings. It does not draw, dispatch an action, or drain either queue. Without opt-in the method returns `unknown_command`.
+
 ---
 
 ## 3. Responses & Error Codes
@@ -105,7 +115,7 @@ Every response is a JSON object with a boolean `ok` field. Clients must branch o
 | Error Code (`code`) | Meaning & Typical Cause |
 | --- | --- |
 | `invalid_json` | Malformed JSON syntax, incomplete lines, or trailing garbage characters. |
-| `unknown_command` | Unrecognized `"method"` value (must be `snapshot`, `apply`, `message`, or `events`). |
+| `unknown_command` | Unrecognized `"method"` value, including `inspect_metrics` when debug IPC is off. |
 | `validation_error` | Unknown fields or operations, invalid tree structure, unsupported node properties, or invalid action payload. |
 | `revision_conflict` | The `revision` supplied in the `apply` packet does not match the runtime's current `Revision()`. Client must fetch a new snapshot. |
 | `lua_error` | Execution of the target Lua action failed or exceeded the 50 ms execution deadline. |

@@ -95,7 +95,7 @@ func TestDevToolsFrameSamples(t *testing.T) {
 }
 
 func BenchmarkDevToolsFrame(b *testing.B) {
-	for _, mode := range []string{"off", "closed", "tree", "runtime"} {
+	for _, mode := range []string{"off", "closed", "ipc", "tree", "runtime", "events-full"} {
 		b.Run(mode, func(b *testing.B) {
 			r := &Runtime{Root: &widgets.Node{Type: "column", Props: map[string]any{}}}
 			for range 96 {
@@ -108,14 +108,22 @@ func BenchmarkDevToolsFrame(b *testing.B) {
 			}
 			b.Cleanup(s.Fini)
 			s.SetSize(80, 24)
-			if mode != "off" {
+			if mode == "ipc" {
+				r.EnableIPCDebug()
+			} else if mode != "off" {
 				r.EnableDevTools(terminal.ParseKeySpec("F12"), nil)
 			}
-			if mode == "tree" || mode == "runtime" {
+			if mode == "tree" || mode == "runtime" || mode == "events-full" {
 				r.devTools.show()
 			}
 			if mode == "runtime" {
 				r.devTools.page = devRuntimePage
+			}
+			if mode == "events-full" {
+				r.devTools.page = devEventsPage
+				for range devEventLimit {
+					r.devCapture().recordHost("fixture")
+				}
 			}
 			r.Draw(s, "")
 			b.ReportAllocs()

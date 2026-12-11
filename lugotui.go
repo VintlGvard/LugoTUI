@@ -242,6 +242,7 @@ var (
 	WithLuaRoot                   = tui.WithLuaRoot
 	WithHotReloadInterval         = tui.WithHotReloadInterval
 	WithDevTools                  = tui.WithDevTools
+	WithIPCDebug                  = tui.WithIPCDebug
 	WithDevToolsKey               = tui.WithDevToolsKey
 	WithDevToolsModelPaths        = tui.WithDevToolsModelPaths
 	WithView                      = tui.WithView

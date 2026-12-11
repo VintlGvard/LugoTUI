@@ -3,6 +3,7 @@ package runner
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -169,6 +170,9 @@ func TestSocketRedrawAndEvents(t *testing.T) {
 	}
 	request(`{"method":"snapshot"}`)
 	request(`{"method":"events"}`)
+	if reply := request(`{"method":"inspect_metrics"}`); !strings.Contains(reply, `"code":"unknown_command"`) {
+		t.Fatalf("default socket exposed debug metrics: %s", reply)
+	}
 	select {
 	case <-s.shows:
 		t.Fatal("read-only socket request redrew")
@@ -184,6 +188,71 @@ func TestSocketRedrawAndEvents(t *testing.T) {
 	case <-s.shows:
 		t.Fatal("unchanged frame after emit should skip Show")
 	default:
+	}
+}
+
+func TestDebugIPCSocketUsesExistingLoop(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix-socket fixture")
+	}
+	dir, err := os.MkdirTemp(".", ".runner-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Remove(dir); err != nil {
+			t.Error(err)
+		}
+	})
+	path := filepath.Join(dir, "debug.sock")
+	s, _ := startLoop(t, Options{SocketPath: path, IPCDebug: true, ReservedKeys: testKeys()}, nil)
+	conn, err := net.DialTimeout("unix", path, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fmt.Fprintln(conn, `{"method":"inspect_metrics"}`); err != nil {
+		t.Fatal(err)
+	}
+	var reply struct {
+		OK     bool
+		Result struct {
+			Version int `json:"protocol_version"`
+			Frame   struct {
+				Sequence  uint64
+				NodeCount int
+			}
+		}
+	}
+	if err := json.NewDecoder(conn).Decode(&reply); err != nil || !reply.OK || reply.Result.Version != 1 || reply.Result.Frame.Sequence != 1 || reply.Result.Frame.NodeCount != 1 {
+		t.Fatalf("debug reply: %+v, %v", reply, err)
+	}
+	select {
+	case <-s.shows:
+		t.Fatal("inspection caused a redraw")
+	default:
+	}
+}
+
+func TestDebugIPCRequiresLiveSocketOutsideSandbox(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--debug-ipc"}, "requires a live socket"},
+		{[]string{"--debug-ipc", "--socket", "private-path.sock", "--check"}, "requires a live socket"},
+		{[]string{"--debug-ipc", "--socket", "private-path.sock", "--sandbox"}, "unavailable in the process sandbox"},
+	} {
+		if err := RunCLI(tc.args, ""); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%v: expected %q, got %v", tc.args, tc.want, err)
+		}
+	}
+	t.Setenv("LUGOTUI_SANDBOXED", "1")
+	if err := RunCLI([]string{"--debug-ipc", "--socket", "private-path.sock"}, ""); !errors.Is(err, errDebugIPCSandbox) {
+		t.Errorf("isolated process debug IPC: %v", err)
 	}
 }
 

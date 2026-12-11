@@ -6,6 +6,8 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 )
 
+const Version = 1
+
 type SnapshotItem struct {
 	ID, Type                    string
 	Bounds                      core.Rect
@@ -26,7 +28,7 @@ func EncodeSnapshot(revision uint64, layoutValid bool, focus string, items []Sna
 		items = []SnapshotItem{}
 	}
 	return json.Marshal(SnapshotPayload{
-		ProtocolVersion: 1,
+		ProtocolVersion: Version,
 		Revision:        revision,
 		LayoutValid:     layoutValid,
 		Focus:           focus,

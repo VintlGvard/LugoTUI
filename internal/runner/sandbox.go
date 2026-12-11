@@ -7,6 +7,9 @@ import (
 )
 
 func Sandbox(options Options) error {
+	if options.IPCDebug {
+		return errDebugIPCSandbox
+	}
 	if options.DevTools {
 		return errors.New("DevTools are unavailable in the process sandbox")
 	}

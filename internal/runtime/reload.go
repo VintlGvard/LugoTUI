@@ -107,6 +107,9 @@ func (r *Runtime) AgentReply(data []byte) []byte {
 		return protocol.ReplyError(errors.New("agent request is not allowed inside an action"))
 	}
 	request, e := protocol.DecodeRequest(data)
+	if request.Method == "inspect_metrics" && r.devTools != nil && r.devTools.ipcDebug {
+		return r.inspectMetrics(data)
+	}
 	if e != nil {
 		return protocol.ReplyJSON(nil, e)
 	}
