@@ -10,6 +10,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/input"
 	"github.com/VintlGvard/LugoTUI/internal/protocol"
+	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 )
@@ -77,7 +78,7 @@ func (r *Runtime) reloadGoRuntime(chunkName string) (*Runtime, error) {
 	return candidate, nil
 }
 
-func (r *Runtime) reload(source, chunkName string) (*Runtime, error) {
+func (r *Runtime) ReloadWithModules(source, chunkName string, readModule scriptlua.ModuleReader) (*Runtime, error) {
 	if r.isClosed() {
 		return nil, errors.New("runtime closed")
 	}
@@ -90,15 +91,15 @@ func (r *Runtime) reload(source, chunkName string) (*Runtime, error) {
 	if source == "" && (r.ViewFunc != nil || (r.L == nil && r.Root != nil)) {
 		return r.reloadGoRuntime(chunkName)
 	}
-	return loadRuntime(source, chunkName, r)
+	return loadRuntimeWithModules(source, chunkName, r, readModule)
 }
 
 func (r *Runtime) Reload(source string) (*Runtime, error) {
-	return r.reload(source, "")
+	return r.ReloadWithModules(source, "", nil)
 }
 
 func (r *Runtime) ReloadNamed(source, chunkName string) (*Runtime, error) {
-	return r.reload(source, chunkName)
+	return r.ReloadWithModules(source, chunkName, nil)
 }
 
 func (r *Runtime) AgentReply(data []byte) []byte {

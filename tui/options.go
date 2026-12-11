@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"io/fs"
 	"sync/atomic"
 	"time"
 
@@ -32,6 +33,8 @@ type Options struct {
 	KeyBindings          []KeyBinding
 	AppFile              string
 	Source               string
+	LuaFS                fs.FS
+	LuaRoot              *string
 	SocketPath           string
 	Check                bool
 	Snapshot             bool
@@ -59,6 +62,14 @@ func WithAppFile(path string) Option {
 
 func WithSource(luaSource string) Option {
 	return func(o *Options) { o.Source = luaSource }
+}
+
+func WithLuaFS(fsys fs.FS) Option {
+	return func(o *Options) { o.LuaFS = fsys }
+}
+
+func WithLuaRoot(directory string) Option {
+	return func(o *Options) { o.LuaRoot = &directory }
 }
 
 func WithView(root *Node) Option {
@@ -351,6 +362,8 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		ReservedKeys:         options.ReservedKeys,
 		AppFile:              options.AppFile,
 		Source:               options.Source,
+		LuaFS:                options.LuaFS,
+		LuaRoot:              options.LuaRoot,
 		SocketPath:           options.SocketPath,
 		Check:                options.Check,
 		Snapshot:             options.Snapshot,

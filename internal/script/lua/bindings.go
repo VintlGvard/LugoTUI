@@ -419,13 +419,6 @@ func RegisterBindings(L *glua.LState, host Host) {
 	}))
 	L.SetGlobal("ui", ui)
 	L.SetGlobal("host", hostTbl)
-	L.SetGlobal("require", L.NewFunction(func(L *glua.LState) int {
-		if L.CheckString(1) != "ui" {
-			L.RaiseError("only embedded ui module available")
-		}
-		L.Push(ui)
-		return 1
-	}))
 }
 
 func luaMemo(L *glua.LState) int {

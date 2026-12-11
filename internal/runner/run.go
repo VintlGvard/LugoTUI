@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -104,6 +105,8 @@ type Options struct {
 	AllowHostActions     bool
 	AppFile              string
 	Source               string
+	LuaFS                fs.FS
+	LuaRoot              *string
 	SocketPath           string
 	Check                bool
 	Snapshot             bool
@@ -142,6 +145,7 @@ func RunCLI(args []string, buildVersion string) error {
 	}
 	version := flags.Bool("version", false, "print version, commit, and Go version and exit")
 	file := flags.String("app", "", "Lua application file (default: embedded demo)")
+	luaRoot := flags.String("lua-root", "", "confine Lua entry and modules to this directory")
 	check := flags.Bool("check", false, "validate and render without terminal")
 	socket := flags.String("socket", "", "local agent Unix socket path (permissions 0600)")
 	sandbox := flags.Bool("sandbox", false, "Linux process isolation via bubblewrap; no network or host filesystem")
@@ -159,7 +163,13 @@ func RunCLI(args []string, buildVersion string) error {
 		fmt.Fprintf(os.Stdout, "%s\n", buildVersion)
 		return nil
 	}
-	return RunOptions(Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox})
+	options := Options{AppFile: *file, SocketPath: *socket, Check: *check, Snapshot: *snapshot, Sandbox: *sandbox}
+	flags.Visit(func(flag *flag.Flag) {
+		if flag.Name == "lua-root" {
+			options.LuaRoot = luaRoot
+		}
+	})
+	return RunOptions(options)
 }
 
 func applyRuntimeOptions(r *runtime.Runtime, options Options) {
@@ -265,6 +275,11 @@ func RunOptions(options Options) (runErr error) {
 	if options.Sandbox {
 		return Sandbox(options)
 	}
+	luaEnv, err := openLuaEnvironment(options)
+	if err != nil {
+		return err
+	}
+	defer func() { runErr = errors.Join(runErr, luaEnv.close()) }()
 	screen, ownsScreen, err := openRunScreen(options)
 	if err != nil {
 		return err
@@ -297,10 +312,13 @@ func RunOptions(options Options) (runErr error) {
 				}
 				return options.Source, nil
 			}
+			if luaEnv != nil {
+				return luaEnv.read(context.Background(), options.AppFile, core.MaxText)
+			}
 			return readSource(options.AppFile)
 		}
 		var source string
-		if options.Source != "" {
+		if options.Source != "" || luaEnv != nil {
 			source, err = loadSource()
 		} else {
 			source, initialStamp, err = readSourceWithStamp(options.AppFile)
@@ -308,7 +326,11 @@ func RunOptions(options Options) (runErr error) {
 		if err != nil {
 			return err
 		}
-		r, err = runtime.LoadWithSlots(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, viewport)
+		if luaEnv != nil {
+			r, err = runtime.LoadWithModules(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, luaEnv.read, viewport)
+		} else {
+			r, err = runtime.LoadWithSlots(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, viewport)
+		}
 	}
 	if err != nil {
 		return err
@@ -329,7 +351,7 @@ func RunOptions(options Options) (runErr error) {
 		return nil
 	}
 	ownsScreen = false
-	return runScreenWithStamp(options, screen, r, loadSource, initialStamp)
+	return runScreenWithStamp(options, screen, r, loadSource, initialStamp, luaEnv)
 }
 
 type fileStamp struct {
@@ -391,10 +413,10 @@ type asyncPasteResult struct {
 }
 
 func runScreen(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error)) error {
-	return runScreenWithStamp(options, screen, r, readSource, fileStamp{})
+	return runScreenWithStamp(options, screen, r, readSource, fileStamp{}, nil)
 }
 
-func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error), initialStamp fileStamp) (runErr error) {
+func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func() (string, error), initialStamp fileStamp, luaEnv *luaEnvironment) (runErr error) {
 	if options.OwnerGID != nil {
 		options.OwnerGID.Store(CurrentGoroutineID())
 		defer options.OwnerGID.Store(0)
@@ -586,7 +608,7 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 	diagnostic := ""
 	pending := make(chan struct{}, 1)
 	var fileChanges <-chan struct{}
-	if options.AppFile != "" && readSource != nil {
+	if options.AppFile != "" && readSource != nil && luaEnv == nil {
 		ch := make(chan struct{}, 1)
 		fileChanges = ch
 		go func() {
@@ -658,7 +680,11 @@ func runScreenWithStamp(options Options, screen tcell.Screen, r *runtime.Runtime
 		source, err = readSource()
 		if err == nil {
 			var candidate *runtime.Runtime
-			candidate, err = r.Reload(source)
+			if luaEnv != nil {
+				candidate, err = r.ReloadWithModules(source, "", luaEnv.read)
+			} else {
+				candidate, err = r.Reload(source)
+			}
 			if err == nil {
 				if candidate != r {
 					r.Close()

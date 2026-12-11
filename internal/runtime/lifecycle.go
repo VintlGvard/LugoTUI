@@ -30,6 +30,10 @@ func LoadWithConfig(source, chunkName string, initialData map[string]any, goActi
 }
 
 func LoadWithSlots(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, slots map[string]func(*Runtime) *widgets.Node, viewport ...Viewport) (*Runtime, error) {
+	return LoadWithModules(source, chunkName, initialData, goActions, allowHostActions, slots, nil, viewport...)
+}
+
+func LoadWithModules(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, slots map[string]func(*Runtime) *widgets.Node, readModule scriptlua.ModuleReader, viewport ...Viewport) (*Runtime, error) {
 	for name, build := range slots {
 		if _, err := core.SlotID(name); err != nil {
 			return nil, fmt.Errorf("WithSlot(%q): %w", name, err)
@@ -56,7 +60,7 @@ func LoadWithSlots(source, chunkName string, initialData map[string]any, goActio
 			slotBuilders:     maps.Clone(slots),
 		}
 	}
-	return loadRuntime(source, chunkName, seed, viewport...)
+	return loadRuntimeWithModules(source, chunkName, seed, readModule, viewport...)
 }
 
 func LoadNode(root *widgets.Node, data map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, viewport ...Viewport) (*Runtime, error) {
@@ -273,6 +277,10 @@ func (r *Runtime) luaHost() scriptlua.Host {
 }
 
 func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (*Runtime, error) {
+	return loadRuntimeWithModules(source, chunkName, old, nil, viewport...)
+}
+
+func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule scriptlua.ModuleReader, viewport ...Viewport) (*Runtime, error) {
 	if chunkName == "" {
 		if old != nil && old.ChunkName != "" {
 			chunkName = old.ChunkName
@@ -318,7 +326,7 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 		r.CommandGuard = old.CommandGuard
 	}
 	r.configureViewport(viewport)
-	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost())
+	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost(), readModule)
 	if err != nil {
 		return nil, err
 	}

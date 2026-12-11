@@ -76,6 +76,7 @@ func Snapshot(L *glua.LState, actions *glua.LTable, extra ...glua.LValue) (State
 	visit(L.G.Global)
 	visit(L.Env)
 	visit(actions)
+	visit(L.G.Registry.RawGetString(moduleCacheKey))
 	for _, value := range extra {
 		visit(value)
 	}

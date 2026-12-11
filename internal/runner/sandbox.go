@@ -7,6 +7,9 @@ import (
 )
 
 func Sandbox(options Options) error {
+	if options.LuaFS != nil || options.LuaRoot != nil {
+		return errors.New("process sandbox cannot serialize a Lua filesystem")
+	}
 	if len(options.Slots) > 0 {
 		return errors.New("sandbox cannot serialize Go slot builders")
 	}

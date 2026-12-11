@@ -22,7 +22,7 @@ type LoadedScript struct {
 }
 
 var strippedGlobals = []string{
-	"dofile", "loadfile", "load", "loadstring", "collectgarbage", "print",
+	"dofile", "loadfile", "load", "loadstring", "collectgarbage", "print", "module",
 }
 
 func wrapError(err error) error {
@@ -36,7 +36,7 @@ func wrapError(err error) error {
 	return err
 }
 
-func LoadScript(source, chunkName string, host Host) (*LoadedScript, error) {
+func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*LoadedScript, error) {
 	if len(source) > core.MaxText {
 		return nil, errors.New("script exceeds 1 MiB")
 	}
@@ -60,6 +60,7 @@ func LoadScript(source, chunkName string, host Host) (*LoadedScript, error) {
 		L.SetGlobal(name, glua.LNil)
 	}
 	RegisterBindings(L, host)
+	modules := registerRequire(L, readModule, len(source))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 	defer cancel()
@@ -86,6 +87,15 @@ func LoadScript(source, chunkName string, host Host) (*LoadedScript, error) {
 		}
 		view = L.Get(-1)
 		L.Pop(1)
+	}
+	if modules != nil {
+		if modules.err != nil {
+			return nil, protocol.Wrap(protocol.CodeLuaError, modules.err)
+		}
+		modules.read, modules.stack = nil, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, protocol.Wrap(protocol.CodeLuaError, err)
 	}
 	t, ok := view.(*glua.LTable)
 	if !ok {

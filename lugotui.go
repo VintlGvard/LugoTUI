@@ -238,6 +238,8 @@ var (
 	ErrorCode                     = tui.ErrorCode
 	WithAppFile                   = tui.WithAppFile
 	WithSource                    = tui.WithSource
+	WithLuaFS                     = tui.WithLuaFS
+	WithLuaRoot                   = tui.WithLuaRoot
 	WithView                      = tui.WithView
 	WithViewFunc                  = tui.WithViewFunc
 	WithSlot                      = tui.WithSlot

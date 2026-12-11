@@ -1,0 +1,21 @@
+# Multi-file Lua applications
+
+Without a Lua filesystem, `require("ui")` is the only supported import. Existing `RunApp(path)`, `RunSource(source)` and `--app path` keep that behavior. To enable local modules, opt in explicitly:
+
+```go
+err := lugotui.RunApp("app.lua", lugotui.WithLuaRoot("./my-app"))
+```
+
+```sh
+lugotui --lua-root ./my-app --app app.lua
+```
+
+For embedded files, pass the desired subtree (e.g. an `fs.Sub` of `embed.FS`) as `lugotui.WithLuaFS(fsys)`. Both options also work with `RunSource`. Choose one filesystem option, not both. `AppFile` is a slash-separated `.lua` path relative to the selected root, not relative to the working directory. Imports resolve from the root, never from the importer, process environment, or working directory.
+
+`require("components.header")` reads `components/header.lua`. Module names contain ASCII letters, digits, underscores or hyphens in nonempty dot-separated segments, at most 128 bytes in total. The loader executes each module once per VM, passing its name as the first argument. It caches the first return value (`nil` becomes `true`, `false` is cached as-is). Modules can import other modules; declare all new dependencies in the entry chunk, module initialization, or the initial `view` function. Actions can require already-loaded modules, but cannot load new files. A failed initialization import invalidates the candidate even if Lua catches the error.
+
+The entry and modules share the existing 250 ms Lua initialization deadline and a total of 1 MiB of source. At most 64 modules and 16 nested imports are allowed. Paths, source sizes and regular-file type are checked before parsing. Cycle diagnostics include the import chain. The sandbox exposes no `package`, native module loader, arbitrary filesystem or network API.
+
+`WithLuaRoot` pins the selected directory for the life of the program. It permits relative symlinks that stay inside the root; it rejects absolute symlinks and links that escape. Use a dedicated local directory, not a root populated with host bind mounts, hard links to sensitive files, virtual filesystems, or device files. `WithLuaFS` accepts a **trusted Go capability**: the caller must supply a filesystem that confines its own `Open` calls and returns promptly. Use `WithLuaRoot` for a mutable host directory; `os.DirFS` alone is not a symlink containment boundary. Go file I/O and parser work are synchronous; arbitrary Go FS methods are not forcibly interrupted by the Lua deadline.
+
+These options are not serialized into the separate Linux `--sandbox` worker. Standalone `Load` and `Runtime.Reload(source)` take source only; for multi-file apps use `Program.Reload` or F5.
