@@ -1,15 +1,20 @@
 package widgets
 
 import (
+	"fmt"
+	"sort"
+
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/text"
 )
 
 const diffAutoSplitWidth = 72
 
 type diffViewportLayout struct {
-	width, numberWidth int
-	split, wrap        bool
+	width, numberWidth           int
+	split, wrap, collapseContext bool
+	folds                        *state.DiffFolds
 }
 
 type viewportDiff struct {
@@ -17,6 +22,7 @@ type viewportDiff struct {
 	rows     []diffViewportRow
 	lineRows []uint32
 	extentX  int
+	foldRows map[int]string
 }
 
 type diffViewportRow struct {
@@ -34,7 +40,7 @@ func (s diffRowSpan) row() ViewportRow {
 }
 
 func DiffViewportMode(n *Node) (string, bool) {
-	if n.Type != "viewport" {
+	if n == nil || n.Type != "viewport" {
 		return "", false
 	}
 	mode, ok := n.Props["diff_mode"].(string)
@@ -49,10 +55,16 @@ func IsFormattedViewport(n *Node) bool {
 	return code
 }
 
-func projectDiffViewport(n *Node, old *ViewportProjection, measured viewportMeasure, width int) *ViewportProjection {
+func projectDiffViewport(n *Node, st *state.WidgetState, old *ViewportProjection, measured viewportMeasure, width int) *ViewportProjection {
 	mode, _ := DiffViewportMode(n)
 	doc := measured.format.diff
-	layout := diffViewportLayout{width: width, wrap: Flag(n, "soft_wrap")}
+	layout := diffViewportLayout{width: width, wrap: Flag(n, "soft_wrap"), collapseContext: Flag(n, "collapse_context")}
+	if st.Collection != nil {
+		layout.folds = st.Collection.DiffFolds
+		if layout.folds != nil {
+			layout.collapseContext = layout.folds.Context
+		}
+	}
 	if Flag(n, "show_line_numbers") && doc.MaxNumber > 0 {
 		layout.numberWidth = decimalDigits(doc.MaxNumber) + 1
 	}
@@ -64,8 +76,13 @@ func projectDiffViewport(n *Node, old *ViewportProjection, measured viewportMeas
 	if !layout.split && width <= 2*layout.numberWidth {
 		layout.numberWidth = 0
 	}
-	if old != nil && old.format == measured.format && old.diff != nil && old.diff.layout == layout {
-		return old
+	if old != nil && old.diff != nil && old.format.diff == doc && old.doc == measured.doc && old.diff.layout == layout {
+		if old.format == measured.format {
+			return old
+		}
+		updated := *old
+		updated.format = measured.format
+		return &updated
 	}
 	diff := &viewportDiff{
 		layout:   layout,
@@ -117,8 +134,40 @@ func (p *ViewportProjection) buildDiffRows(doc *text.DiffDocument, width int) {
 			d.rows = append(d.rows, diffViewportRow{diffPaneRow(leftRows, i), diffPaneRow(rightRows, i), split})
 		}
 	}
+	hunk := 0
 	for i := 0; i < len(doc.Lines); {
 		line := doc.Lines[i]
+		if h := doc.Hunks; hunk < len(h) && i == h[hunk].Start {
+			end := h[hunk].End
+			hunk++
+			if d.layout.folds != nil {
+				if _, folded := d.layout.folds.Hunks[i]; folded && end > i+1 {
+					appendRow(i, -1, false)
+					d.appendFold(i+1, end, "hunk lines hidden")
+					i = end
+					continue
+				}
+			}
+		}
+		if line.Kind == text.SyntaxDiffContext && d.layout.collapseContext {
+			end := i + 1
+			for end < len(doc.Lines) && doc.Lines[end].Kind == text.SyntaxDiffContext {
+				end++
+			}
+			for j := i; j < end; j++ {
+				if end-i > 5 && j == i+2 {
+					d.appendFold(j, end-2, "unchanged lines")
+					j = end - 2
+				}
+				companion := -1
+				if d.layout.split {
+					companion = j
+				}
+				appendRow(j, companion, d.layout.split)
+			}
+			i = end
+			continue
+		}
 		switch {
 		case line.Hidden:
 			i++
@@ -144,6 +193,20 @@ func (p *ViewportProjection) buildDiffRows(doc *text.DiffDocument, width int) {
 		}
 	}
 }
+
+func (d *viewportDiff) appendFold(start, end int, label string) {
+	if d.foldRows == nil {
+		d.foldRows = make(map[int]string)
+	}
+	index := len(d.rows)
+	d.foldRows[index] = fmt.Sprintf("[...] %d %s", end-start, label)
+	d.rows = append(d.rows, diffViewportRow{left: diffRowSpan{line: int32(start)}, right: diffRowSpan{line: -1}})
+	for i := start; i < end; i++ {
+		d.lineRows[i] = uint32(index) + 1
+	}
+}
+
+func (p *ViewportProjection) DiffFoldLabel(row int) string { return p.diff.foldRows[row] }
 
 func diffPaneRow(rows []ViewportRow, i int) diffRowSpan {
 	if i >= len(rows) {
@@ -176,6 +239,13 @@ func (p *ViewportProjection) DiffInfo(line int) (text.DiffLine, int, bool) {
 	return p.format.diff.Lines[line], p.diff.layout.numberWidth, true
 }
 
+func (p *ViewportProjection) DiffSpans(line int) []text.DiffSpan {
+	if p.diff == nil {
+		return nil
+	}
+	return p.format.diff.Intraline(line)
+}
+
 func (p *ViewportProjection) diffRowAt(line int) int {
 	for i := min(line, len(p.diff.lineRows)-1); i >= 0; i-- {
 		if row := p.diff.lineRows[i]; row != 0 {
@@ -183,4 +253,14 @@ func (p *ViewportProjection) diffRowAt(line int) int {
 		}
 	}
 	return 0
+}
+
+func (p *ViewportProjection) diffAnchor(anchor ViewportRow) int {
+	first := p.diffRowAt(anchor.Line)
+	next := sort.Search(p.Len()-first, func(i int) bool {
+		left, right, _ := p.DiffRow(first + i)
+		return (left.Line != anchor.Line || left.Span.Start > anchor.Span.Start) &&
+			(right.Line != anchor.Line || right.Span.Start > anchor.Span.Start)
+	})
+	return first + max(0, next-1)
 }

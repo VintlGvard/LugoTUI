@@ -462,7 +462,11 @@ return {view=ui.diff_view{id="diff", text=patch, diff_mode="auto", show_scrollba
 
 DiffView takes unified diff **text**, not paths or commands. It defaults to soft wrap and old/new line numbers. `unified` always uses one pane. `auto` uses two panes from 72 usable columns; `side_by_side` requests them from 24 columns, provided both gutters leave space for content. Use `SoftWrap(false)` / `soft_wrap=false` to pan the panes together instead of wrapping. File and hunk headers and the missing-newline marker span the full width. Unrecognized lines remain visible as plain text; binary patches show their marker rather than encoded payload.
 
-The current terminal theme supplies diff colors. The `c` key copies the full sanitized unified source, including any lines hidden from the display. Drag selection addresses that same source, also in two-pane mode: its endpoints bound a unified range, not a rectangle. Numbers, split separators and soft wraps are display-only. The same 1 MiB text budget and control-sequence filtering as CodeBlock apply.
+The current terminal theme supplies diff colors. In contiguous removal/addition runs, paired lines get bold underlines on changed tokens without splitting visible graphemes. The comparison is limited to 2,048 bytes and 64 tokens on either side, and 1,048,576 combined bytes and comparison cells per document. Pairs beyond the budget retain line colors without intraline marks.
+
+Use `n` / `p` or the two-key chords `] c` / `[ c` to jump between hunk headings. `Space` toggles the targeted hunk after a jump, or the hunk at the top of the viewport. `z` toggles long context runs, keeping the first and last two lines of a run with at least six lines. `CollapseContext(true)` / `collapse_context=true` starts with context collapsed. Fold state persists through resize and is reset on source replacement.
+
+The `c` key copies the full sanitized unified source, including folded lines and binary patch records hidden from the display. Drag selection addresses that same source, also in two-pane mode: its endpoints bound a unified range, not a rectangle. Numbers, fold labels, split separators and soft wraps are display-only. The same 1 MiB text budget and control-sequence filtering as CodeBlock apply.
 
 ### VirtualList
 

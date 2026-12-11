@@ -29,9 +29,9 @@ func (r *Runtime) reconcileTextSelection() {
 	}
 }
 
-func (r *Runtime) refreshTextSelectionLayout() {
-	if r.selection.Active && r.layoutSizeKnown && !r.inAction &&
-		(!r.layoutValid || r.lastLayoutRev != r.Revision) {
+func (r *Runtime) refreshInputLayout() {
+	if r.layoutSizeKnown && !r.inAction && (!r.layoutValid || r.lastLayoutRev != r.Revision) &&
+		(r.selection.Active || widgets.IsFormattedViewport(r.Nodes[r.Focus])) {
 		r.placeLayout(r.layoutViewport())
 	}
 }

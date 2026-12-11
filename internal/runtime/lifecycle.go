@@ -678,7 +678,7 @@ func (r *Runtime) key(e *tcell.EventKey) error {
 	if r.hasTooltips && e != nil && e.Key() == tcell.KeyEscape {
 		r.dismissTooltips()
 	}
-	r.refreshTextSelectionLayout()
+	r.refreshInputLayout()
 	r.refreshVirtualInput()
 	r.ClipboardAdapter()
 	st := r.inputState()
@@ -728,7 +728,7 @@ func (r *Runtime) mouse(e *tcell.EventMouse) error {
 	if !r.inAction {
 		r.refreshAnchors()
 	}
-	r.refreshTextSelectionLayout()
+	r.refreshInputLayout()
 	r.refreshVirtualInput()
 	st := r.inputState()
 	ctx := r.widgetContextWithFocus(st)

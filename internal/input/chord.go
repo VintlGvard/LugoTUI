@@ -23,12 +23,13 @@ const (
 )
 
 type ChordState struct {
-	Clock    core.Clock
-	Leader   string
-	Timeout  time.Duration
-	history  []*tcell.EventKey
-	tokens   []string
-	deadline time.Time
+	Clock     core.Clock
+	Leader    string
+	Timeout   time.Duration
+	history   []*tcell.EventKey
+	tokens    []string
+	deadline  time.Time
+	diffOwner string
 }
 
 func (s *ChordState) now() time.Time {
@@ -79,6 +80,7 @@ func (s *ChordState) Reset() {
 	s.history = s.history[:0]
 	s.tokens = s.tokens[:0]
 	s.deadline = time.Time{}
+	s.diffOwner = ""
 }
 
 func (s *ChordState) Expire(now time.Time) bool {

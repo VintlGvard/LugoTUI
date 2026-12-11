@@ -121,6 +121,10 @@ type viewportPainter struct {
 }
 
 func (v *viewportPainter) paintDiff(index, y int, body, gutterClip core.Rect, gutterX int) {
+	if folded := v.p.DiffFoldLabel(index); folded != "" {
+		terminal.Put(v.cb, body.X, y, folded, v.style.Dim(true), v.clip.Intersect(body))
+		return
+	}
 	left, right, split := v.p.DiffRow(index)
 	if split {
 		a, b := v.p.DiffPanes(body)
@@ -180,8 +184,9 @@ func (v *viewportPainter) paintRow(row widgets.ViewportRow, y int, body core.Rec
 	highlights := v.decor.highlights
 	highlight := sort.Search(len(highlights), func(i int) bool { return highlights[i].end > index })
 	inSelection := !v.selection.Empty() && row.Line >= v.start.Line && row.Line <= v.end.Line
+	changes := v.p.DiffSpans(row.Line)
 	x := body.X + v.p.Column(row, first) - v.scrollX
-	if ascii, ok := v.p.ASCII(row); ok && !v.hasStyles && !inSelection && (highlight == len(highlights) || highlights[highlight].start >= index+last-first) {
+	if ascii, ok := v.p.ASCII(row); ok && !v.hasStyles && !inSelection && len(changes) == 0 && (highlight == len(highlights) || highlights[highlight].start >= index+last-first) {
 		terminal.Put(v.cb, x, y, ascii[first-row.Span.Start:last-row.Span.Start], rowStyle, clip)
 		return
 	}
@@ -208,6 +213,12 @@ func (v *viewportPainter) paintRow(row widgets.ViewportRow, y int, body core.Rec
 		}
 		if highlight < len(highlights) && highlights[highlight].start <= index {
 			cellStyle = cellStyle.Reverse(true)
+		}
+		for len(changes) != 0 && changes[0].End <= uint32(offset) {
+			changes = changes[1:]
+		}
+		if len(changes) != 0 && changes[0].Start < uint32(offset+len(glyph)) {
+			cellStyle = cellStyle.Bold(true).Underline(true)
 		}
 		if inSelection && v.selection.Contains(core.TextPos{Line: row.Line, Col: i}) {
 			cellStyle = v.selectedStyle

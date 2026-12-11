@@ -18,12 +18,20 @@ type CollectionState struct {
 	ExpandedVer        uint64
 	ItemsCache         any
 	ViewportCache      any
+	DiffFolds          *DiffFolds
+	DiffTarget         int
 	ChoiceID           string
 	HasChoice          bool
 	DeclaredQuery      string
 	Projection         any
 	Table              *TableState
 	TreeBeforeFilterID string
+}
+
+type DiffFolds struct {
+	Source                   string
+	DeclaredContext, Context bool
+	Hunks                    map[int]struct{}
 }
 
 type TableOrder struct {

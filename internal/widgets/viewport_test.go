@@ -73,6 +73,33 @@ func TestRichViewportSharesMeasuredGeometryAndRetainsPrefix(t *testing.T) {
 	}
 }
 
+func TestDiffProjectionReusesParsedSourceAndGeometry(t *testing.T) {
+	const src = "@@ -1 +1 @@\n-old 👩‍💻\n+new 👩‍🚀\n"
+	n := Viewport(src).SetID("diff").DiffMode("auto").SoftWrap(true)
+	n.Cache.LastPropText = src
+	s := &state.WidgetState{}
+	MeasureStyledViewport(n, s)
+	before := PrepareViewport(n, s, 88, 8)
+	if again := PrepareViewport(n, s, 88, 8); again != before {
+		t.Fatal("unchanged source rebuilt the projection")
+	}
+	n.Cache.LastPropText = "\x1b[1m" + src
+	updated := PrepareViewport(n, s, 88, 8)
+	if updated == before || updated.doc != before.doc || updated.diff != before.diff || updated.format.diff != before.format.diff {
+		t.Fatal("controls-only change lost cached parse, layout or geometry")
+	}
+	narrow := PrepareViewport(n, s, 32, 8)
+	if narrow.diff.layout.split || narrow.format != updated.format || narrow.doc != updated.doc {
+		t.Fatal("resize reparsed or reshaped the diff")
+	}
+	ctx := &Context{State: map[string]*state.WidgetState{n.ID: s}}
+	ToggleDiffFold(ctx, n, narrow, true)
+	folded := PrepareViewport(n, s, 32, 8)
+	if !ctx.LayoutDirty || folded == narrow || folded.format != narrow.format || folded.DiffFoldLabel(1) != "[...] 2 hunk lines hidden" {
+		t.Fatal("hunk folding did not invalidate only visual rows")
+	}
+}
+
 func BenchmarkViewport5000Projection(b *testing.B) {
 	base := strings.Repeat("event 界 👩‍💻 with a long message\n", 5000)
 	for _, mode := range []string{"cold", "append", "resize"} {
@@ -96,6 +123,32 @@ func BenchmarkViewport5000Projection(b *testing.B) {
 					width = 32
 				}
 				PrepareViewport(n, s, width, 40)
+			}
+		})
+	}
+}
+
+func BenchmarkDiffViewport5000Projection(b *testing.B) {
+	source := "@@ -1,5001 +1,5001 @@\n" + strings.Repeat(" unchanged setting 界\n", 5000) + "-old\n+new"
+	for _, mode := range []string{"cached", "resize", "fold"} {
+		b.Run(mode, func(b *testing.B) {
+			n := Viewport(source).DiffMode("auto").SoftWrap(true).ShowLineNumbers(true)
+			n.Cache.LastPropText = source
+			s := &state.WidgetState{}
+			initial := PrepareViewport(n, s, 88, 24)
+			width := 88
+			var folds *state.DiffFolds
+			switch mode {
+			case "resize":
+				width = 40
+			case "fold":
+				folds = &state.DiffFolds{Source: source, Context: true}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				s.Collection.ViewportCache = initial
+				s.Collection.DiffFolds = folds
+				PrepareViewport(n, s, width, 24)
 			}
 		})
 	}

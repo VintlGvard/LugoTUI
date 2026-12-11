@@ -137,6 +137,21 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 	}
 	scope := ScopeFromContext(ctx)
 	preferBindings := false
+	chord := opts.Chord
+	if chord == nil && opts.Focus != nil {
+		chord = opts.Focus.Chord
+	}
+	if chord != nil {
+		chord.Expire(chord.now())
+		if chord.diffOwner != "" {
+			if n == nil || n.ID != chord.diffOwner {
+				chord.Reset()
+			} else if e.Key() == tcell.KeyEscape {
+				chord.Reset()
+				return nil
+			}
+		}
+	}
 	if ctx.Selection.Active {
 		if e.Key() == tcell.KeyEscape {
 			ctx.ClearTextSelection()
@@ -149,13 +164,11 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 			}
 		}
 	}
-	chord := opts.Chord
-	if chord == nil && opts.Focus != nil {
-		chord = opts.Focus.Chord
-	}
 	if chord != nil {
-		chord.Expire(chord.now())
 		if chord.Active() {
+			if resumeDiffChord(ctx, n, chord, e) {
+				return nil
+			}
 			ck := scopeKeymapForChord(ctx.Root, scope, opts)
 			action, status := ck.MatchChord(chord, e)
 			switch status {
@@ -268,7 +281,10 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		}
 	}
 	s := ctx.State[n.ID]
-	if e.Key() == tcell.KeyRune && e.Rune() == 'c' && e.Modifiers() == 0 && !widgets.Flag(n, "disabled") {
+	if handleDiffKey(ctx, n, chord, e) {
+		return nil
+	}
+	if e.Key() == tcell.KeyRune && e.Rune() == 'c' && e.Modifiers() == 0 && widgets.IsFormattedViewport(n) && !widgets.Flag(n, "disabled") {
 		if p := widgets.CachedViewport(s); p != nil {
 			if source, ok := p.CopySource(ctx.Text(n)); ok {
 				return ensureClipboard(ctx).Write(source)

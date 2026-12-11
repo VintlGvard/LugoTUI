@@ -3,6 +3,7 @@ package text
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestParseDiffLineNumbersAndFallback(t *testing.T) {
@@ -47,8 +48,17 @@ func FuzzParseDiff(f *testing.F) {
 			t.Fatalf("source or line count changed")
 		}
 		for i, line := range doc.Lines {
-			if strings.Contains(doc.LineText(i), "\n") || int(line.Old) > doc.MaxNumber || int(line.New) > doc.MaxNumber {
+			plain := doc.LineText(i)
+			if strings.Contains(plain, "\n") || int(line.Old) > doc.MaxNumber || int(line.New) > doc.MaxNumber {
 				t.Fatalf("bad line %d: %+v", i, line)
+			}
+			end := line.Offset + 1
+			for _, span := range doc.Intraline(i) {
+				if span.Start < end || span.Start >= span.End || span.End > line.Offset+uint32(len(plain)) ||
+					!utf8.RuneStart(source[span.Start]) || span.End < uint32(len(source)) && !utf8.RuneStart(source[span.End]) {
+					t.Fatalf("invalid intraline range in line %d: %+v", i, span)
+				}
+				end = span.End
 			}
 		}
 		end := 0
@@ -59,6 +69,24 @@ func FuzzParseDiff(f *testing.F) {
 			end = hunk.End
 		}
 	})
+}
+
+func TestDiffIntralineMarksSeparateWordsAndBounds(t *testing.T) {
+	long := strings.Repeat("component + ", 300)
+	source := "@@ -1,2 +1,2 @@\n-constant(old) + keep + timeout\n+constant(new) + keep + deadline\n-" + long + "a\n+" + long + "b"
+	d := ParseDiff(source)
+	for _, tc := range []struct {
+		line int
+		want string
+	}{{1, "old|timeout"}, {2, "new|deadline"}, {3, ""}, {4, ""}} {
+		var changes []string
+		for _, span := range d.Intraline(tc.line) {
+			changes = append(changes, source[span.Start:span.End])
+		}
+		if got := strings.Join(changes, "|"); got != tc.want {
+			t.Fatalf("changed tokens on line %d = %q, want %q", tc.line, got, tc.want)
+		}
+	}
 }
 
 func BenchmarkParseDiff5000(b *testing.B) {

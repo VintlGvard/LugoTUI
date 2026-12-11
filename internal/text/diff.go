@@ -10,12 +10,14 @@ type DiffDocument struct {
 	Lines     []DiffLine
 	Hunks     []DiffHunk
 	MaxNumber int
+	changes   []DiffSpan
 }
 
 type DiffLine struct {
-	Offset, Old, New uint32
-	Kind             SyntaxKind
-	Hidden           bool
+	Offset, Old, New       uint32
+	firstChange, endChange uint32
+	Kind                   SyntaxKind
+	Hidden                 bool
 }
 
 type DiffHunk struct{ Start, End int }
@@ -38,6 +40,7 @@ func ParseDiff(source string) *DiffDocument {
 		}
 		offset += len(line) + 1
 	}
+	doc.indexIntraline()
 	return doc
 }
 

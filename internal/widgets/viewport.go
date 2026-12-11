@@ -146,13 +146,14 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	old := CachedViewport(st)
 	m := measureViewport(n, old, viewportInputFor(n))
 	n.Cache.ViewportMeasure = nil
+	syncDiffViewState(n, st, old, m.input)
 	gutter := 0
 	if Flag(n, "show_line_numbers") {
 		gutter = decimalDigits(len(m.doc.lines)) + 2
 	}
 	n.Cache.Scrollbar = Flag(n, "show_scrollbar") && width > 0
 	if !n.Cache.Scrollbar && width >= 2 && Str(n, "show_scrollbar", "") == "auto" {
-		candidate := projectViewportFor(n, old, m, gutter, width-1)
+		candidate := projectViewportFor(n, st, old, m, gutter, width-1)
 		if candidate.Len() > height {
 			n.Cache.Scrollbar = true
 			storeViewport(st, candidate)
@@ -162,14 +163,14 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	if n.Cache.Scrollbar {
 		width--
 	}
-	p := projectViewportFor(n, old, m, gutter, width)
+	p := projectViewportFor(n, st, old, m, gutter, width)
 	storeViewport(st, p)
 	return p
 }
 
-func projectViewportFor(n *Node, old *ViewportProjection, m viewportMeasure, gutter, width int) *ViewportProjection {
+func projectViewportFor(n *Node, st *state.WidgetState, old *ViewportProjection, m viewportMeasure, gutter, width int) *ViewportProjection {
 	if m.input.diff {
-		return projectDiffViewport(n, old, m, width)
+		return projectDiffViewport(n, st, old, m, width)
 	}
 	return projectViewport(old, m, gutter, viewportWrap(n, width-gutter))
 }
@@ -289,7 +290,7 @@ func (p *ViewportProjection) RetainAnchor(old *ViewportProjection, offset int) i
 	}
 	anchor := old.Row(max(0, offset))
 	if p.diff != nil {
-		return p.diffRowAt(anchor.Line)
+		return p.diffAnchor(anchor)
 	}
 	if p.rows == nil {
 		return anchor.Line

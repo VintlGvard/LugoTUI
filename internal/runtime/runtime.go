@@ -517,7 +517,7 @@ func (r *Runtime) CopySelection() (string, error) {
 	if r.inRender {
 		return "", ErrMutationDuringRender
 	}
-	r.refreshTextSelectionLayout()
+	r.refreshInputLayout()
 	r.reconcileTextSelection()
 	if r.selection.Empty() {
 		return "", nil

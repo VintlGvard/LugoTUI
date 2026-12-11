@@ -106,8 +106,12 @@ func (c *Context) StartTextSelectionAt(n *Node, x, y int) bool {
 		if vp == nil {
 			return false
 		}
-		clip := ViewportBody(n, vp).Intersect(n.Clip)
+		body := ViewportBody(n, vp)
+		clip := body.Intersect(n.Clip)
 		if x < clip.X || x >= clip.X+clip.W || y < clip.Y || y >= clip.Y+clip.H {
+			return false
+		}
+		if vp.diff != nil && vp.DiffFoldLabel(c.State[n.ID].Scroll+y-body.Y) != "" {
 			return false
 		}
 	}

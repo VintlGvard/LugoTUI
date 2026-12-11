@@ -33,28 +33,40 @@ func viewportInputFor(n *Node) viewportInput {
 }
 
 func prepareFormattedViewport(input viewportInput, old *ViewportProjection) *viewportFormat {
-	if old != nil && old.format != nil && old.format.input == input {
-		return old.format
+	var previous *viewportFormat
+	if old != nil {
+		previous = old.format
+	}
+	if previous != nil && previous.input == input {
+		return previous
 	}
 	formatted := &viewportFormat{input: input, source: input.source}
 	if !input.rich {
-		if old != nil && old.format != nil && !old.format.input.rich && old.format.input.source == input.source {
-			formatted.source = old.format.source
+		if previous != nil && !previous.input.rich && previous.input.source == input.source {
+			formatted.source = previous.source
 		} else {
 			formatted.source = text.SanitizeSource(input.source).PlainText()
 		}
 		if input.code {
-			formatted.tokens = text.CompileSyntax(formatted.source, input.language)
+			if previous != nil && previous.input.code && !previous.input.rich && previous.input.language == input.language && previous.source == formatted.source {
+				formatted.tokens = previous.tokens
+			} else {
+				formatted.tokens = text.CompileSyntax(formatted.source, input.language)
+			}
 		}
 	}
 	if input.diff {
-		formatted.diff = text.ParseDiff(formatted.source)
+		if previous != nil && previous.diff != nil && previous.source == formatted.source {
+			formatted.diff = previous.diff
+		} else {
+			formatted.diff = text.ParseDiff(formatted.source)
+		}
 	}
 	return formatted
 }
 
 func CodeLanguage(n *Node) (string, bool) {
-	if n.Type != "viewport" {
+	if n == nil || n.Type != "viewport" {
 		return "", false
 	}
 	if _, diff := n.Props["diff_mode"].(string); diff {

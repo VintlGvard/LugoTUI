@@ -1,0 +1,27 @@
+# size 88x12
+--- text ---
+diff --git a/log b/log
+--- a/log
++++ b/log
+@@ -10,3 +20,3 @@ sample
+10  first                                  |20  first
+11 -old 界                                 |21 +new é
+12  last                                   |22  last
+\ No newline at end of file
+
+
+
+
+--- style ---
+r00: [0..21:fg=#88c0d0,bg=#171c26,a=B] [22..87:fg=#88c0d0,bg=#171c26]
+r01: [0..8:fg=#88c0d0,bg=#171c26,a=B] [9..87:fg=#88c0d0,bg=#171c26]
+r02: [0..8:fg=#88c0d0,bg=#171c26,a=B] [9..87:fg=#88c0d0,bg=#171c26]
+r03: [0..23:fg=#88c0d0,bg=#171c26,a=B] [24..87:fg=#88c0d0,bg=#171c26]
+r04: [0..2:fg=#88c0d0,bg=#171c26,a=D] [3..8:fg=#d8dee9,bg=#171c26] [9..42:fg=#88c0d0,bg=#171c26] [43..46:fg=#88c0d0,bg=#171c26,a=D] [47..52:fg=#d8dee9,bg=#171c26] [53..87:fg=#88c0d0,bg=#171c26]
+r05: [0..2:fg=#88c0d0,bg=#171c26,a=D] [3:fg=#d8dee9,bg=#342026] [4..6:fg=#d8dee9,bg=#342026,a=BU] [7:fg=#d8dee9,bg=#342026] [8:w=2,fg=#d8dee9,bg=#342026,a=BU] [9:w=0] [10..42:fg=#88c0d0,bg=#171c26] [43..46:fg=#88c0d0,bg=#171c26,a=D] [47:fg=#a3be8c,bg=#1e2f26] [48..50:fg=#a3be8c,bg=#1e2f26,a=BU] [51:fg=#a3be8c,bg=#1e2f26] [52:comb=1,fg=#a3be8c,bg=#1e2f26,a=BU] [53..87:fg=#88c0d0,bg=#171c26]
+r06: [0..2:fg=#88c0d0,bg=#171c26,a=D] [3..7:fg=#d8dee9,bg=#171c26] [8..42:fg=#88c0d0,bg=#171c26] [43..46:fg=#88c0d0,bg=#171c26,a=D] [47..51:fg=#d8dee9,bg=#171c26] [52..87:fg=#88c0d0,bg=#171c26]
+r07: [0..26:fg=#d8dee9,bg=#171c26] [27..87:fg=#88c0d0,bg=#171c26]
+r08: [0..87:fg=#88c0d0,bg=#171c26]
+r09: [0..87:fg=#88c0d0,bg=#171c26]
+r10: [0..87:fg=#88c0d0,bg=#171c26]
+r11: [0..87:fg=#88c0d0,bg=#171c26]
