@@ -1,0 +1,2815 @@
+{
+  "$defs": {
+    "Anchor": {
+      "type": "object"
+    },
+    "BorderGlyphs": {
+      "type": "object"
+    },
+    "BorderSides": {
+      "type": "object"
+    },
+    "BorderStyle": {
+      "enum": [
+        "single",
+        "rounded",
+        "double",
+        "thick",
+        "heavy",
+        "ascii",
+        "none",
+        "true",
+        "false"
+      ],
+      "type": "string"
+    },
+    "Choice": {
+      "type": "object"
+    },
+    "ColumnSpec": {
+      "type": "object"
+    },
+    "CursorStyle": {
+      "type": "string"
+    },
+    "Document": {
+      "type": "object"
+    },
+    "EditorSpan": {
+      "type": "object"
+    },
+    "FileEntry": {
+      "type": "object"
+    },
+    "Highlight": {
+      "type": "object"
+    },
+    "Insets": {
+      "type": "object"
+    },
+    "Key": {
+      "type": "object"
+    },
+    "ListItem": {
+      "type": "object"
+    },
+    "SharedProps": {
+      "properties": {
+        "align_self": {
+          "description": "Cross-axis alignment override for this node.",
+          "enum": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "type": "string"
+        },
+        "anchor": {
+          "$ref": "#/$defs/Anchor",
+          "description": "Placement relative to an existing node or its cursor."
+        },
+        "auto_focus": {
+          "description": "Request focus when this node is mounted.",
+          "type": "boolean"
+        },
+        "basis": {
+          "$ref": "#/$defs/Size",
+          "description": "Initial size on the flex main axis."
+        },
+        "bg": {
+          "description": "Background color.",
+          "type": "string"
+        },
+        "bold": {
+          "description": "Use a bold terminal style.",
+          "type": "boolean"
+        },
+        "border": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BorderStyle"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/BorderSides"
+            }
+          ],
+          "description": "Enable or configure the border."
+        },
+        "border_bg": {
+          "description": "Border background color.",
+          "type": "string"
+        },
+        "border_bottom": {
+          "description": "Draw the bottom border.",
+          "type": "boolean"
+        },
+        "border_color": {
+          "description": "Legacy border foreground color alias.",
+          "type": "string"
+        },
+        "border_fg": {
+          "description": "Border foreground color.",
+          "type": "string"
+        },
+        "border_glyphs": {
+          "$ref": "#/$defs/BorderGlyphs",
+          "description": "Explicit glyphs for border edges and corners."
+        },
+        "border_left": {
+          "description": "Draw the left border.",
+          "type": "boolean"
+        },
+        "border_right": {
+          "description": "Draw the right border.",
+          "type": "boolean"
+        },
+        "border_sides": {
+          "$ref": "#/$defs/BorderSides",
+          "description": "Set which border edges are drawn."
+        },
+        "border_style": {
+          "$ref": "#/$defs/BorderStyle",
+          "description": "Named border glyph preset."
+        },
+        "border_top": {
+          "description": "Draw the top border.",
+          "type": "boolean"
+        },
+        "bottom": {
+          "$ref": "#/$defs/Size",
+          "description": "Inset from the bottom edge."
+        },
+        "dim": {
+          "description": "Use a dim terminal style.",
+          "type": "boolean"
+        },
+        "direction": {
+          "description": "Main axis used by a flex container.",
+          "enum": [
+            "row",
+            "column"
+          ],
+          "type": "string"
+        },
+        "disabled": {
+          "default": false,
+          "description": "Exclude this node from interactive activation.",
+          "type": "boolean"
+        },
+        "fg": {
+          "description": "Foreground color.",
+          "type": "string"
+        },
+        "focusable": {
+          "description": "Override whether the node can receive keyboard focus.",
+          "type": "boolean"
+        },
+        "grow": {
+          "default": 0,
+          "description": "Weight for distributing unused space on the main axis.",
+          "type": "number"
+        },
+        "height": {
+          "$ref": "#/$defs/Size",
+          "description": "Requested height before layout constraints."
+        },
+        "hidden": {
+          "default": false,
+          "description": "Exclude the node and its descendants from layout and painting.",
+          "type": "boolean"
+        },
+        "hover_bg": {
+          "description": "Background color when hovered.",
+          "type": "string"
+        },
+        "hover_fg": {
+          "description": "Foreground color when hovered.",
+          "type": "string"
+        },
+        "italic": {
+          "description": "Use an italic terminal style.",
+          "type": "boolean"
+        },
+        "layer": {
+          "description": "Semantic overlay plane controlling paint and hit order.",
+          "enum": [
+            "base",
+            "popup",
+            "dialog",
+            "toast",
+            "critical"
+          ],
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/Size",
+          "description": "Inset from the left edge."
+        },
+        "margin": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Insets"
+            }
+          ],
+          "description": "External spacing for one or more edges in cells."
+        },
+        "margin_bottom": {
+          "description": "External spacing on the bottom edge.",
+          "type": "number"
+        },
+        "margin_horizontal": {
+          "description": "External spacing on both horizontal edges.",
+          "type": "number"
+        },
+        "margin_left": {
+          "description": "External spacing on the left edge.",
+          "type": "number"
+        },
+        "margin_right": {
+          "description": "External spacing on the right edge.",
+          "type": "number"
+        },
+        "margin_top": {
+          "description": "External spacing on the top edge.",
+          "type": "number"
+        },
+        "margin_vertical": {
+          "description": "External spacing on both vertical edges.",
+          "type": "number"
+        },
+        "margin_x": {
+          "description": "Alias for horizontal margin.",
+          "type": "number"
+        },
+        "margin_y": {
+          "description": "Alias for vertical margin.",
+          "type": "number"
+        },
+        "max_height": {
+          "$ref": "#/$defs/Size",
+          "description": "Maximum height constraint."
+        },
+        "max_width": {
+          "$ref": "#/$defs/Size",
+          "description": "Maximum width constraint."
+        },
+        "min_height": {
+          "$ref": "#/$defs/Size",
+          "description": "Minimum height constraint."
+        },
+        "min_width": {
+          "$ref": "#/$defs/Size",
+          "description": "Minimum width constraint."
+        },
+        "nav": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Explicit directional focus targets.",
+          "type": "object"
+        },
+        "nav_down": {
+          "description": "Focus target below this node.",
+          "type": "string"
+        },
+        "nav_left": {
+          "description": "Focus target to the left of this node.",
+          "type": "string"
+        },
+        "nav_right": {
+          "description": "Focus target to the right of this node.",
+          "type": "string"
+        },
+        "nav_up": {
+          "description": "Focus target above this node.",
+          "type": "string"
+        },
+        "on_blur": {
+          "description": "Action dispatched on blur.",
+          "type": "string"
+        },
+        "on_focus": {
+          "description": "Action dispatched on focus.",
+          "type": "string"
+        },
+        "on_hover": {
+          "description": "Action dispatched on hover.",
+          "type": "string"
+        },
+        "on_leave": {
+          "description": "Action dispatched on leave.",
+          "type": "string"
+        },
+        "on_mouse": {
+          "description": "Action dispatched on mouse.",
+          "type": "string"
+        },
+        "padding": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Insets"
+            }
+          ],
+          "description": "Internal spacing for one or more edges in cells."
+        },
+        "padding_bottom": {
+          "description": "Internal spacing on the bottom edge.",
+          "type": "number"
+        },
+        "padding_horizontal": {
+          "description": "Internal spacing on both horizontal edges.",
+          "type": "number"
+        },
+        "padding_left": {
+          "description": "Internal spacing on the left edge.",
+          "type": "number"
+        },
+        "padding_right": {
+          "description": "Internal spacing on the right edge.",
+          "type": "number"
+        },
+        "padding_top": {
+          "description": "Internal spacing on the top edge.",
+          "type": "number"
+        },
+        "padding_vertical": {
+          "description": "Internal spacing on both vertical edges.",
+          "type": "number"
+        },
+        "padding_x": {
+          "description": "Alias for horizontal padding.",
+          "type": "number"
+        },
+        "padding_y": {
+          "description": "Alias for vertical padding.",
+          "type": "number"
+        },
+        "portal": {
+          "description": "Paint this node in the overlay index rather than its parent's paint pass.",
+          "type": "boolean"
+        },
+        "position": {
+          "default": "relative",
+          "description": "Participate in flow or use absolute insets.",
+          "enum": [
+            "relative",
+            "absolute"
+          ],
+          "type": "string"
+        },
+        "reverse": {
+          "description": "Use a reverse-video terminal style.",
+          "type": "boolean"
+        },
+        "right": {
+          "$ref": "#/$defs/Size",
+          "description": "Inset from the right edge."
+        },
+        "shrink": {
+          "description": "Weight for reducing size when available space is insufficient.",
+          "type": "number"
+        },
+        "strikethrough": {
+          "description": "Draw text with a strike line.",
+          "type": "boolean"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Style"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Inline style or a named Lua style."
+        },
+        "top": {
+          "$ref": "#/$defs/Size",
+          "description": "Inset from the top edge."
+        },
+        "underline": {
+          "description": "Draw an underline using the terminal style.",
+          "type": "boolean"
+        },
+        "underline_color": {
+          "description": "Underline color where supported.",
+          "type": "string"
+        },
+        "underline_style": {
+          "$ref": "#/$defs/UnderlineStyle",
+          "description": "Underline pattern where supported."
+        },
+        "url": {
+          "description": "Safe hyperlink target for the displayed text.",
+          "type": "string"
+        },
+        "width": {
+          "$ref": "#/$defs/Size",
+          "description": "Requested width before layout constraints."
+        },
+        "z_index": {
+          "description": "Paint and hit priority within the overlay plane.",
+          "type": "number"
+        }
+      }
+    },
+    "Size": {
+      "anyOf": [
+        {
+          "maximum": 1000000,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "pattern": "^(auto|[0-9]+(\\.[0-9]+)?%)$",
+          "type": "string"
+        }
+      ]
+    },
+    "Span": {
+      "type": "object"
+    },
+    "Style": {
+      "type": "object"
+    },
+    "TableRow": {
+      "type": "object"
+    },
+    "TreeItem": {
+      "type": "object"
+    },
+    "UnderlineStyle": {
+      "type": "string"
+    },
+    "Value": true
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "description": "Short themed status label.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "severity": {
+              "description": "Semantic status color or emphasis.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warn",
+                "error"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "badge"
+        }
+      },
+      "title": "badge"
+    },
+    {
+      "description": "Labeled horizontal bars for numeric values.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "empty_text": {
+              "description": "Placeholder when the data set has no visible entries.",
+              "type": "string"
+            },
+            "labels": {
+              "description": "Labels paired with numeric chart samples.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "values": {
+              "description": "Numeric samples plotted by the component.",
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "bar_chart"
+        }
+      },
+      "title": "bar_chart"
+    },
+    {
+      "description": "General container with optional border, key bindings or modal behavior.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "arm_delay": {
+              "description": "Extra modal activation guard time in milliseconds.",
+              "type": "integer"
+            },
+            "backdrop": {
+              "description": "Treatment of the area behind a modal, or a color override.",
+              "examples": [
+                "none",
+                "dim",
+                "fill"
+              ],
+              "type": "string"
+            },
+            "close_on_backdrop": {
+              "description": "Close the modal on a recognized backdrop click.",
+              "type": "boolean"
+            },
+            "close_on_esc": {
+              "description": "Close the active modal on an unhandled Escape.",
+              "type": "boolean"
+            },
+            "flex_wrap": {
+              "default": false,
+              "description": "Move children to another flex line when needed.",
+              "type": "boolean"
+            },
+            "guard_activation": {
+              "description": "Guard a newly opened modal against an activation from the previous scope.",
+              "type": "boolean"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "modal": {
+              "description": "Trap application focus and input within this scope when active.",
+              "type": "boolean"
+            },
+            "on_backdrop_click": {
+              "description": "Action dispatched on backdrop click.",
+              "type": "string"
+            },
+            "on_close": {
+              "description": "Action dispatched on close.",
+              "type": "string"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "box"
+        }
+      },
+      "title": "box"
+    },
+    {
+      "description": "Focusable action with keyboard and mouse activation.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "button_style": {
+              "description": "Named button appearance.",
+              "enum": [
+                "plain",
+                "filled",
+                "chevrons",
+                "parens"
+              ],
+              "type": "string"
+            },
+            "dialog_cancel": {
+              "description": "Mark the button as the dialog's cancel action.",
+              "type": "boolean"
+            },
+            "form_action": {
+              "description": "Submit or cancel the enclosing form.",
+              "enum": [
+                "submit",
+                "cancel"
+              ],
+              "type": "string"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "on_click": {
+              "description": "Action dispatched on click.",
+              "type": "string"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            },
+            "prefix": {
+              "description": "Text drawn before the label.",
+              "type": "string"
+            },
+            "suffix": {
+              "description": "Text drawn after the label.",
+              "type": "string"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "button"
+        }
+      },
+      "title": "button"
+    },
+    {
+      "description": "Boolean field shown as a check box.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "checked": {
+              "description": "Initial boolean value when no bound value overrides it.",
+              "type": "boolean"
+            },
+            "label": {
+              "description": "Visible label for the component.",
+              "type": "string"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Require a nonempty field for form submission.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "checkbox"
+        }
+      },
+      "title": "checkbox"
+    },
+    {
+      "description": "Vertical flex container.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "align": {
+              "description": "Child alignment on the cross axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string"
+            },
+            "flex_wrap": {
+              "default": false,
+              "description": "Move children to another flex line when needed.",
+              "type": "boolean"
+            },
+            "gap": {
+              "description": "Space between children in cells.",
+              "type": "number"
+            },
+            "justify": {
+              "description": "Distribute children on the main axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "space-between",
+                "space-around"
+              ],
+              "type": "string"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "column"
+        }
+      },
+      "title": "column"
+    },
+    {
+      "description": "Focusable cursor marker with configurable shape and blink behavior.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "blink_speed": {
+              "description": "Cursor blink interval in milliseconds.",
+              "type": "integer"
+            },
+            "char": {
+              "description": "Glyph painted by the cursor component.",
+              "type": "string"
+            },
+            "cursor_style": {
+              "$ref": "#/$defs/CursorStyle",
+              "description": "Native or emulated terminal cursor shape."
+            },
+            "mode": {
+              "default": "blink",
+              "description": "Display mode for this component.",
+              "enum": [
+                "blink",
+                "static",
+                "hidden",
+                "hide"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "cursor"
+        }
+      },
+      "title": "cursor"
+    },
+    {
+      "description": "Horizontal or vertical separator with an optional title.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "axis": {
+              "description": "Horizontal or vertical orientation.",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ],
+              "type": "string"
+            },
+            "title": {
+              "description": "Title displayed by the component.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "divider"
+        }
+      },
+      "title": "divider"
+    },
+    {
+      "description": "Navigable collection of caller-supplied directory and file entries.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "allowed_extensions": {
+              "description": "File extensions included by the picker.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "current_dir": {
+              "description": "Directory label or navigation position supplied by the host.",
+              "type": "string"
+            },
+            "dir_allowed": {
+              "description": "Allow directory entries to be selected.",
+              "type": "boolean"
+            },
+            "file_allowed": {
+              "description": "Allow file entries to be selected.",
+              "type": "boolean"
+            },
+            "items": {
+              "description": "Inline data backing the collection.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/FileEntry"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_navigate": {
+              "description": "Action dispatched on navigate.",
+              "type": "string"
+            },
+            "on_select": {
+              "description": "Action dispatched on select.",
+              "type": "string"
+            },
+            "selected": {
+              "description": "Selected entry index.",
+              "type": "integer"
+            },
+            "show_hidden": {
+              "description": "Include entries flagged as hidden.",
+              "type": "boolean"
+            },
+            "show_permissions": {
+              "description": "Display supplied file permissions.",
+              "type": "boolean"
+            },
+            "show_size": {
+              "description": "Display supplied file sizes.",
+              "type": "boolean"
+            },
+            "source": {
+              "description": "Model key containing the collection data.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "filepicker"
+        }
+      },
+      "title": "filepicker"
+    },
+    {
+      "description": "Scope for field bindings, validation and submit or cancel actions.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "gap": {
+              "description": "Space between children in cells.",
+              "type": "number"
+            },
+            "on_cancel": {
+              "description": "Action dispatched on cancel.",
+              "type": "string"
+            },
+            "on_submit": {
+              "description": "Action dispatched on submit.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "form"
+        }
+      },
+      "title": "form"
+    },
+    {
+      "description": "Container sized by explicit row and column tracks.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "align": {
+              "description": "Child alignment on the cross axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string"
+            },
+            "gap": {
+              "description": "Space between children in cells.",
+              "type": "number"
+            },
+            "grid_columns": {
+              "description": "Column sizing tracks.",
+              "items": {
+                "$ref": "#/$defs/Size"
+              },
+              "type": "array"
+            },
+            "grid_rows": {
+              "description": "Row sizing tracks.",
+              "items": {
+                "$ref": "#/$defs/Size"
+              },
+              "type": "array"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "grid"
+        }
+      },
+      "title": "grid"
+    },
+    {
+      "description": "Summary of application shortcuts.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "full": {
+              "description": "Show the full shortcut list.",
+              "type": "boolean"
+            },
+            "keys": {
+              "description": "Shortcut descriptors for help or command palette entries.",
+              "items": {
+                "$ref": "#/$defs/Key"
+              },
+              "type": "array"
+            },
+            "separator": {
+              "description": "Text placed between displayed shortcuts.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "help"
+        }
+      },
+      "title": "help"
+    },
+    {
+      "description": "Single-line editor with optional masking and suggestions.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "auto_height": {
+              "default": false,
+              "description": "Grow an editor to fit measured content, within its constraints.",
+              "type": "boolean"
+            },
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "char_limit": {
+              "description": "Maximum editor length in grapheme clusters.",
+              "type": "integer"
+            },
+            "cursor_blink_speed": {
+              "description": "Editor cursor blink interval in milliseconds.",
+              "type": "integer"
+            },
+            "cursor_char": {
+              "description": "Glyph used for the editor cursor when configured.",
+              "type": "string"
+            },
+            "cursor_mode": {
+              "default": "blink",
+              "description": "Editor cursor visibility and blinking.",
+              "enum": [
+                "blink",
+                "static",
+                "hidden",
+                "hide"
+              ],
+              "type": "string"
+            },
+            "cursor_style": {
+              "$ref": "#/$defs/CursorStyle",
+              "description": "Native or emulated terminal cursor shape."
+            },
+            "echo": {
+              "description": "Control how input text is displayed and exported.",
+              "enum": [
+                "normal",
+                "password",
+                "none"
+              ],
+              "type": "string"
+            },
+            "echo_character": {
+              "description": "Display glyph for masked input.",
+              "type": "string"
+            },
+            "editor_spans": {
+              "description": "Styled ranges over editor content.",
+              "items": {
+                "$ref": "#/$defs/EditorSpan"
+              },
+              "type": "array"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            },
+            "on_submit": {
+              "description": "Action dispatched on submit.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Text shown when the field is empty.",
+              "type": "string"
+            },
+            "prompt": {
+              "description": "Text prepended to the editor's visible content.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Require a nonempty field for form submission.",
+              "type": "boolean"
+            },
+            "show_suggestions": {
+              "description": "Display editor suggestions when available.",
+              "type": "boolean"
+            },
+            "suggestions": {
+              "description": "Candidate strings shown by the editor.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            },
+            "validation_error": {
+              "description": "Message to display when a supplied validation pattern fails.",
+              "type": "string"
+            },
+            "validation_pattern": {
+              "description": "Regular expression for validating editor text.",
+              "type": "string"
+            },
+            "wrap": {
+              "description": "How text wraps into additional display lines.",
+              "enum": [
+                "none",
+                "char",
+                "word"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "input"
+        }
+      },
+      "title": "input"
+    },
+    {
+      "description": "Selectable list, optionally filtered or paginated.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "always_filter": {
+              "description": "Keep the collection filter editor visible.",
+              "type": "boolean"
+            },
+            "command_palette": {
+              "description": "Enable command palette behavior for this list.",
+              "type": "boolean"
+            },
+            "empty_text": {
+              "description": "Placeholder when the data set has no visible entries.",
+              "type": "string"
+            },
+            "error_text": {
+              "description": "Message displayed for a collection error.",
+              "type": "string"
+            },
+            "filterable": {
+              "description": "Allow users to filter available choices.",
+              "type": "boolean"
+            },
+            "item_height": {
+              "description": "Requested row height in cells.",
+              "type": "integer"
+            },
+            "items": {
+              "description": "Inline data backing the collection.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/ListItem"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "keys": {
+              "description": "Shortcut descriptors for help or command palette entries.",
+              "items": {
+                "$ref": "#/$defs/Key"
+              },
+              "type": "array"
+            },
+            "loading": {
+              "description": "Show that collection data is loading.",
+              "type": "boolean"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_highlight": {
+              "description": "Action dispatched on highlight.",
+              "type": "string"
+            },
+            "on_select": {
+              "description": "Action dispatched on select.",
+              "type": "string"
+            },
+            "page_size": {
+              "description": "Maximum number of collection rows per page.",
+              "type": "integer"
+            },
+            "query": {
+              "description": "Initial or controlled collection filter text.",
+              "type": "string"
+            },
+            "selected": {
+              "description": "Selected entry index.",
+              "type": "integer"
+            },
+            "show_help": {
+              "description": "Display keyboard help for the collection.",
+              "type": "boolean"
+            },
+            "show_pagination": {
+              "description": "Display the current page and page count.",
+              "type": "boolean"
+            },
+            "show_status": {
+              "description": "Display collection status information.",
+              "type": "boolean"
+            },
+            "show_title": {
+              "description": "Display the collection title.",
+              "type": "boolean"
+            },
+            "source": {
+              "description": "Model key containing the collection data.",
+              "type": "string"
+            },
+            "title": {
+              "description": "Title displayed by the component.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "list"
+        }
+      },
+      "title": "list"
+    },
+    {
+      "description": "Container for stacked children and optional modal behavior.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "arm_delay": {
+              "description": "Extra modal activation guard time in milliseconds.",
+              "type": "integer"
+            },
+            "backdrop": {
+              "description": "Treatment of the area behind a modal, or a color override.",
+              "examples": [
+                "none",
+                "dim",
+                "fill"
+              ],
+              "type": "string"
+            },
+            "close_on_backdrop": {
+              "description": "Close the modal on a recognized backdrop click.",
+              "type": "boolean"
+            },
+            "close_on_esc": {
+              "description": "Close the active modal on an unhandled Escape.",
+              "type": "boolean"
+            },
+            "guard_activation": {
+              "description": "Guard a newly opened modal against an activation from the previous scope.",
+              "type": "boolean"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "modal": {
+              "description": "Trap application focus and input within this scope when active.",
+              "type": "boolean"
+            },
+            "on_backdrop_click": {
+              "description": "Action dispatched on backdrop click.",
+              "type": "string"
+            },
+            "on_close": {
+              "description": "Action dispatched on close.",
+              "type": "string"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "overlay"
+        }
+      },
+      "title": "overlay"
+    },
+    {
+      "description": "Keyboard-navigable page indicator.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "active_dot": {
+              "description": "Marker for the current page.",
+              "type": "string"
+            },
+            "inactive_dot": {
+              "description": "Marker for pages other than the current one.",
+              "type": "string"
+            },
+            "mode": {
+              "default": "numeric",
+              "description": "Display mode for this component.",
+              "enum": [
+                "numeric",
+                "dots"
+              ],
+              "type": "string"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "page": {
+              "description": "Current page index.",
+              "type": "integer"
+            },
+            "per_page": {
+              "description": "Number of records per page.",
+              "type": "integer"
+            },
+            "total": {
+              "description": "Total number of records used in page calculations.",
+              "type": "integer"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "paginator"
+        }
+      },
+      "title": "paginator"
+    },
+    {
+      "description": "Titled container typically rendered with a border.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "arm_delay": {
+              "description": "Extra modal activation guard time in milliseconds.",
+              "type": "integer"
+            },
+            "backdrop": {
+              "description": "Treatment of the area behind a modal, or a color override.",
+              "examples": [
+                "none",
+                "dim",
+                "fill"
+              ],
+              "type": "string"
+            },
+            "close_on_backdrop": {
+              "description": "Close the modal on a recognized backdrop click.",
+              "type": "boolean"
+            },
+            "close_on_esc": {
+              "description": "Close the active modal on an unhandled Escape.",
+              "type": "boolean"
+            },
+            "guard_activation": {
+              "description": "Guard a newly opened modal against an activation from the previous scope.",
+              "type": "boolean"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "modal": {
+              "description": "Trap application focus and input within this scope when active.",
+              "type": "boolean"
+            },
+            "on_backdrop_click": {
+              "description": "Action dispatched on backdrop click.",
+              "type": "string"
+            },
+            "on_close": {
+              "description": "Action dispatched on close.",
+              "type": "string"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            },
+            "title": {
+              "description": "Title displayed by the component.",
+              "type": "string"
+            },
+            "title_fg": {
+              "description": "Title foreground color.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "panel"
+        }
+      },
+      "title": "panel"
+    },
+    {
+      "description": "Progress bar with optional animation and percentage label.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "animated": {
+              "description": "Animate changes instead of jumping to the final value.",
+              "type": "boolean"
+            },
+            "duration": {
+              "description": "Countdown or transition duration in milliseconds.",
+              "type": "integer"
+            },
+            "empty": {
+              "description": "Unfilled progress bar glyph.",
+              "type": "string"
+            },
+            "fill": {
+              "description": "Filled progress bar glyph.",
+              "type": "string"
+            },
+            "gradient": {
+              "description": "Colors used across the painted region.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "percent": {
+              "description": "Progress expressed as a ratio from zero to one.",
+              "type": "number"
+            },
+            "percent_format": {
+              "description": "Format string used to display a percentage.",
+              "type": "string"
+            },
+            "show_percentage": {
+              "description": "Display a numeric progress label.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "progress"
+        }
+      },
+      "title": "progress"
+    },
+    {
+      "description": "Mutually exclusive choices bound to one value.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "axis": {
+              "description": "Horizontal or vertical orientation.",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ],
+              "type": "string"
+            },
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Available choices and their values.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/Choice"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "required": {
+              "description": "Require a nonempty field for form submission.",
+              "type": "boolean"
+            },
+            "value": {
+              "description": "Initial or controlled value of a choice field.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "radio_group"
+        }
+      },
+      "title": "radio_group"
+    },
+    {
+      "description": "Horizontal flex container.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "align": {
+              "description": "Child alignment on the cross axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string"
+            },
+            "flex_wrap": {
+              "default": false,
+              "description": "Move children to another flex line when needed.",
+              "type": "boolean"
+            },
+            "gap": {
+              "description": "Space between children in cells.",
+              "type": "number"
+            },
+            "justify": {
+              "description": "Distribute children on the main axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "space-between",
+                "space-around"
+              ],
+              "type": "string"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "row"
+        }
+      },
+      "title": "row"
+    },
+    {
+      "description": "Scrollable container which clips its children to a viewport.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "align": {
+              "description": "Child alignment on the cross axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string"
+            },
+            "gap": {
+              "description": "Space between children in cells.",
+              "type": "number"
+            },
+            "justify": {
+              "description": "Distribute children on the main axis.",
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "space-between",
+                "space-around"
+              ],
+              "type": "string"
+            },
+            "keymap": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Map of key sequences to action names.",
+              "type": "object"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            },
+            "overflow_x": {
+              "default": false,
+              "description": "Enable horizontal scrolling of overflow.",
+              "type": "boolean"
+            },
+            "scroll_x": {
+              "description": "Starting or controlled horizontal scroll offset in cells.",
+              "type": "integer"
+            },
+            "show_scrollbar": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "const": "auto"
+                }
+              ],
+              "default": false,
+              "description": "Show the scrollbar, hide it, or show it on overflow."
+            },
+            "spatial_nav": {
+              "description": "Use directional focus navigation in this component.",
+              "type": "boolean"
+            },
+            "sticky_bottom": {
+              "default": false,
+              "description": "Follow appended content while at the bottom.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "scroll"
+        }
+      },
+      "title": "scroll"
+    },
+    {
+      "description": "Choice field with a runtime-managed suggestion popup.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "filterable": {
+              "description": "Allow users to filter available choices.",
+              "type": "boolean"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "options": {
+              "description": "Available choices and their values.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/Choice"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "placeholder": {
+              "description": "Text shown when the field is empty.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Require a nonempty field for form submission.",
+              "type": "boolean"
+            },
+            "value": {
+              "description": "Initial or controlled value of a choice field.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "select"
+        }
+      },
+      "title": "select"
+    },
+    {
+      "description": "Compact inline graph of numeric samples.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "empty_text": {
+              "description": "Placeholder when the data set has no visible entries.",
+              "type": "string"
+            },
+            "values": {
+              "description": "Numeric samples plotted by the component.",
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "sparkline"
+        }
+      },
+      "title": "sparkline"
+    },
+    {
+      "description": "Animated activity indicator.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "frames": {
+              "description": "Glyph frames in the animation cycle.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "interval": {
+              "description": "Update interval in milliseconds.",
+              "type": "integer"
+            },
+            "preset": {
+              "description": "Named animation preset.",
+              "type": "string"
+            },
+            "running": {
+              "description": "Run the clock or animation.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "spinner"
+        }
+      },
+      "title": "spinner"
+    },
+    {
+      "description": "Resizable two-pane container.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "axis": {
+              "description": "Horizontal or vertical orientation.",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ],
+              "type": "string"
+            },
+            "min_size": {
+              "description": "Minimum size of a split pane in cells.",
+              "type": "integer"
+            },
+            "ratio": {
+              "description": "Fraction of available split space allocated to the first pane.",
+              "type": "number"
+            },
+            "split_size": {
+              "description": "Explicit first-pane size in cells, overriding the ratio.",
+              "type": "integer"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "split"
+        }
+      },
+      "title": "split"
+    },
+    {
+      "description": "Elapsed-time counter.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "format": {
+              "description": "Display format for elapsed or remaining time.",
+              "enum": [
+                "clock",
+                "duration",
+                "compact"
+              ],
+              "type": "string"
+            },
+            "interval": {
+              "description": "Update interval in milliseconds.",
+              "type": "integer"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "reset_key": {
+              "description": "Key that resets the time counter.",
+              "type": "string"
+            },
+            "running": {
+              "description": "Run the clock or animation.",
+              "type": "boolean"
+            },
+            "subsecond": {
+              "description": "Include subsecond time in the counter display.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "stopwatch"
+        }
+      },
+      "title": "stopwatch"
+    },
+    {
+      "description": "Boolean field shown as a switch.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "checked": {
+              "description": "Initial boolean value when no bound value overrides it.",
+              "type": "boolean"
+            },
+            "label": {
+              "description": "Visible label for the component.",
+              "type": "string"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Require a nonempty field for form submission.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "switch"
+        }
+      },
+      "title": "switch"
+    },
+    {
+      "description": "Selection bar for named child panels.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "active": {
+              "description": "Currently active tab or choice.",
+              "type": "string"
+            },
+            "axis": {
+              "description": "Horizontal or vertical orientation.",
+              "enum": [
+                "horizontal",
+                "vertical"
+              ],
+              "type": "string"
+            },
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "tabs"
+        }
+      },
+      "title": "tabs"
+    },
+    {
+      "description": "Selectable tabular data with optional headers and sorting.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "columns": {
+              "description": "Table column titles, widths and alignment.",
+              "items": {
+                "$ref": "#/$defs/ColumnSpec"
+              },
+              "type": "array"
+            },
+            "empty_text": {
+              "description": "Placeholder when the data set has no visible entries.",
+              "type": "string"
+            },
+            "multi_select": {
+              "description": "Allow more than one collection entry to be selected.",
+              "type": "boolean"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_select": {
+              "description": "Action dispatched on select.",
+              "type": "string"
+            },
+            "rows": {
+              "description": "Inline table row data.",
+              "items": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/$defs/TableRow"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "selected": {
+              "description": "Selected entry index.",
+              "type": "integer"
+            },
+            "show_header": {
+              "description": "Display table column headers.",
+              "type": "boolean"
+            },
+            "sort_column": {
+              "description": "Column index used for sorting.",
+              "type": "integer"
+            },
+            "sort_desc": {
+              "description": "Sort in descending rather than ascending order.",
+              "type": "boolean"
+            },
+            "sortable": {
+              "description": "Allow the table to sort by column.",
+              "type": "boolean"
+            },
+            "source": {
+              "description": "Model key containing the collection data.",
+              "type": "string"
+            },
+            "spatial_nav": {
+              "description": "Use directional focus navigation in this component.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "table"
+        }
+      },
+      "title": "table"
+    },
+    {
+      "description": "Plain or styled terminal text.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "copy_on_select": {
+              "default": false,
+              "description": "Copy text after a completed selection when supported.",
+              "type": "boolean"
+            },
+            "field_error": {
+              "description": "ID of the field whose error this node displays.",
+              "type": "string"
+            },
+            "form_summary": {
+              "description": "Display the enclosing form's validation summary.",
+              "type": "boolean"
+            },
+            "selectable": {
+              "description": "Allow selection of displayed text.",
+              "type": "boolean"
+            },
+            "spans": {
+              "description": "Inline text segments with individual styles.",
+              "items": {
+                "$ref": "#/$defs/Span"
+              },
+              "type": "array"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            },
+            "wrap": {
+              "description": "How text wraps into additional display lines.",
+              "enum": [
+                "none",
+                "char",
+                "word"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "text"
+        }
+      },
+      "title": "text"
+    },
+    {
+      "description": "Multiline text editor.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "auto_height": {
+              "default": false,
+              "description": "Grow an editor to fit measured content, within its constraints.",
+              "type": "boolean"
+            },
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "char_limit": {
+              "description": "Maximum editor length in grapheme clusters.",
+              "type": "integer"
+            },
+            "cursor_blink_speed": {
+              "description": "Editor cursor blink interval in milliseconds.",
+              "type": "integer"
+            },
+            "cursor_char": {
+              "description": "Glyph used for the editor cursor when configured.",
+              "type": "string"
+            },
+            "cursor_mode": {
+              "default": "blink",
+              "description": "Editor cursor visibility and blinking.",
+              "enum": [
+                "blink",
+                "static",
+                "hidden",
+                "hide"
+              ],
+              "type": "string"
+            },
+            "cursor_style": {
+              "$ref": "#/$defs/CursorStyle",
+              "description": "Native or emulated terminal cursor shape."
+            },
+            "editor_spans": {
+              "description": "Styled ranges over editor content.",
+              "items": {
+                "$ref": "#/$defs/EditorSpan"
+              },
+              "type": "array"
+            },
+            "line_numbers": {
+              "description": "Display line numbers in the editor.",
+              "type": "boolean"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_key": {
+              "description": "Action dispatched on key.",
+              "type": "string"
+            },
+            "on_submit": {
+              "description": "Action dispatched on submit.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Text shown when the field is empty.",
+              "type": "string"
+            },
+            "prompt": {
+              "description": "Text prepended to the editor's visible content.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Require a nonempty field for form submission.",
+              "type": "boolean"
+            },
+            "submit_on_enter": {
+              "description": "Submit the editor on Enter instead of inserting a line break.",
+              "type": "boolean"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            },
+            "validation_error": {
+              "description": "Message to display when a supplied validation pattern fails.",
+              "type": "string"
+            },
+            "validation_pattern": {
+              "description": "Regular expression for validating editor text.",
+              "type": "string"
+            },
+            "wrap": {
+              "description": "How text wraps into additional display lines.",
+              "enum": [
+                "none",
+                "char",
+                "word"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "textarea"
+        }
+      },
+      "title": "textarea"
+    },
+    {
+      "description": "Countdown with an optional timeout action.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "duration": {
+              "description": "Countdown or transition duration in milliseconds.",
+              "type": "integer"
+            },
+            "format": {
+              "description": "Display format for elapsed or remaining time.",
+              "enum": [
+                "clock",
+                "duration",
+                "compact"
+              ],
+              "type": "string"
+            },
+            "interval": {
+              "description": "Update interval in milliseconds.",
+              "type": "integer"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_timeout": {
+              "description": "Action dispatched on timeout.",
+              "type": "string"
+            },
+            "reset_key": {
+              "description": "Key that resets the time counter.",
+              "type": "string"
+            },
+            "running": {
+              "description": "Run the clock or animation.",
+              "type": "boolean"
+            },
+            "subsecond": {
+              "description": "Include subsecond time in the counter display.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "timer"
+        }
+      },
+      "title": "timer"
+    },
+    {
+      "description": "Transient status notification.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "severity": {
+              "description": "Semantic status color or emphasis.",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warn",
+                "error"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            },
+            "ttl": {
+              "description": "Visibility timeout in milliseconds.",
+              "type": "integer"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "toast"
+        }
+      },
+      "title": "toast"
+    },
+    {
+      "description": "Container for stacking notifications.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "gap": {
+              "description": "Space between children in cells.",
+              "type": "number"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "toast_host"
+        }
+      },
+      "title": "toast_host"
+    },
+    {
+      "description": "Delayed label anchored to another node.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "delay": {
+              "description": "Delay before showing a tooltip in milliseconds.",
+              "type": "integer"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            },
+            "ttl": {
+              "description": "Visibility timeout in milliseconds.",
+              "type": "integer"
+            },
+            "wrap": {
+              "description": "How text wraps into additional display lines.",
+              "enum": [
+                "none",
+                "char",
+                "word"
+              ],
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "tooltip"
+        }
+      },
+      "title": "tooltip"
+    },
+    {
+      "description": "Expandable hierarchy of selectable entries.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "branch_indent": {
+              "description": "Indentation in cells per tree level.",
+              "type": "integer"
+            },
+            "close_char": {
+              "description": "Marker for an expanded tree branch.",
+              "type": "string"
+            },
+            "empty_text": {
+              "description": "Placeholder when the data set has no visible entries.",
+              "type": "string"
+            },
+            "filterable": {
+              "description": "Allow users to filter available choices.",
+              "type": "boolean"
+            },
+            "items": {
+              "description": "Inline data backing the collection.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/TreeItem"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_expand": {
+              "description": "Action dispatched on expand.",
+              "type": "string"
+            },
+            "on_select": {
+              "description": "Action dispatched on select.",
+              "type": "string"
+            },
+            "open_char": {
+              "description": "Marker for a collapsed tree branch.",
+              "type": "string"
+            },
+            "query": {
+              "description": "Initial or controlled collection filter text.",
+              "type": "string"
+            },
+            "selected": {
+              "description": "Selected entry index.",
+              "type": "integer"
+            },
+            "show_icons": {
+              "description": "Display icons next to entries.",
+              "type": "boolean"
+            },
+            "source": {
+              "description": "Model key containing the collection data.",
+              "type": "string"
+            },
+            "spatial_nav": {
+              "description": "Use directional focus navigation in this component.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "tree"
+        }
+      },
+      "title": "tree"
+    },
+    {
+      "description": "Scrollable plain, styled, code, or diff content.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "bind": {
+              "description": "Model key storing the component value.",
+              "type": "string"
+            },
+            "collapse_context": {
+              "default": false,
+              "description": "Collapse unchanged context in a diff.",
+              "type": "boolean"
+            },
+            "copy_on_select": {
+              "default": false,
+              "description": "Copy text after a completed selection when supported.",
+              "type": "boolean"
+            },
+            "diff_mode": {
+              "description": "Choose automatic, unified or side-by-side diff layout.",
+              "enum": [
+                "auto",
+                "unified",
+                "side_by_side"
+              ],
+              "type": "string"
+            },
+            "document": {
+              "$ref": "#/$defs/Document",
+              "description": "Structured styled content instead of plain text."
+            },
+            "highlight_lines": {
+              "description": "Line numbers to emphasize in code content.",
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "highlights": {
+              "description": "Highlight ranges within viewport text.",
+              "items": {
+                "$ref": "#/$defs/Highlight"
+              },
+              "type": "array"
+            },
+            "language": {
+              "description": "Display label for code language.",
+              "type": "string"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "scroll_x": {
+              "description": "Starting or controlled horizontal scroll offset in cells.",
+              "type": "integer"
+            },
+            "selectable": {
+              "description": "Allow selection of displayed text.",
+              "type": "boolean"
+            },
+            "show_line_numbers": {
+              "description": "Display line numbers next to viewport content.",
+              "type": "boolean"
+            },
+            "show_scrollbar": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "const": "auto"
+                }
+              ],
+              "default": false,
+              "description": "Show the scrollbar, hide it, or show it on overflow."
+            },
+            "soft_wrap": {
+              "default": false,
+              "description": "Wrap long viewport lines at the visible width.",
+              "type": "boolean"
+            },
+            "spatial_nav": {
+              "description": "Use directional focus navigation in this component.",
+              "type": "boolean"
+            },
+            "sticky_bottom": {
+              "default": false,
+              "description": "Follow appended content while at the bottom.",
+              "type": "boolean"
+            },
+            "text": {
+              "description": "Text content or initial editor value.",
+              "type": "string"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "viewport"
+        }
+      },
+      "title": "viewport"
+    },
+    {
+      "description": "Windowed list which renders only visible and overscan rows.",
+      "properties": {
+        "props": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SharedProps"
+            }
+          ],
+          "properties": {
+            "count": {
+              "description": "Logical number of virtual rows.",
+              "type": "integer"
+            },
+            "empty_text": {
+              "description": "Placeholder when the data set has no visible entries.",
+              "type": "string"
+            },
+            "estimate_height": {
+              "description": "Estimated cell height of an unmeasured virtual row.",
+              "type": "integer"
+            },
+            "item_height": {
+              "description": "Requested row height in cells.",
+              "type": "integer"
+            },
+            "item_version": {
+              "description": "Caller-provided revision used to invalidate virtual row caches.",
+              "type": "integer"
+            },
+            "items": {
+              "description": "Inline data backing the collection.",
+              "items": {
+                "$ref": "#/$defs/Value"
+              },
+              "type": "array"
+            },
+            "on_change": {
+              "description": "Action dispatched on change.",
+              "type": "string"
+            },
+            "on_select": {
+              "description": "Action dispatched on select.",
+              "type": "string"
+            },
+            "overscan": {
+              "description": "Virtual rows prepared just outside the visible window.",
+              "type": "integer"
+            },
+            "render_item": false,
+            "selected": {
+              "description": "Selected entry index.",
+              "type": "integer"
+            },
+            "show_scrollbar": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "const": "auto"
+                }
+              ],
+              "default": false,
+              "description": "Show the scrollbar, hide it, or show it on overflow."
+            },
+            "source": {
+              "description": "Model key containing the collection data.",
+              "type": "string"
+            },
+            "sticky_bottom": {
+              "default": false,
+              "description": "Follow appended content while at the bottom.",
+              "type": "boolean"
+            }
+          },
+          "type": "object",
+          "unevaluatedProperties": false
+        },
+        "type": {
+          "const": "virtual_list"
+        }
+      },
+      "title": "virtual_list"
+    }
+  ],
+  "description": "Canonical JSON authoring shape. Runtime and Lua apply additional semantic checks. Go and Lua callbacks cannot be serialized.",
+  "properties": {
+    "children": {
+      "items": {
+        "$ref": "#"
+      },
+      "maxItems": 4096,
+      "type": "array"
+    },
+    "id": {
+      "maxLength": 128,
+      "type": "string"
+    },
+    "props": {
+      "type": "object"
+    },
+    "type": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "title": "LugoTUI component tree",
+  "type": "object"
+}

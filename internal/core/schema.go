@@ -84,12 +84,13 @@ func ValidateBorderMap(m map[string]any) error {
 }
 
 type ComponentSchema struct {
-	Type       string
-	Category   string
-	Focusable  bool
-	RequiresID bool
-	Events     []string
-	Props      []string
+	Type        string
+	Category    string
+	Description string
+	Focusable   bool
+	RequiresID  bool
+	Events      []string
+	Props       []string
 }
 
 var componentSchemaList = []ComponentSchema{
@@ -138,6 +139,7 @@ var componentSchemaList = []ComponentSchema{
 var componentSchemaMap = func() map[string]ComponentSchema {
 	m := make(map[string]ComponentSchema, len(componentSchemaList))
 	for _, s := range componentSchemaList {
+		s.Description = componentDescriptions[s.Type]
 		m[s.Type] = s
 	}
 	return m
@@ -156,6 +158,7 @@ func LookupComponentSchema(nodeType string) (ComponentSchema, bool) {
 func ComponentSchemas() []ComponentSchema {
 	out := make([]ComponentSchema, len(componentSchemaList))
 	for i, s := range componentSchemaList {
+		s.Description = componentDescriptions[s.Type]
 		s.Events = slices.Clone(s.Events)
 		s.Props = slices.Clone(s.Props)
 		out[i] = s
@@ -216,19 +219,19 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			return err
 		}
 	case "direction":
-		if v != "row" && v != "column" {
+		if !validPropertyEnum(k, v) {
 			return errors.New("invalid direction")
 		}
 	case "align", "align_self":
-		if v != "start" && v != "center" && v != "end" && v != "stretch" {
+		if !validPropertyEnum("align", v) {
 			return errors.New("invalid alignment")
 		}
 	case "justify":
-		if v != "start" && v != "center" && v != "end" && v != "space-between" && v != "space-around" {
+		if !validPropertyEnum(k, v) {
 			return errors.New("invalid justify")
 		}
 	case "position":
-		if v != "absolute" && v != "relative" {
+		if !validPropertyEnum(k, v) {
 			return errors.New("invalid position")
 		}
 	case "layer":
@@ -248,17 +251,15 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			*total += len(ls)
 		}
 	case "axis":
-		if v != "horizontal" && v != "vertical" {
+		if !validPropertyEnum(k, v) {
 			return errors.New("axis must be horizontal or vertical")
 		}
 	case "severity":
-		switch v {
-		case "neutral", "info", "success", "warn", "error":
-		default:
+		if !validPropertyEnum(k, v) {
 			return errors.New("severity must be neutral, info, success, warn or error")
 		}
 	case "form_action":
-		if v != "submit" && v != "cancel" {
+		if !validPropertyEnum(k, v) {
 			return errors.New("form_action must be submit or cancel")
 		}
 	case "dialog_cancel":
@@ -344,8 +345,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			*total += len(language)
 		}
 	case "diff_mode":
-		mode, ok := v.(string)
-		if !ok || mode != "auto" && mode != "unified" && mode != "side_by_side" {
+		if !validPropertyEnum(k, v) {
 			return errors.New("diff_mode must be auto, unified, or side_by_side")
 		}
 	case "collapse_context":

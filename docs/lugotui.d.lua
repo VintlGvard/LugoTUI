@@ -208,505 +208,505 @@
 ---@field type? string
 ---@field children? Lugo.Node[]
 ---@field [integer] Lugo.Node
----@field align_self? "start"|"center"|"end"|"stretch"
----@field anchor? Lugo.Anchor
----@field auto_focus? boolean
----@field basis? Lugo.Size
----@field bg? string
----@field bold? boolean
----@field border? Lugo.BorderStyle|boolean|Lugo.BorderSides
----@field border_bg? string
----@field border_bottom? boolean
----@field border_color? string
----@field border_fg? string
----@field border_glyphs? Lugo.BorderGlyphs
----@field border_left? boolean
----@field border_right? boolean
----@field border_sides? Lugo.BorderSides
----@field border_style? Lugo.BorderStyle
----@field border_top? boolean
----@field bottom? Lugo.Size
----@field direction? "row"|"column"
----@field disabled? boolean # Default: false
----@field dim? boolean
----@field fg? string
----@field focusable? boolean
----@field grow? number # Default: 0
----@field height? Lugo.Size
----@field hidden? boolean # Default: false
----@field hover_bg? string
----@field hover_fg? string
----@field italic? boolean
----@field layer? "base"|"popup"|"dialog"|"toast"|"critical"
----@field left? Lugo.Size
----@field margin? number|number[]|Lugo.Insets
----@field margin_bottom? number
----@field margin_horizontal? number
----@field margin_left? number
----@field margin_right? number
----@field margin_top? number
----@field margin_vertical? number
----@field margin_x? number
----@field margin_y? number
----@field max_height? Lugo.Size
----@field max_width? Lugo.Size
----@field min_height? Lugo.Size
----@field min_width? Lugo.Size
----@field nav? table<string, string>
----@field nav_down? string
----@field nav_left? string
----@field nav_right? string
----@field nav_up? string
----@field on_blur? string
----@field on_focus? string
----@field on_hover? string
----@field on_leave? string
----@field on_mouse? string
----@field padding? number|number[]|Lugo.Insets
----@field padding_bottom? number
----@field padding_horizontal? number
----@field padding_left? number
----@field padding_right? number
----@field padding_top? number
----@field padding_vertical? number
----@field padding_x? number
----@field padding_y? number
----@field portal? boolean
----@field position? "relative"|"absolute" # Default: "relative"
----@field reverse? boolean
----@field right? Lugo.Size
----@field shrink? number
----@field strikethrough? boolean
----@field style? Lugo.Style|string
----@field top? Lugo.Size
----@field underline? boolean
----@field underline_color? string
----@field underline_style? Lugo.UnderlineStyle
----@field url? string
----@field width? Lugo.Size
----@field z_index? number
+---@field align_self? "start"|"center"|"end"|"stretch" # Cross-axis alignment override for this node.
+---@field anchor? Lugo.Anchor # Placement relative to an existing node or its cursor.
+---@field auto_focus? boolean # Request focus when this node is mounted.
+---@field basis? Lugo.Size # Initial size on the flex main axis.
+---@field bg? string # Background color.
+---@field bold? boolean # Use a bold terminal style.
+---@field border? Lugo.BorderStyle|boolean|Lugo.BorderSides # Enable or configure the border.
+---@field border_bg? string # Border background color.
+---@field border_bottom? boolean # Draw the bottom border.
+---@field border_color? string # Legacy border foreground color alias.
+---@field border_fg? string # Border foreground color.
+---@field border_glyphs? Lugo.BorderGlyphs # Explicit glyphs for border edges and corners.
+---@field border_left? boolean # Draw the left border.
+---@field border_right? boolean # Draw the right border.
+---@field border_sides? Lugo.BorderSides # Set which border edges are drawn.
+---@field border_style? Lugo.BorderStyle # Named border glyph preset.
+---@field border_top? boolean # Draw the top border.
+---@field bottom? Lugo.Size # Inset from the bottom edge.
+---@field direction? "row"|"column" # Main axis used by a flex container.
+---@field disabled? boolean # Exclude this node from interactive activation. Default: false.
+---@field dim? boolean # Use a dim terminal style.
+---@field fg? string # Foreground color.
+---@field focusable? boolean # Override whether the node can receive keyboard focus.
+---@field grow? number # Weight for distributing unused space on the main axis. Default: 0.
+---@field height? Lugo.Size # Requested height before layout constraints.
+---@field hidden? boolean # Exclude the node and its descendants from layout and painting. Default: false.
+---@field hover_bg? string # Background color when hovered.
+---@field hover_fg? string # Foreground color when hovered.
+---@field italic? boolean # Use an italic terminal style.
+---@field layer? "base"|"popup"|"dialog"|"toast"|"critical" # Semantic overlay plane controlling paint and hit order.
+---@field left? Lugo.Size # Inset from the left edge.
+---@field margin? number|number[]|Lugo.Insets # External spacing for one or more edges in cells.
+---@field margin_bottom? number # External spacing on the bottom edge.
+---@field margin_horizontal? number # External spacing on both horizontal edges.
+---@field margin_left? number # External spacing on the left edge.
+---@field margin_right? number # External spacing on the right edge.
+---@field margin_top? number # External spacing on the top edge.
+---@field margin_vertical? number # External spacing on both vertical edges.
+---@field margin_x? number # Alias for horizontal margin.
+---@field margin_y? number # Alias for vertical margin.
+---@field max_height? Lugo.Size # Maximum height constraint.
+---@field max_width? Lugo.Size # Maximum width constraint.
+---@field min_height? Lugo.Size # Minimum height constraint.
+---@field min_width? Lugo.Size # Minimum width constraint.
+---@field nav? table<string, string> # Explicit directional focus targets.
+---@field nav_down? string # Focus target below this node.
+---@field nav_left? string # Focus target to the left of this node.
+---@field nav_right? string # Focus target to the right of this node.
+---@field nav_up? string # Focus target above this node.
+---@field on_blur? string # Action dispatched on blur.
+---@field on_focus? string # Action dispatched on focus.
+---@field on_hover? string # Action dispatched on hover.
+---@field on_leave? string # Action dispatched on leave.
+---@field on_mouse? string # Action dispatched on mouse.
+---@field padding? number|number[]|Lugo.Insets # Internal spacing for one or more edges in cells.
+---@field padding_bottom? number # Internal spacing on the bottom edge.
+---@field padding_horizontal? number # Internal spacing on both horizontal edges.
+---@field padding_left? number # Internal spacing on the left edge.
+---@field padding_right? number # Internal spacing on the right edge.
+---@field padding_top? number # Internal spacing on the top edge.
+---@field padding_vertical? number # Internal spacing on both vertical edges.
+---@field padding_x? number # Alias for horizontal padding.
+---@field padding_y? number # Alias for vertical padding.
+---@field portal? boolean # Paint this node in the overlay index rather than its parent's paint pass.
+---@field position? "relative"|"absolute" # Participate in flow or use absolute insets. Default: "relative".
+---@field reverse? boolean # Use a reverse-video terminal style.
+---@field right? Lugo.Size # Inset from the right edge.
+---@field shrink? number # Weight for reducing size when available space is insufficient.
+---@field strikethrough? boolean # Draw text with a strike line.
+---@field style? Lugo.Style|string # Inline style or a named Lua style.
+---@field top? Lugo.Size # Inset from the top edge.
+---@field underline? boolean # Draw an underline using the terminal style.
+---@field underline_color? string # Underline color where supported.
+---@field underline_style? Lugo.UnderlineStyle # Underline pattern where supported.
+---@field url? string # Safe hyperlink target for the displayed text.
+---@field width? Lugo.Size # Requested width before layout constraints.
+---@field z_index? number # Paint and hit priority within the overlay plane.
 
 ---@class Lugo.badge: Lugo.Node
----@field severity? "neutral"|"info"|"success"|"warn"|"error"
----@field text? string
+---@field severity? "neutral"|"info"|"success"|"warn"|"error" # Semantic status color or emphasis.
+---@field text? string # Text content or initial editor value.
 
 ---@class Lugo.bar_chart: Lugo.Node
----@field empty_text? string
----@field labels? string[]
----@field values? number[]
+---@field empty_text? string # Placeholder when the data set has no visible entries.
+---@field labels? string[] # Labels paired with numeric chart samples.
+---@field values? number[] # Numeric samples plotted by the component.
 
 ---@class Lugo.box: Lugo.Node
----@field arm_delay? integer
----@field backdrop? "none"|"dim"|"fill"
----@field close_on_backdrop? boolean
----@field close_on_esc? boolean
----@field flex_wrap? boolean # Default: false
----@field guard_activation? boolean
----@field keymap? table<string, string>
----@field modal? boolean
----@field on_backdrop_click? string
----@field on_close? string
----@field on_key? string
+---@field arm_delay? integer # Extra modal activation guard time in milliseconds.
+---@field backdrop? string # Treatment of the area behind a modal, or a color override.
+---@field close_on_backdrop? boolean # Close the modal on a recognized backdrop click.
+---@field close_on_esc? boolean # Close the active modal on an unhandled Escape.
+---@field flex_wrap? boolean # Move children to another flex line when needed. Default: false.
+---@field guard_activation? boolean # Guard a newly opened modal against an activation from the previous scope.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field modal? boolean # Trap application focus and input within this scope when active.
+---@field on_backdrop_click? string # Action dispatched on backdrop click.
+---@field on_close? string # Action dispatched on close.
+---@field on_key? string # Action dispatched on key.
 
 ---@class Lugo.button: Lugo.Node
----@field bind? string
----@field button_style? "plain"|"filled"|"chevrons"|"parens"
----@field dialog_cancel? boolean
----@field form_action? "submit"|"cancel"
----@field keymap? table<string, string>
----@field on_click? string
----@field on_key? string
----@field prefix? string
----@field suffix? string
----@field text? string
+---@field bind? string # Model key storing the component value.
+---@field button_style? "plain"|"filled"|"chevrons"|"parens" # Named button appearance.
+---@field dialog_cancel? boolean # Mark the button as the dialog's cancel action.
+---@field form_action? "submit"|"cancel" # Submit or cancel the enclosing form.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field on_click? string # Action dispatched on click.
+---@field on_key? string # Action dispatched on key.
+---@field prefix? string # Text drawn before the label.
+---@field suffix? string # Text drawn after the label.
+---@field text? string # Text content or initial editor value.
 
 ---@class Lugo.checkbox: Lugo.Node
----@field bind? string
----@field checked? boolean
----@field label? string
----@field on_change? string
----@field required? boolean
+---@field bind? string # Model key storing the component value.
+---@field checked? boolean # Initial boolean value when no bound value overrides it.
+---@field label? string # Visible label for the component.
+---@field on_change? string # Action dispatched on change.
+---@field required? boolean # Require a nonempty field for form submission.
 
 ---@class Lugo.column: Lugo.Node
----@field align? "start"|"center"|"end"|"stretch"
----@field flex_wrap? boolean # Default: false
----@field gap? number
----@field justify? "start"|"center"|"end"|"space-between"|"space-around"
----@field keymap? table<string, string>
----@field on_key? string
+---@field align? "start"|"center"|"end"|"stretch" # Child alignment on the cross axis.
+---@field flex_wrap? boolean # Move children to another flex line when needed. Default: false.
+---@field gap? number # Space between children in cells.
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around" # Distribute children on the main axis.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field on_key? string # Action dispatched on key.
 
 ---@class Lugo.cursor: Lugo.Node
----@field blink_speed? integer
----@field char? string
----@field cursor_style? Lugo.CursorStyle
----@field mode? "blink"|"static"|"hidden"|"hide" # Default: "blink"
+---@field blink_speed? integer # Cursor blink interval in milliseconds.
+---@field char? string # Glyph painted by the cursor component.
+---@field cursor_style? Lugo.CursorStyle # Native or emulated terminal cursor shape.
+---@field mode? "blink"|"static"|"hidden"|"hide" # Display mode for this component. Default: "blink".
 
 ---@class Lugo.divider: Lugo.Node
----@field axis? "horizontal"|"vertical"
----@field title? string
+---@field axis? "horizontal"|"vertical" # Horizontal or vertical orientation.
+---@field title? string # Title displayed by the component.
 
 ---@class Lugo.filepicker: Lugo.Node
----@field allowed_extensions? string[]
----@field current_dir? string
----@field dir_allowed? boolean
----@field file_allowed? boolean
----@field items? (string|Lugo.FileEntry)[]
----@field on_change? string
----@field on_navigate? string
----@field on_select? string
----@field selected? integer
----@field show_hidden? boolean
----@field show_permissions? boolean
----@field show_size? boolean
----@field source? string
+---@field allowed_extensions? string[] # File extensions included by the picker.
+---@field current_dir? string # Directory label or navigation position supplied by the host.
+---@field dir_allowed? boolean # Allow directory entries to be selected.
+---@field file_allowed? boolean # Allow file entries to be selected.
+---@field items? (string|Lugo.FileEntry)[] # Inline data backing the collection.
+---@field on_change? string # Action dispatched on change.
+---@field on_navigate? string # Action dispatched on navigate.
+---@field on_select? string # Action dispatched on select.
+---@field selected? integer # Selected entry index.
+---@field show_hidden? boolean # Include entries flagged as hidden.
+---@field show_permissions? boolean # Display supplied file permissions.
+---@field show_size? boolean # Display supplied file sizes.
+---@field source? string # Model key containing the collection data.
 
 ---@class Lugo.form: Lugo.Node
----@field gap? number
----@field on_cancel? string
----@field on_submit? string
+---@field gap? number # Space between children in cells.
+---@field on_cancel? string # Action dispatched on cancel.
+---@field on_submit? string # Action dispatched on submit.
 
 ---@class Lugo.grid: Lugo.Node
----@field align? "start"|"center"|"end"|"stretch"
----@field gap? number
----@field grid_columns? Lugo.Size[]
----@field grid_rows? Lugo.Size[]
----@field keymap? table<string, string>
----@field on_key? string
+---@field align? "start"|"center"|"end"|"stretch" # Child alignment on the cross axis.
+---@field gap? number # Space between children in cells.
+---@field grid_columns? Lugo.Size[] # Column sizing tracks.
+---@field grid_rows? Lugo.Size[] # Row sizing tracks.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field on_key? string # Action dispatched on key.
 
 ---@class Lugo.help: Lugo.Node
----@field full? boolean
----@field keys? Lugo.Key[]
----@field separator? string
+---@field full? boolean # Show the full shortcut list.
+---@field keys? Lugo.Key[] # Shortcut descriptors for help or command palette entries.
+---@field separator? string # Text placed between displayed shortcuts.
 
 ---@class Lugo.input: Lugo.Node
----@field auto_height? boolean # Default: false
----@field bind? string
----@field char_limit? integer
----@field cursor_blink_speed? integer
----@field cursor_char? string
----@field cursor_mode? "blink"|"static"|"hidden"|"hide" # Default: "blink"
----@field cursor_style? Lugo.CursorStyle
----@field echo? "normal"|"password"|"none"
----@field echo_character? string
----@field editor_spans? Lugo.EditorSpan[]
----@field on_change? string
----@field on_key? string
----@field on_submit? string
----@field placeholder? string
----@field prompt? string
----@field required? boolean
----@field show_suggestions? boolean
----@field suggestions? string[]
----@field text? string
----@field validation_error? string
----@field validation_pattern? string
----@field wrap? "none"|"char"|"word"
+---@field auto_height? boolean # Grow an editor to fit measured content, within its constraints. Default: false.
+---@field bind? string # Model key storing the component value.
+---@field char_limit? integer # Maximum editor length in grapheme clusters.
+---@field cursor_blink_speed? integer # Editor cursor blink interval in milliseconds.
+---@field cursor_char? string # Glyph used for the editor cursor when configured.
+---@field cursor_mode? "blink"|"static"|"hidden"|"hide" # Editor cursor visibility and blinking. Default: "blink".
+---@field cursor_style? Lugo.CursorStyle # Native or emulated terminal cursor shape.
+---@field echo? "normal"|"password"|"none" # Control how input text is displayed and exported.
+---@field echo_character? string # Display glyph for masked input.
+---@field editor_spans? Lugo.EditorSpan[] # Styled ranges over editor content.
+---@field on_change? string # Action dispatched on change.
+---@field on_key? string # Action dispatched on key.
+---@field on_submit? string # Action dispatched on submit.
+---@field placeholder? string # Text shown when the field is empty.
+---@field prompt? string # Text prepended to the editor's visible content.
+---@field required? boolean # Require a nonempty field for form submission.
+---@field show_suggestions? boolean # Display editor suggestions when available.
+---@field suggestions? string[] # Candidate strings shown by the editor.
+---@field text? string # Text content or initial editor value.
+---@field validation_error? string # Message to display when a supplied validation pattern fails.
+---@field validation_pattern? string # Regular expression for validating editor text.
+---@field wrap? "none"|"char"|"word" # How text wraps into additional display lines.
 
 ---@class Lugo.list: Lugo.Node
----@field always_filter? boolean
----@field command_palette? boolean
----@field empty_text? string
----@field error_text? string
----@field filterable? boolean
----@field item_height? integer
----@field items? (string|Lugo.ListItem)[]
----@field keys? Lugo.Key[]
----@field loading? boolean
----@field on_change? string
----@field on_highlight? string
----@field on_select? string
----@field page_size? integer
----@field query? string
----@field selected? integer
----@field show_help? boolean
----@field show_pagination? boolean
----@field show_status? boolean
----@field show_title? boolean
----@field source? string
----@field title? string
+---@field always_filter? boolean # Keep the collection filter editor visible.
+---@field command_palette? boolean # Enable command palette behavior for this list.
+---@field empty_text? string # Placeholder when the data set has no visible entries.
+---@field error_text? string # Message displayed for a collection error.
+---@field filterable? boolean # Allow users to filter available choices.
+---@field item_height? integer # Requested row height in cells.
+---@field items? (string|Lugo.ListItem)[] # Inline data backing the collection.
+---@field keys? Lugo.Key[] # Shortcut descriptors for help or command palette entries.
+---@field loading? boolean # Show that collection data is loading.
+---@field on_change? string # Action dispatched on change.
+---@field on_highlight? string # Action dispatched on highlight.
+---@field on_select? string # Action dispatched on select.
+---@field page_size? integer # Maximum number of collection rows per page.
+---@field query? string # Initial or controlled collection filter text.
+---@field selected? integer # Selected entry index.
+---@field show_help? boolean # Display keyboard help for the collection.
+---@field show_pagination? boolean # Display the current page and page count.
+---@field show_status? boolean # Display collection status information.
+---@field show_title? boolean # Display the collection title.
+---@field source? string # Model key containing the collection data.
+---@field title? string # Title displayed by the component.
 
 ---@class Lugo.overlay: Lugo.Node
----@field arm_delay? integer
----@field backdrop? "none"|"dim"|"fill"
----@field close_on_backdrop? boolean
----@field close_on_esc? boolean
----@field guard_activation? boolean
----@field keymap? table<string, string>
----@field modal? boolean
----@field on_backdrop_click? string
----@field on_close? string
----@field on_key? string
+---@field arm_delay? integer # Extra modal activation guard time in milliseconds.
+---@field backdrop? string # Treatment of the area behind a modal, or a color override.
+---@field close_on_backdrop? boolean # Close the modal on a recognized backdrop click.
+---@field close_on_esc? boolean # Close the active modal on an unhandled Escape.
+---@field guard_activation? boolean # Guard a newly opened modal against an activation from the previous scope.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field modal? boolean # Trap application focus and input within this scope when active.
+---@field on_backdrop_click? string # Action dispatched on backdrop click.
+---@field on_close? string # Action dispatched on close.
+---@field on_key? string # Action dispatched on key.
 
 ---@class Lugo.paginator: Lugo.Node
----@field active_dot? string
----@field inactive_dot? string
----@field mode? "numeric"|"dots" # Default: "numeric"
----@field on_change? string
----@field page? integer
----@field per_page? integer
----@field total? integer
+---@field active_dot? string # Marker for the current page.
+---@field inactive_dot? string # Marker for pages other than the current one.
+---@field mode? "numeric"|"dots" # Display mode for this component. Default: "numeric".
+---@field on_change? string # Action dispatched on change.
+---@field page? integer # Current page index.
+---@field per_page? integer # Number of records per page.
+---@field total? integer # Total number of records used in page calculations.
 
 ---@class Lugo.panel: Lugo.Node
----@field arm_delay? integer
----@field backdrop? "none"|"dim"|"fill"
----@field close_on_backdrop? boolean
----@field close_on_esc? boolean
----@field guard_activation? boolean
----@field keymap? table<string, string>
----@field modal? boolean
----@field on_backdrop_click? string
----@field on_close? string
----@field on_key? string
----@field title? string
----@field title_fg? string
+---@field arm_delay? integer # Extra modal activation guard time in milliseconds.
+---@field backdrop? string # Treatment of the area behind a modal, or a color override.
+---@field close_on_backdrop? boolean # Close the modal on a recognized backdrop click.
+---@field close_on_esc? boolean # Close the active modal on an unhandled Escape.
+---@field guard_activation? boolean # Guard a newly opened modal against an activation from the previous scope.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field modal? boolean # Trap application focus and input within this scope when active.
+---@field on_backdrop_click? string # Action dispatched on backdrop click.
+---@field on_close? string # Action dispatched on close.
+---@field on_key? string # Action dispatched on key.
+---@field title? string # Title displayed by the component.
+---@field title_fg? string # Title foreground color.
 
 ---@class Lugo.progress: Lugo.Node
----@field animated? boolean
----@field duration? integer
----@field empty? string
----@field fill? string
----@field gradient? string[]
----@field percent? number
----@field percent_format? string
----@field show_percentage? boolean
+---@field animated? boolean # Animate changes instead of jumping to the final value.
+---@field duration? integer # Countdown or transition duration in milliseconds.
+---@field empty? string # Unfilled progress bar glyph.
+---@field fill? string # Filled progress bar glyph.
+---@field gradient? string[] # Colors used across the painted region.
+---@field percent? number # Progress expressed as a ratio from zero to one.
+---@field percent_format? string # Format string used to display a percentage.
+---@field show_percentage? boolean # Display a numeric progress label.
 
 ---@class Lugo.radio_group: Lugo.Node
----@field axis? "horizontal"|"vertical"
----@field bind? string
----@field on_change? string
----@field options? (string|Lugo.Choice)[]
----@field required? boolean
----@field value? string
+---@field axis? "horizontal"|"vertical" # Horizontal or vertical orientation.
+---@field bind? string # Model key storing the component value.
+---@field on_change? string # Action dispatched on change.
+---@field options? (string|Lugo.Choice)[] # Available choices and their values.
+---@field required? boolean # Require a nonempty field for form submission.
+---@field value? string # Initial or controlled value of a choice field.
 
 ---@class Lugo.row: Lugo.Node
----@field align? "start"|"center"|"end"|"stretch"
----@field flex_wrap? boolean # Default: false
----@field gap? number
----@field justify? "start"|"center"|"end"|"space-between"|"space-around"
----@field keymap? table<string, string>
----@field on_key? string
+---@field align? "start"|"center"|"end"|"stretch" # Child alignment on the cross axis.
+---@field flex_wrap? boolean # Move children to another flex line when needed. Default: false.
+---@field gap? number # Space between children in cells.
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around" # Distribute children on the main axis.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field on_key? string # Action dispatched on key.
 
 ---@class Lugo.scroll: Lugo.Node
----@field align? "start"|"center"|"end"|"stretch"
----@field gap? number
----@field justify? "start"|"center"|"end"|"space-between"|"space-around"
----@field keymap? table<string, string>
----@field on_key? string
----@field overflow_x? boolean # Default: false
----@field scroll_x? integer
----@field show_scrollbar? boolean|"auto" # Default: false
----@field spatial_nav? boolean
----@field sticky_bottom? boolean # Default: false
+---@field align? "start"|"center"|"end"|"stretch" # Child alignment on the cross axis.
+---@field gap? number # Space between children in cells.
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around" # Distribute children on the main axis.
+---@field keymap? table<string, string> # Map of key sequences to action names.
+---@field on_key? string # Action dispatched on key.
+---@field overflow_x? boolean # Enable horizontal scrolling of overflow. Default: false.
+---@field scroll_x? integer # Starting or controlled horizontal scroll offset in cells.
+---@field show_scrollbar? boolean|"auto" # Show the scrollbar, hide it, or show it on overflow. Default: false.
+---@field spatial_nav? boolean # Use directional focus navigation in this component.
+---@field sticky_bottom? boolean # Follow appended content while at the bottom. Default: false.
 
 ---@class Lugo.select: Lugo.Node
----@field bind? string
----@field filterable? boolean
----@field on_change? string
----@field options? (string|Lugo.Choice)[]
----@field placeholder? string
----@field required? boolean
----@field value? string
+---@field bind? string # Model key storing the component value.
+---@field filterable? boolean # Allow users to filter available choices.
+---@field on_change? string # Action dispatched on change.
+---@field options? (string|Lugo.Choice)[] # Available choices and their values.
+---@field placeholder? string # Text shown when the field is empty.
+---@field required? boolean # Require a nonempty field for form submission.
+---@field value? string # Initial or controlled value of a choice field.
 
 ---@class Lugo.slot
----@field align? "start"|"center"|"end"|"stretch"
----@field align_self? "start"|"center"|"end"|"stretch"
----@field anchor? Lugo.Anchor
----@field basis? Lugo.Size
----@field bottom? Lugo.Size
----@field grow? number # Default: 0
----@field height? Lugo.Size
----@field hidden? boolean # Default: false
----@field justify? "start"|"center"|"end"|"space-between"|"space-around"
----@field layer? "base"|"popup"|"dialog"|"toast"|"critical"
----@field left? Lugo.Size
----@field margin? number|number[]|Lugo.Insets
----@field margin_bottom? number
----@field margin_horizontal? number
----@field margin_left? number
----@field margin_right? number
----@field margin_top? number
----@field margin_vertical? number
----@field margin_x? number
----@field margin_y? number
----@field max_height? Lugo.Size
----@field max_width? Lugo.Size
----@field min_height? Lugo.Size
----@field min_width? Lugo.Size
----@field padding? number|number[]|Lugo.Insets
----@field padding_bottom? number
----@field padding_horizontal? number
----@field padding_left? number
----@field padding_right? number
----@field padding_top? number
----@field padding_vertical? number
----@field padding_x? number
----@field padding_y? number
----@field portal? boolean
----@field position? "relative"|"absolute" # Default: "relative"
----@field right? Lugo.Size
----@field shrink? number
----@field top? Lugo.Size
----@field width? Lugo.Size
----@field z_index? number
+---@field align? "start"|"center"|"end"|"stretch" # Child alignment on the cross axis.
+---@field align_self? "start"|"center"|"end"|"stretch" # Cross-axis alignment override for this node.
+---@field anchor? Lugo.Anchor # Placement relative to an existing node or its cursor.
+---@field basis? Lugo.Size # Initial size on the flex main axis.
+---@field bottom? Lugo.Size # Inset from the bottom edge.
+---@field grow? number # Weight for distributing unused space on the main axis. Default: 0.
+---@field height? Lugo.Size # Requested height before layout constraints.
+---@field hidden? boolean # Exclude the node and its descendants from layout and painting. Default: false.
+---@field justify? "start"|"center"|"end"|"space-between"|"space-around" # Distribute children on the main axis.
+---@field layer? "base"|"popup"|"dialog"|"toast"|"critical" # Semantic overlay plane controlling paint and hit order.
+---@field left? Lugo.Size # Inset from the left edge.
+---@field margin? number|number[]|Lugo.Insets # External spacing for one or more edges in cells.
+---@field margin_bottom? number # External spacing on the bottom edge.
+---@field margin_horizontal? number # External spacing on both horizontal edges.
+---@field margin_left? number # External spacing on the left edge.
+---@field margin_right? number # External spacing on the right edge.
+---@field margin_top? number # External spacing on the top edge.
+---@field margin_vertical? number # External spacing on both vertical edges.
+---@field margin_x? number # Alias for horizontal margin.
+---@field margin_y? number # Alias for vertical margin.
+---@field max_height? Lugo.Size # Maximum height constraint.
+---@field max_width? Lugo.Size # Maximum width constraint.
+---@field min_height? Lugo.Size # Minimum height constraint.
+---@field min_width? Lugo.Size # Minimum width constraint.
+---@field padding? number|number[]|Lugo.Insets # Internal spacing for one or more edges in cells.
+---@field padding_bottom? number # Internal spacing on the bottom edge.
+---@field padding_horizontal? number # Internal spacing on both horizontal edges.
+---@field padding_left? number # Internal spacing on the left edge.
+---@field padding_right? number # Internal spacing on the right edge.
+---@field padding_top? number # Internal spacing on the top edge.
+---@field padding_vertical? number # Internal spacing on both vertical edges.
+---@field padding_x? number # Alias for horizontal padding.
+---@field padding_y? number # Alias for vertical padding.
+---@field portal? boolean # Paint this node in the overlay index rather than its parent's paint pass.
+---@field position? "relative"|"absolute" # Participate in flow or use absolute insets. Default: "relative".
+---@field right? Lugo.Size # Inset from the right edge.
+---@field shrink? number # Weight for reducing size when available space is insufficient.
+---@field top? Lugo.Size # Inset from the top edge.
+---@field width? Lugo.Size # Requested width before layout constraints.
+---@field z_index? number # Paint and hit priority within the overlay plane.
 
 ---@class Lugo.sparkline: Lugo.Node
----@field empty_text? string
----@field values? number[]
+---@field empty_text? string # Placeholder when the data set has no visible entries.
+---@field values? number[] # Numeric samples plotted by the component.
 
 ---@class Lugo.spinner: Lugo.Node
----@field frames? string[]
----@field interval? integer
----@field preset? string
----@field running? boolean
+---@field frames? string[] # Glyph frames in the animation cycle.
+---@field interval? integer # Update interval in milliseconds.
+---@field preset? string # Named animation preset.
+---@field running? boolean # Run the clock or animation.
 
 ---@class Lugo.split: Lugo.Node
----@field axis? "horizontal"|"vertical"
----@field min_size? integer
----@field ratio? number
----@field split_size? integer
+---@field axis? "horizontal"|"vertical" # Horizontal or vertical orientation.
+---@field min_size? integer # Minimum size of a split pane in cells.
+---@field ratio? number # Fraction of available split space allocated to the first pane.
+---@field split_size? integer # Explicit first-pane size in cells, overriding the ratio.
 
 ---@class Lugo.stopwatch: Lugo.Node
----@field format? "clock"|"duration"|"compact"
----@field interval? integer
----@field on_change? string
----@field reset_key? string
----@field running? boolean
----@field subsecond? boolean
+---@field format? "clock"|"duration"|"compact" # Display format for elapsed or remaining time.
+---@field interval? integer # Update interval in milliseconds.
+---@field on_change? string # Action dispatched on change.
+---@field reset_key? string # Key that resets the time counter.
+---@field running? boolean # Run the clock or animation.
+---@field subsecond? boolean # Include subsecond time in the counter display.
 
 ---@class Lugo.switch: Lugo.Node
----@field bind? string
----@field checked? boolean
----@field label? string
----@field on_change? string
----@field required? boolean
+---@field bind? string # Model key storing the component value.
+---@field checked? boolean # Initial boolean value when no bound value overrides it.
+---@field label? string # Visible label for the component.
+---@field on_change? string # Action dispatched on change.
+---@field required? boolean # Require a nonempty field for form submission.
 
 ---@class Lugo.tabs: Lugo.Node
----@field active? string
----@field axis? "horizontal"|"vertical"
----@field bind? string
----@field on_change? string
+---@field active? string # Currently active tab or choice.
+---@field axis? "horizontal"|"vertical" # Horizontal or vertical orientation.
+---@field bind? string # Model key storing the component value.
+---@field on_change? string # Action dispatched on change.
 
 ---@class Lugo.table: Lugo.Node
----@field columns? Lugo.ColumnSpec[]
----@field empty_text? string
----@field multi_select? boolean
----@field on_change? string
----@field on_select? string
----@field rows? (string[]|Lugo.TableRow)[]
----@field selected? integer
----@field show_header? boolean
----@field sort_column? integer
----@field sort_desc? boolean
----@field sortable? boolean
----@field source? string
----@field spatial_nav? boolean
+---@field columns? Lugo.ColumnSpec[] # Table column titles, widths and alignment.
+---@field empty_text? string # Placeholder when the data set has no visible entries.
+---@field multi_select? boolean # Allow more than one collection entry to be selected.
+---@field on_change? string # Action dispatched on change.
+---@field on_select? string # Action dispatched on select.
+---@field rows? (string[]|Lugo.TableRow)[] # Inline table row data.
+---@field selected? integer # Selected entry index.
+---@field show_header? boolean # Display table column headers.
+---@field sort_column? integer # Column index used for sorting.
+---@field sort_desc? boolean # Sort in descending rather than ascending order.
+---@field sortable? boolean # Allow the table to sort by column.
+---@field source? string # Model key containing the collection data.
+---@field spatial_nav? boolean # Use directional focus navigation in this component.
 
 ---@class Lugo.text: Lugo.Node
----@field bind? string
----@field copy_on_select? boolean # Default: false
----@field field_error? string
----@field form_summary? boolean
----@field selectable? boolean
----@field spans? Lugo.Span[]
----@field text? string
----@field wrap? "none"|"char"|"word"
+---@field bind? string # Model key storing the component value.
+---@field copy_on_select? boolean # Copy text after a completed selection when supported. Default: false.
+---@field field_error? string # ID of the field whose error this node displays.
+---@field form_summary? boolean # Display the enclosing form's validation summary.
+---@field selectable? boolean # Allow selection of displayed text.
+---@field spans? Lugo.Span[] # Inline text segments with individual styles.
+---@field text? string # Text content or initial editor value.
+---@field wrap? "none"|"char"|"word" # How text wraps into additional display lines.
 
 ---@class Lugo.textarea: Lugo.Node
----@field auto_height? boolean # Default: false
----@field bind? string
----@field char_limit? integer
----@field cursor_blink_speed? integer
----@field cursor_char? string
----@field cursor_mode? "blink"|"static"|"hidden"|"hide" # Default: "blink"
----@field cursor_style? Lugo.CursorStyle
----@field editor_spans? Lugo.EditorSpan[]
----@field line_numbers? boolean
----@field on_change? string
----@field on_key? string
----@field on_submit? string
----@field placeholder? string
----@field prompt? string
----@field required? boolean
----@field submit_on_enter? boolean
----@field text? string
----@field validation_error? string
----@field validation_pattern? string
----@field wrap? "none"|"char"|"word"
+---@field auto_height? boolean # Grow an editor to fit measured content, within its constraints. Default: false.
+---@field bind? string # Model key storing the component value.
+---@field char_limit? integer # Maximum editor length in grapheme clusters.
+---@field cursor_blink_speed? integer # Editor cursor blink interval in milliseconds.
+---@field cursor_char? string # Glyph used for the editor cursor when configured.
+---@field cursor_mode? "blink"|"static"|"hidden"|"hide" # Editor cursor visibility and blinking. Default: "blink".
+---@field cursor_style? Lugo.CursorStyle # Native or emulated terminal cursor shape.
+---@field editor_spans? Lugo.EditorSpan[] # Styled ranges over editor content.
+---@field line_numbers? boolean # Display line numbers in the editor.
+---@field on_change? string # Action dispatched on change.
+---@field on_key? string # Action dispatched on key.
+---@field on_submit? string # Action dispatched on submit.
+---@field placeholder? string # Text shown when the field is empty.
+---@field prompt? string # Text prepended to the editor's visible content.
+---@field required? boolean # Require a nonempty field for form submission.
+---@field submit_on_enter? boolean # Submit the editor on Enter instead of inserting a line break.
+---@field text? string # Text content or initial editor value.
+---@field validation_error? string # Message to display when a supplied validation pattern fails.
+---@field validation_pattern? string # Regular expression for validating editor text.
+---@field wrap? "none"|"char"|"word" # How text wraps into additional display lines.
 
 ---@class Lugo.timer: Lugo.Node
----@field duration? integer
----@field format? "clock"|"duration"|"compact"
----@field interval? integer
----@field on_change? string
----@field on_timeout? string
----@field reset_key? string
----@field running? boolean
----@field subsecond? boolean
+---@field duration? integer # Countdown or transition duration in milliseconds.
+---@field format? "clock"|"duration"|"compact" # Display format for elapsed or remaining time.
+---@field interval? integer # Update interval in milliseconds.
+---@field on_change? string # Action dispatched on change.
+---@field on_timeout? string # Action dispatched on timeout.
+---@field reset_key? string # Key that resets the time counter.
+---@field running? boolean # Run the clock or animation.
+---@field subsecond? boolean # Include subsecond time in the counter display.
 
 ---@class Lugo.toast: Lugo.Node
----@field severity? "neutral"|"info"|"success"|"warn"|"error"
----@field text? string
----@field ttl? integer
+---@field severity? "neutral"|"info"|"success"|"warn"|"error" # Semantic status color or emphasis.
+---@field text? string # Text content or initial editor value.
+---@field ttl? integer # Visibility timeout in milliseconds.
 
 ---@class Lugo.toast_host: Lugo.Node
----@field gap? number
+---@field gap? number # Space between children in cells.
 
 ---@class Lugo.tooltip: Lugo.Node
----@field delay? integer
----@field text? string
----@field ttl? integer
----@field wrap? "none"|"char"|"word"
+---@field delay? integer # Delay before showing a tooltip in milliseconds.
+---@field text? string # Text content or initial editor value.
+---@field ttl? integer # Visibility timeout in milliseconds.
+---@field wrap? "none"|"char"|"word" # How text wraps into additional display lines.
 
 ---@class Lugo.tree: Lugo.Node
----@field branch_indent? integer
----@field close_char? string
----@field empty_text? string
----@field filterable? boolean
----@field items? (string|Lugo.TreeItem)[]
----@field on_change? string
----@field on_expand? string
----@field on_select? string
----@field open_char? string
----@field query? string
----@field selected? integer
----@field show_icons? boolean
----@field source? string
----@field spatial_nav? boolean
+---@field branch_indent? integer # Indentation in cells per tree level.
+---@field close_char? string # Marker for an expanded tree branch.
+---@field empty_text? string # Placeholder when the data set has no visible entries.
+---@field filterable? boolean # Allow users to filter available choices.
+---@field items? (string|Lugo.TreeItem)[] # Inline data backing the collection.
+---@field on_change? string # Action dispatched on change.
+---@field on_expand? string # Action dispatched on expand.
+---@field on_select? string # Action dispatched on select.
+---@field open_char? string # Marker for a collapsed tree branch.
+---@field query? string # Initial or controlled collection filter text.
+---@field selected? integer # Selected entry index.
+---@field show_icons? boolean # Display icons next to entries.
+---@field source? string # Model key containing the collection data.
+---@field spatial_nav? boolean # Use directional focus navigation in this component.
 
 ---@class Lugo.viewport: Lugo.Node
----@field bind? string
----@field collapse_context? boolean # Default: false
----@field copy_on_select? boolean # Default: false
----@field diff_mode? "auto"|"unified"|"side_by_side"
----@field document? Lugo.Document
----@field highlight_lines? number[]
----@field highlights? Lugo.Highlight[]
----@field language? string
----@field on_change? string
----@field scroll_x? integer
----@field selectable? boolean
----@field show_line_numbers? boolean
----@field show_scrollbar? boolean|"auto" # Default: false
----@field soft_wrap? boolean # Default: false
----@field spatial_nav? boolean
----@field sticky_bottom? boolean # Default: false
----@field text? string
+---@field bind? string # Model key storing the component value.
+---@field collapse_context? boolean # Collapse unchanged context in a diff. Default: false.
+---@field copy_on_select? boolean # Copy text after a completed selection when supported. Default: false.
+---@field diff_mode? "auto"|"unified"|"side_by_side" # Choose automatic, unified or side-by-side diff layout.
+---@field document? Lugo.Document # Structured styled content instead of plain text.
+---@field highlight_lines? number[] # Line numbers to emphasize in code content.
+---@field highlights? Lugo.Highlight[] # Highlight ranges within viewport text.
+---@field language? string # Display label for code language.
+---@field on_change? string # Action dispatched on change.
+---@field scroll_x? integer # Starting or controlled horizontal scroll offset in cells.
+---@field selectable? boolean # Allow selection of displayed text.
+---@field show_line_numbers? boolean # Display line numbers next to viewport content.
+---@field show_scrollbar? boolean|"auto" # Show the scrollbar, hide it, or show it on overflow. Default: false.
+---@field soft_wrap? boolean # Wrap long viewport lines at the visible width. Default: false.
+---@field spatial_nav? boolean # Use directional focus navigation in this component.
+---@field sticky_bottom? boolean # Follow appended content while at the bottom. Default: false.
+---@field text? string # Text content or initial editor value.
 
 ---@class Lugo.virtual_list: Lugo.Node
----@field count? integer
----@field empty_text? string
----@field estimate_height? integer
----@field item_height? integer
----@field item_version? integer
----@field items? Lugo.Value[]
----@field on_change? string
----@field on_select? string
----@field overscan? integer
----@field render_item? fun(index: integer, width: integer, item: Lugo.Value): Lugo.Node
----@field selected? integer
----@field show_scrollbar? boolean|"auto" # Default: false
----@field source? string
----@field sticky_bottom? boolean # Default: false
+---@field count? integer # Logical number of virtual rows.
+---@field empty_text? string # Placeholder when the data set has no visible entries.
+---@field estimate_height? integer # Estimated cell height of an unmeasured virtual row.
+---@field item_height? integer # Requested row height in cells.
+---@field item_version? integer # Caller-provided revision used to invalidate virtual row caches.
+---@field items? Lugo.Value[] # Inline data backing the collection.
+---@field on_change? string # Action dispatched on change.
+---@field on_select? string # Action dispatched on select.
+---@field overscan? integer # Virtual rows prepared just outside the visible window.
+---@field render_item? fun(index: integer, width: integer, item: Lugo.Value): Lugo.Node # Lua function producing a virtual row; not a JSON value.
+---@field selected? integer # Selected entry index.
+---@field show_scrollbar? boolean|"auto" # Show the scrollbar, hide it, or show it on overflow. Default: false.
+---@field source? string # Model key containing the collection data.
+---@field sticky_bottom? boolean # Follow appended content while at the bottom. Default: false.
 
 ---@class Lugo.dialog: Lugo.panel
 ---@field body? Lugo.Node

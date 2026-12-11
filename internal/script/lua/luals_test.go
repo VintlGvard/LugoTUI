@@ -99,9 +99,9 @@ func writeLuaLSProperty(t *testing.T, out *bytes.Buffer, component, name string)
 	if prop.Type == "" {
 		t.Fatalf("component %q property %q has no type metadata", component, name)
 	}
-	fmt.Fprintf(out, "---@field %s? %s", name, prop.Type)
+	fmt.Fprintf(out, "---@field %s? %s # %s", name, prop.Type, prop.Description)
 	if prop.Default != "" {
-		fmt.Fprintf(out, " # Default: %s", prop.Default)
+		fmt.Fprintf(out, " Default: %s.", prop.Default)
 	}
 	out.WriteByte('\n')
 }

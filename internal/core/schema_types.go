@@ -6,8 +6,11 @@ import (
 )
 
 type PropertySchema struct {
-	Type    string
-	Default string
+	Type        string
+	Enum        []string
+	StrictEnum  bool
+	Default     string
+	Description string
 }
 
 var sharedComponentProps = strings.Fields(`
@@ -93,7 +96,29 @@ var propertyEnums = map[string][]string{
 	"wrap":         {"none", "char", "word"},
 }
 
+func (s ComponentSchema) Property(name string) PropertySchema {
+	prop := describePropertyType(s.Type, name)
+	prop.Description = propertyDescriptions[name]
+	if strings.HasPrefix(name, "on_") {
+		prop.Description = "Action dispatched on " + strings.ReplaceAll(strings.TrimPrefix(name, "on_"), "_", " ") + "."
+	}
+	return prop
+}
+
+func (s ComponentSchema) PropertyNames() []string {
+	props := append(slices.Clone(s.Props), s.Events...)
+	if s.Type != SlotType {
+		props = append(props, sharedComponentProps...)
+	}
+	slices.Sort(props)
+	return slices.Compact(props)
+}
+
 func ComponentProperty(component, name string) PropertySchema {
+	return (ComponentSchema{Type: component}).Property(name)
+}
+
+func describePropertyType(component, name string) PropertySchema {
 	if strings.HasPrefix(name, "on_") {
 		return PropertySchema{Type: "string"}
 	}
@@ -102,23 +127,42 @@ func ComponentProperty(component, name string) PropertySchema {
 		property = "align"
 	}
 	if values := propertyEnums[property]; len(values) != 0 {
-		return PropertySchema{Type: LuaLiterals(values...), Default: propertyDefaults[name]}
+		kind := LuaLiterals(values...)
+		if name == "backdrop" {
+			kind = "string"
+		}
+		return PropertySchema{Type: kind, Enum: slices.Clone(values), StrictEnum: strictPropertyEnum(property), Default: propertyDefaults[name]}
 	}
 	switch name {
 	case "show_scrollbar":
-		return PropertySchema{Type: `boolean|"auto"`, Default: "false"}
+		return PropertySchema{Type: `boolean|"auto"`, Enum: []string{"auto"}, Default: "false"}
 	case "items":
 		return PropertySchema{Type: componentItemTypes[component]}
 	case "mode":
 		if component == "paginator" {
-			return PropertySchema{Type: LuaLiterals("numeric", "dots"), Default: `"numeric"`}
+			return PropertySchema{Type: LuaLiterals("numeric", "dots"), Enum: []string{"numeric", "dots"}, Default: `"numeric"`}
 		}
-		return PropertySchema{Type: LuaLiterals(propertyEnums["cursor_mode"]...), Default: `"blink"`}
+		values := propertyEnums["cursor_mode"]
+		return PropertySchema{Type: LuaLiterals(values...), Enum: slices.Clone(values), Default: `"blink"`}
 	case "preset":
 		return PropertySchema{Type: "string"}
 	default:
 		return PropertySchema{Type: propertyTypes[name], Default: propertyDefaults[name]}
 	}
+}
+
+func strictPropertyEnum(name string) bool {
+	switch name {
+	case "align", "axis", "diff_mode", "direction", "form_action", "justify", "position", "severity":
+		return true
+	default:
+		return false
+	}
+}
+
+func validPropertyEnum(name string, v any) bool {
+	value, ok := v.(string)
+	return ok && slices.Contains(propertyEnums[name], value)
 }
 
 var componentItemTypes = map[string]string{
