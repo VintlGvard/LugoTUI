@@ -109,6 +109,8 @@ func main() {
 
 Use `ui.slot("name", layout)` and `WithSlot("name", builder)` when the Lua layout needs a native Go widget, not just a Go action. The widget lives in the same rendering, focus, and state tree. Run `go run ./examples/hybrid_slot` or see [Go/Lua slots](docs/hybrid-slots.md).
 
+Use `WithLuaRoot(dir)` or `--lua-root dir` to load local Lua modules. Hot reload tracks nested imports and keeps the last working app if a change fails. See [multi-file Lua applications](docs/lua-apps.md).
+
 ### 3. Standalone CLI
 
 Run Lua applications without writing Go:

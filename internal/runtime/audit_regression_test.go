@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -157,6 +158,59 @@ func TestLuaClipboardWritesOnlyAfterCommit(t *testing.T) {
 	}
 	if got, err := clipboard.Read(); err != nil || got != "new" || r.String("value") != got {
 		t.Fatalf("committed clipboard=%q model=%q error=%v", got, r.String("value"), err)
+	}
+}
+
+func TestReloadInitializationDoesNotChangeTerminalMode(t *testing.T) {
+	rt, err := Load(`return {view=ui.text{text="previous"}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	next, err := rt.Reload(`ui.exit_alt_screen(); return {view=ui.text{text="candidate"}, actions={leave=function() ui.exit_alt_screen() end}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer next.Close()
+	if next.AltScreen != rt.AltScreen || next.Inline != rt.Inline || len(next.Events) != 0 {
+		t.Fatal("initializer changed the committed terminal mode")
+	}
+	if err := next.Action("leave", nil); err != nil || next.AltScreen || !next.Inline || len(next.Events) != 1 {
+		t.Fatalf("committed action could not change terminal mode: %v", err)
+	}
+}
+
+func TestLuaModuleCacheRollsBackUncapturedTablesAndUpvalues(t *testing.T) {
+	rt, err := LoadWithModules(`require('counter')
+		return {view=ui.text{}, actions={
+			fail=function() require('counter').bump(); error('rollback') end,
+			read=function()
+				local state=require('counter')
+				ui.set('field',state.value)
+				ui.set('count',state.count())
+			end
+		}}`, "", nil, nil, false, nil, func(_ context.Context, path string, _ int) (string, error) {
+		if path != "counter.lua" {
+			return "", fmt.Errorf("unexpected module %q", path)
+		}
+		return `local n=0
+			local m={value=0}
+			m.bump=function() n=n+1; m.value=m.value+1 end
+			m.count=function() return n end
+			return m`, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.Action("fail", nil); err == nil {
+		t.Fatal("expected Lua error")
+	}
+	if err := rt.Action("read", nil); err != nil || rt.Data["field"] != float64(0) || rt.Data["count"] != float64(0) {
+		t.Fatalf("failed action changed cached Lua state: %v (%v)", rt.Data, err)
+	}
+	rt.Close()
+	if rt.L != nil || rt.Root != nil || rt.actions != nil || rt.Nodes != nil {
+		t.Fatal("closed runtime retains generation-owned Lua references")
 	}
 }
 

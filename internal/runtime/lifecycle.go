@@ -244,6 +244,9 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			}
 		},
 		ClipboardGet: func() (string, error) {
+			if !r.inAction {
+				return "", nil
+			}
 			if r.stagedClipboard != nil {
 				return *r.stagedClipboard, nil
 			}
@@ -260,6 +263,9 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			return nil
 		},
 		EnterAltScreen: func() {
+			if !r.inAction {
+				return
+			}
 			r.AltScreen = true
 			r.Inline = false
 			if len(r.Events) < maxHostEvents {
@@ -267,6 +273,9 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			}
 		},
 		ExitAltScreen: func() {
+			if !r.inAction {
+				return
+			}
 			r.AltScreen = false
 			r.Inline = true
 			if len(r.Events) < maxHostEvents {
@@ -303,8 +312,6 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		r.generation = old.generation + 1
 		r.Theme = old.Theme
 		r.themeRev = old.themeRev
-		r.Clipboard = old.Clipboard
-		r.StateObservers = old.StateObservers
 		r.Inline = old.Inline
 		r.InlineHeight = old.InlineHeight
 		r.screenSize = old.screenSize
@@ -320,10 +327,6 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		r.AllowHostActions = old.AllowHostActions
 		r.ViewFunc = old.ViewFunc
 		r.slotBuilders = old.slotBuilders
-		r.RequestPasteFn = old.RequestPasteFn
-		r.RequestExecFn = old.RequestExecFn
-		r.RequestSuspendFn = old.RequestSuspendFn
-		r.CommandGuard = old.CommandGuard
 	}
 	r.configureViewport(viewport)
 	loaded, err := scriptlua.LoadScript(source, chunkName, r.luaHost(), readModule)
@@ -383,11 +386,7 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 	if len(r.Staged) > 0 || r.stagedFocus != nil {
 		return nil, errors.New("UI mutation during initialization forbidden")
 	}
-	if old != nil {
-		r.Events = append([]HostEvent(nil), old.Events...)
-	} else {
-		r.Events = nil
-	}
+	r.Events = nil
 	if err := r.restore(old); err != nil {
 		return nil, err
 	}
@@ -400,6 +399,15 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 			r.focusLifecycle.unmounted = focusBlur{}
 			r.focusLifecycle.observed = focusTracker{}
 		}
+	}
+	if old != nil {
+		r.Clipboard = old.Clipboard
+		r.StateObservers = old.StateObservers
+		r.RequestPasteFn = old.RequestPasteFn
+		r.RequestExecFn = old.RequestExecFn
+		r.RequestSuspendFn = old.RequestSuspendFn
+		r.CommandGuard = old.CommandGuard
+		r.Events = append([]HostEvent(nil), old.Events...)
 	}
 	success = true
 	return r, nil
@@ -417,11 +425,12 @@ func (r *Runtime) Close() {
 		r.tasks.Close()
 		r.tasks = nil
 	}
-	if r.L != nil {
+	hadLua := r.L != nil
+	if hadLua {
 		r.L.Close()
 		r.L = nil
 	}
-	if len(r.slotBuilders) != 0 {
+	if hadLua || len(r.slotBuilders) != 0 {
 		r.slotBuilders = nil
 		r.actions = nil
 		r.GoActions = nil
@@ -429,6 +438,7 @@ func (r *Runtime) Close() {
 		r.Root, r.Nodes, r.State = nil, nil, nil
 		r.treeIndex, r.overlayIndex = nil, nil
 		r.focusLifecycle = focusLifecycle{}
+		r.Staged = nil
 	}
 }
 

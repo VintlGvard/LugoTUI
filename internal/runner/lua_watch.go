@@ -1,7 +1,6 @@
 package runner
 
 import (
-	"context"
 	"crypto/sha256"
 	"io/fs"
 	"maps"
@@ -26,10 +25,15 @@ func (s luaFileStamp) sameMetadata(info fs.FileInfo, hostFile bool) bool {
 		s.info.ModTime().Equal(info.ModTime()) && (!hostFile || os.SameFile(s.info, info))
 }
 
+func (s luaFileStamp) sameContents(other luaFileStamp, hostFile bool) bool {
+	return s.sameMetadata(other.info, hostFile) && s.hasDigest == other.hasDigest && s.digest == other.digest
+}
+
 type luaWatcher struct {
 	env        *luaEnvironment
 	good       map[string]luaFileStamp
 	observed   map[string]luaFileStamp
+	digest     luaFingerprinter
 	ticks      uint8
 	isDebounce bool
 }
@@ -72,21 +76,16 @@ func (w *luaWatcher) poll() bool {
 	changed := false
 	for path, previous := range w.observed {
 		info, _ := w.env.stat(path)
-		sameMetadata := previous.sameMetadata(info, w.env == nil || w.env.root != nil)
+		sameMetadata := previous.sameMetadata(info, w.env.hostFiles())
 		canRead := info != nil && info.Mode().IsRegular() && info.Size() <= int64(previous.maxBytes)
 		if sameMetadata && (!checkDigest || !canRead) {
 			continue
 		}
 		next := luaFileStamp{info: info, maxBytes: previous.maxBytes}
 		if canRead {
-			data, openedInfo, err := w.env.readBytes(context.Background(), path, previous.maxBytes)
-			next.info = openedInfo
-			if err == nil {
-				next.digest, next.hasDigest = sha256.Sum256(data), true
-			}
+			next = w.digest.read(w.env, path, info, previous.maxBytes)
 		}
-		if !sameMetadata || previous.hasDigest != next.hasDigest || previous.digest != next.digest ||
-			!previous.sameMetadata(next.info, w.env == nil || w.env.root != nil) {
+		if !sameMetadata || !previous.sameContents(next, w.env.hostFiles()) {
 			w.observed[path] = next
 			changed = true
 		}

@@ -307,19 +307,22 @@ func RunOptions(options Options) (runErr error) {
 		r, err = runtime.LoadNode(options.View, options.InitialData, options.GoActions, allowHost, viewport)
 	default:
 		loadSource = func(batch luaSourceBatch) (string, error) { return batch.entry(options) }
-		batch := luaSourceBatch{env: luaEnv}
-		if hotReloadInterval(options) > 0 {
-			batch.files = make(map[string]luaFileStamp)
-			watcher = &luaWatcher{env: luaEnv}
-		}
+		batch := newLuaSourceBatch(options, luaEnv)
 		var source string
 		source, err = loadSource(batch)
 		if err != nil {
 			return err
 		}
 		r, err = runtime.LoadWithModules(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, batch.modules(), viewport)
-		if err == nil && watcher != nil {
-			watcher.record(batch.files, true)
+		if err == nil {
+			if err = batch.verify(); err != nil {
+				r.Close()
+				return err
+			}
+			if hotReloadInterval(options) > 0 {
+				watcher = &luaWatcher{env: luaEnv}
+				watcher.record(batch.files, true)
+			}
 		}
 	}
 	if err != nil {
@@ -558,49 +561,49 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 	defer signal.Stop(signals)
 	diagnostic := ""
 	pending := make(chan struct{}, 1)
-	doReload := func() {
+	doReload := func() error {
+		batch := newLuaSourceBatch(options, luaEnv)
+		var source string
+		if r.L != nil {
+			if readSource == nil {
+				return nil
+			}
+			var sourceErr error
+			source, sourceErr = readSource(batch)
+			if sourceErr != nil {
+				if watcher != nil {
+					watcher.record(batch.files, false)
+				}
+				return sourceErr
+			}
+		}
+		candidate, loadErr := r.ReloadWithModules(source, "", batch.modules())
+		committed := false
 		defer func() {
-			if err == nil {
-				r.LayoutAnchors(screen.Size())
-				err = r.FlushFocusEvents()
+			if !committed && candidate != nil {
+				candidate.Close()
 			}
 		}()
-		cancelPendingPaste()
-		if r.ViewFunc != nil || r.L == nil {
-			var candidate *runtime.Runtime
-			candidate, err = r.Reload("")
-			if err == nil {
-				if candidate != r {
-					r.Close()
-					r = candidate
-					attachRuntimeHandlers(r)
-				}
-				diagnostic = ""
-			}
-			return
+		if loadErr == nil {
+			candidate.LayoutAnchors(screen.Size())
+			loadErr = batch.verify()
 		}
-		if readSource == nil {
-			return
-		}
-		batch := luaSourceBatch{env: luaEnv}
 		if watcher != nil {
-			batch.files = make(map[string]luaFileStamp)
-			defer func() { watcher.record(batch.files, err == nil) }()
+			watcher.record(batch.files, loadErr == nil)
 		}
-		var source string
-		source, err = readSource(batch)
-		if err == nil {
-			var candidate *runtime.Runtime
-			candidate, err = r.ReloadWithModules(source, "", batch.modules())
-			if err == nil {
-				if candidate != r {
-					r.Close()
-					r = candidate
-					attachRuntimeHandlers(r)
-				}
-				diagnostic = ""
-			}
+		if loadErr != nil {
+			return loadErr
 		}
+		previous := r
+		cancelPendingPaste()
+		attachRuntimeHandlers(candidate)
+		r, committed = candidate, true
+		previous.Close()
+		diagnostic = ""
+		if focusErr := r.FlushFocusEvents(); focusErr != nil {
+			return fmt.Errorf("reload committed; focus callback: %w", focusErr)
+		}
+		return nil
 	}
 	hasEventHandler := options.OnEvent != nil || len(options.Middlewares) > 0
 	eventHandler := buildEventHandler(options)
@@ -683,13 +686,12 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 		if !watcher.poll() {
 			return false
 		}
-		doReload()
-		if errors.Is(err, runtime.ErrQuit) {
+		reloadErr := doReload()
+		if errors.Is(reloadErr, runtime.ErrQuit) {
 			shouldQuit = true
-		} else if err != nil {
-			diagnostic = err.Error()
+		} else if reloadErr != nil {
+			diagnostic = reloadErr.Error()
 		}
-		err = nil
 		return true
 	}
 	if r.NeedsTick() {
@@ -767,8 +769,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 			}
 			return true, false, false, nil
 		case ControlReload:
-			doReload()
-			ctrlErr = err
+			ctrlErr = doReload()
 			immediate = true
 		case ControlAction:
 			ctrlErr = r.Action(msg.Action, msg.Payload)
@@ -1335,7 +1336,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 						return nil
 					}
 					if bindings[normalizeKey(e.Name())] == "reload" {
-						doReload()
+						err = doReload()
 					} else {
 						userAction = true
 						err = r.Key(e)

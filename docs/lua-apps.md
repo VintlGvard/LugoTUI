@@ -25,3 +25,11 @@ These options are not serialized into the separate Linux `--sandbox` worker. Sta
 An application started from a host file, with or without `WithLuaRoot`, polls every 150 ms by default. Inline source, `WithLuaFS`, and Pure Go apps do not poll by default. To opt in for a mutable `fs.FS` or change the interval, use `WithHotReloadInterval(d)` (CLI: `--hot-reload-interval=300ms`). A nonpositive interval disables polling, but manual reload still works. `--check` and `--snapshot` never start a watcher.
 
 One ticker checks the entry and every loaded dependency, including nested imports. It waits for one unchanged poll before trying a reload and periodically checks content digests to catch same-size edits that preserve modification time. A rejected reload preserves the last working view and watches the files attempted by the failed load, including missing imports. A successful reload stops watching paths the new app no longer uses.
+
+## What reload commits
+
+Reload builds a separate Lua VM and validates the tree, model, actions, and Go slots. Before publishing, it rechecks the content and file metadata for the entry and all modules it read. This detects edits during a build, but is not a filesystem-wide snapshot: use an atomic deployment mechanism if multiple files must be released together.
+
+On rejection the running VM, view, model, pending paste and tasks remain active. On success the new VM starts with the existing theme and model; compatible widget IDs and types keep editor state and focus where possible. The old VM, pending paste and generation-owned tasks are closed or cancelled. Lua actions and module caches are rebuilt. Bundle declarations can set values in the candidate model, but cannot read or write the host clipboard or change the terminal mode during initialization. Initialization host events are discarded.
+
+Focus callbacks run **after** the swap. An error there can be reported, but does not roll back an already committed reload. Trusted Go slot builders and custom filesystems must be prompt and avoid irreversible effects during a build.
