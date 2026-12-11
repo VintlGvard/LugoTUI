@@ -10,11 +10,7 @@ import (
 
 func loadAppearance(spec *glua.LTable) (core.Theme, map[string]core.Style, error) {
 	var budget Budget
-	themeProps, err := appearanceMap(spec.RawGetString("theme"), "theme", &budget)
-	if err != nil {
-		return core.Theme{}, nil, err
-	}
-	theme, err := core.ThemeFromMap(themeProps, terminal.ValidColor)
+	theme, err := readTheme(spec.RawGetString("theme"), &budget)
 	if err != nil {
 		return core.Theme{}, nil, err
 	}
@@ -43,6 +39,14 @@ func loadAppearance(spec *glua.LTable) (core.Theme, map[string]core.Style, error
 		styles[name] = style
 	}
 	return theme, styles, nil
+}
+
+func readTheme(value glua.LValue, budget *Budget) (core.Theme, error) {
+	values, err := appearanceMap(value, "theme", budget)
+	if err != nil {
+		return core.Theme{}, err
+	}
+	return core.ThemeFromMap(values, terminal.ValidColor)
 }
 
 func appearanceMap(value glua.LValue, name string, budget *Budget) (map[string]any, error) {

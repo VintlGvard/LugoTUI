@@ -124,6 +124,8 @@ func plainValue(v glua.LValue, depth int, budget *Budget, arrayLimit int, patch 
 				value, err = plainValue(v, depth+1, budget, core.MaxVirtualItems, false)
 			case patch && s == "document":
 				value, err = readStyledDocument(v, budget)
+			case patch && s == "border_glyphs":
+				value, err = readBorderGlyphs(v, depth+1, budget)
 			default:
 				value, err = LuaPlainBudget(v, depth+1, budget)
 			}
@@ -216,6 +218,8 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 			switch {
 			case key == "document":
 				n.Props[string(key)], err = readStyledDocument(v, budget)
+			case key == "border_glyphs":
+				n.Props[string(key)], err = readBorderGlyphs(v, 0, budget)
 			case n.Type == "virtual_list" && key == "items":
 				n.Props[string(key)], err = plainValue(v, 0, budget, core.MaxVirtualItems, false)
 			default:

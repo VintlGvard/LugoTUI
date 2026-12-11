@@ -117,6 +117,7 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	L.SetField(ui, "command_palette", L.NewFunction(luaCommandPalette))
 	L.SetField(ui, "memo", L.NewFunction(render.luaMemo))
 	L.SetField(ui, "styled_document", L.NewFunction(luaStyledDocument))
+	L.SetField(ui, "plain_text", L.NewFunction(luaPlainText))
 	L.SetField(ui, "parse_ansi", L.NewFunction(luaParseANSI))
 	L.SetField(ui, "parse_markdown", L.NewFunction(luaParseMarkdown))
 	registerMarkdownStream(L, ui)
@@ -149,6 +150,18 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	}))
 	L.SetField(ui, "key", L.NewFunction(func(L *glua.LState) int {
 		L.Push(L.CheckTable(1))
+		return 1
+	}))
+	L.SetField(ui, "scoped_id", L.NewFunction(func(L *glua.LState) int {
+		scope, key := L.CheckString(1), L.CheckString(2)
+		if len(scope) > core.MaxIDBytes || len(key) > core.MaxIDBytes {
+			L.RaiseError("scoped ID exceeds 128 bytes")
+		}
+		id := core.ScopedID(scope, key)
+		if id == "" || len(id) > core.MaxIDBytes {
+			L.RaiseError("scoped ID must be non-empty and at most 128 bytes")
+		}
+		L.Push(glua.LString(id))
 		return 1
 	}))
 	stagePatch := func(id string, tbl *glua.LTable) {

@@ -23,7 +23,7 @@ func registerMarkdownStream(L *glua.LState, ui *glua.LTable) {
 			return 1
 		},
 		"document": func(L *glua.LState) int {
-			doc, err := checkMarkdownStream(L).Document(text.MarkdownOptions{Width: L.OptInt(2, 0)})
+			doc, err := checkMarkdownStream(L).Document(checkMarkdownOptions(L, 2))
 			return pushStyledDocument(L, doc, err)
 		},
 	}

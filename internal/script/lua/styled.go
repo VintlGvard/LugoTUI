@@ -40,8 +40,48 @@ func luaParseANSI(L *glua.LState) int {
 }
 
 func luaParseMarkdown(L *glua.LState) int {
-	doc, err := text.ParseMarkdown(L.CheckString(1), text.MarkdownOptions{Width: L.OptInt(2, 0)})
+	doc, err := text.ParseMarkdown(L.CheckString(1), checkMarkdownOptions(L, 2))
 	return pushStyledDocument(L, doc, err)
+}
+
+func checkMarkdownOptions(L *glua.LState, index int) text.MarkdownOptions {
+	value := L.Get(index)
+	if value == glua.LNil {
+		return text.MarkdownOptions{}
+	}
+	if _, ok := value.(glua.LNumber); ok {
+		return text.MarkdownOptions{Width: checkScrollOffset(L, index)}
+	}
+	options := L.CheckTable(index)
+	var out text.MarkdownOptions
+	for key, val := options.Next(glua.LNil); key != glua.LNil; key, val = options.Next(key) {
+		switch key {
+		case glua.LString("width"):
+			width, ok := val.(glua.LNumber)
+			if !ok || width != glua.LNumber(int(width)) {
+				L.ArgError(index, "Markdown width must be an integer")
+			}
+			out.Width = int(width)
+		case glua.LString("theme"):
+			theme, err := readTheme(val, &Budget{})
+			if err != nil {
+				L.ArgError(index, err.Error())
+			}
+			out.Theme = theme
+		default:
+			L.ArgError(index, "unknown Markdown option")
+		}
+	}
+	return out
+}
+
+func luaPlainText(L *glua.LState) int {
+	doc, err := readStyledDocument(L.Get(1), &Budget{})
+	if err != nil {
+		L.ArgError(1, err.Error())
+	}
+	L.Push(glua.LString(doc.PlainText()))
+	return 1
 }
 
 func luaStyledDocument(L *glua.LState) int {
