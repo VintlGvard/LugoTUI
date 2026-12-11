@@ -441,6 +441,7 @@ func (r *Runtime) Close() {
 	r.closed = true
 	r.memo = memoCache{}
 	r.measureCache = nil
+	r.devTools = nil
 	r.RequestPasteFn = nil
 	r.RequestExecFn = nil
 	r.RequestSuspendFn = nil

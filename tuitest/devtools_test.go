@@ -1,11 +1,13 @@
 package tuitest
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
 	lugo "github.com/VintlGvard/LugoTUI"
+	"github.com/gdamore/tcell/v2"
 )
 
 func TestPilotDevToolsOptIn(t *testing.T) {
@@ -64,6 +66,9 @@ func TestPilotDevToolsYieldsToKeysAndPreservesModalFocus(t *testing.T) {
 	if !strings.Contains(p.Text(), "DevTools") {
 		t.Fatal("unbound toggle did not open above app modal")
 	}
+	p.Press("Tab")
+	p.AssertContains("Active modal: panel#dialog")
+	p.AssertContains("Focus: other")
 	p.Click("other")
 	p.Press("Tab", "Enter")
 	p.Paste("not for application")
@@ -94,8 +99,43 @@ func TestPilotDevToolsPreservesPendingChord(t *testing.T) {
 	if p.PendingChord() != "h" || !strings.Contains(p.Text(), "DevTools") {
 		t.Fatal("opening DevTools lost the pending app chord")
 	}
+	p.Press("Tab")
+	p.AssertContains("Pending chord: h")
 	p.Advance(timeout)
 	if p.PendingChord() != "" {
 		t.Fatal("normal chord deadline must still apply with DevTools open")
 	}
+	p.AssertContains("Pending chord: -")
+}
+
+func TestPilotDevToolsInspectsLiveLayout(t *testing.T) {
+	p := New(t, WithSize(96, 24), WithProgramOption(lugo.WithDevTools()), WithView(lugo.Column(
+		lugo.Scroll(lugo.Text("界").Height(1), lugo.Text("partially clipped").Height(10).SetID("body")).Height(4).SetID("log"),
+		lugo.Button("App action").SetID("action"),
+	)))
+	before, _ := p.Cell(0, 1)
+	p.Press("F12", "Down", "Down", "Down")
+	rect, _ := p.Bounds("body")
+	clip, _ := p.Clip("body")
+	if rect == clip || clip.H == 0 {
+		t.Fatalf("test needs a partially clipped node: rect=%v clip=%v", rect, clip)
+	}
+	for label, box := range map[string]lugo.Rect{"Rect": rect, "Clip": clip} {
+		p.AssertContains(fmt.Sprintf("%s %d,%d %dx%d", label, box.X, box.Y, box.W, box.H))
+	}
+	after, _ := p.Cell(0, 1)
+	if after.Rune != before.Rune || after.Attrs&tcell.AttrReverse == 0 {
+		t.Fatalf("highlight changed glyph or did not mark the selected clip: before=%v after=%v", before, after)
+	}
+	p.Press("Up", "Up")
+	p.AssertContains("Scroll x=0/0 y=0/")
+	p.Resize(68, 16)
+	p.AssertContains("Rect 0,0 68x4")
+	p.Press("Tab")
+	p.AssertContains("Viewport 68x16")
+	p.AssertContains("Focus: log")
+	p.AssertContains("Focus scopes (base to top)")
+	p.AssertContains("Overlays (paint order)")
+	p.Press("Esc")
+	p.AssertFocus("log")
 }
