@@ -18,6 +18,7 @@ type LoadedScript struct {
 	Actions    *glua.LTable
 	Keymap     map[string]string
 	SpatialNav *bool
+	HasSlots   bool
 }
 
 var strippedGlobals = []string{
@@ -90,7 +91,8 @@ func LoadScript(source, chunkName string, host Host) (*LoadedScript, error) {
 	if !ok {
 		return nil, errors.New("view must be table or function returning table")
 	}
-	root, err := ParseNode(t, 0)
+	var budget Budget
+	root, err := ParseNodeBudget(t, 0, &budget)
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +126,7 @@ func LoadScript(source, chunkName string, host Host) (*LoadedScript, error) {
 		Actions:    actions,
 		Keymap:     keymap,
 		SpatialNav: spatialNav,
+		HasSlots:   budget.Slots != 0,
 	}, nil
 }
 

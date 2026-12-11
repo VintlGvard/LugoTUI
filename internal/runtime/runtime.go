@@ -128,6 +128,7 @@ type Runtime struct {
 	closed                                    bool
 	inAction                                  bool
 	inRender                                  bool
+	buildingSlot                              bool
 	memoRender                                *memoRender
 	memo                                      memoCache
 	actionsRev                                uint64
@@ -146,6 +147,7 @@ type Runtime struct {
 	inlineActionsDirty                        bool
 	AllowHostActions                          bool
 	ViewFunc                                  func(*Runtime) *widgets.Node
+	slotBuilders                              map[string]func(*Runtime) *widgets.Node
 	RequestPasteFn                            func(targetID string) error
 	RequestExecFn                             func(ctx context.Context, cmd *exec.Cmd, onDone func(error)) error
 	RequestSuspendFn                          func(ctx context.Context, fn func() error, onDone func(error)) error
@@ -185,7 +187,7 @@ func (r *Runtime) Clocks() state.Clocks {
 func (r *Runtime) isClosed() bool { return r == nil || r.closed }
 
 func (r *Runtime) hasLuaAction(name string) bool {
-	return scriptlua.HasAction(r.actions, name)
+	return !r.privateSlotAction(name) && scriptlua.HasAction(r.actions, name)
 }
 
 func (r *Runtime) hasGoAction(name string) bool {
@@ -195,6 +197,10 @@ func (r *Runtime) hasGoAction(name string) bool {
 func (r *Runtime) hasAction(name string) bool {
 	if name == "" {
 		return false
+	}
+	if r.privateSlotAction(name) {
+		_, mounted := r.inlineActionKeys[name]
+		return mounted && r.hasGoAction(name)
 	}
 	return r.hasLuaAction(name) || r.hasGoAction(name) || r.AllowHostActions
 }
@@ -211,7 +217,7 @@ func cloneGoActions(src map[string]func(*Runtime, map[string]any) error) map[str
 }
 
 func (r *Runtime) RegisterAction(name string, fn func(*Runtime, map[string]any) error) {
-	if name == "" || fn == nil {
+	if name == "" || fn == nil || r.privateSlotAction(name) {
 		return
 	}
 	if r.GoActions == nil {
@@ -289,7 +295,7 @@ func (r *Runtime) ChordDeadline() time.Time {
 }
 
 func (r *Runtime) ExpireChord(now time.Time) bool {
-	if r == nil {
+	if r == nil || r.buildingSlot {
 		return false
 	}
 	return r.chord.Expire(now)
@@ -598,6 +604,9 @@ func (r *Runtime) ExecContext(ctx context.Context, cmd *exec.Cmd, onDone func(er
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
+	if r.buildingSlot {
+		return ErrMutationDuringRender
+	}
 	if cmd == nil {
 		return errors.New("lugotui: nil exec command")
 	}
@@ -617,6 +626,9 @@ func (r *Runtime) Suspend(fn func() error, onDone func(error)) error {
 func (r *Runtime) SuspendContext(ctx context.Context, fn func() error, onDone func(error)) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.buildingSlot {
+		return ErrMutationDuringRender
 	}
 	if fn == nil {
 		return errors.New("lugotui: nil suspend function")
@@ -795,6 +807,9 @@ func (r *Runtime) tick(now time.Time) error {
 	if r.isClosed() {
 		return nil
 	}
+	if r.buildingSlot {
+		return ErrMutationDuringRender
+	}
 	if r.hasTooltips {
 		r.refreshAnchors()
 		r.updateTooltips(now, true)
@@ -925,6 +940,9 @@ func (r *Runtime) Emit(action string, payload any) {
 func (r *Runtime) validateTaskStart(action string, work func(context.Context) (map[string]any, error)) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.buildingSlot {
+		return ErrMutationDuringRender
 	}
 	if work == nil {
 		return protocol.Wrap(protocol.CodeValidationError, errors.New("nil task"))
@@ -1109,6 +1127,9 @@ func (r *Runtime) HandleTask(result TaskResult) error {
 func (r *Runtime) handleTask(result TaskResult) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
+	}
+	if r.buildingSlot {
+		return ErrMutationDuringRender
 	}
 	if r.tasks == nil || !r.tasks.Take(result) {
 		return nil

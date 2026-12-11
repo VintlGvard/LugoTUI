@@ -145,7 +145,7 @@ func bindNodeInline(n *widgets.Node, register func(string, GoActionFunc)) error 
 		if fn == nil {
 			continue
 		}
-		prefix := "__inline:" + n.ID + ":"
+		prefix := inlineActionPrefix + n.ID + ":"
 		action := prefix + prop
 		if key, isKey := strings.CutPrefix(prop, "keymap:"); isKey {
 			action = prefix + "key:" + key
@@ -298,6 +298,11 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 		return err
 	}
 	cloned := widgets.CloneNode(next)
+	if len(r.slotBuilders) != 0 {
+		if err := r.resolveSlots(cloned, true); err != nil {
+			return err
+		}
+	}
 	widgets.AutoAssignIDs(cloned)
 	candidate := *r
 	candidate.GoActions = cloneGoActions(r.GoActions)

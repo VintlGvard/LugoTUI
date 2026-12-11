@@ -98,6 +98,7 @@ type Options struct {
 	ReservedKeys         *ReservedKeys
 	View                 *widgets.Node
 	ViewFunc             func(*runtime.Runtime) *widgets.Node
+	Slots                map[string]func(*runtime.Runtime) *widgets.Node
 	InitialData          map[string]any
 	GoActions            map[string]func(*runtime.Runtime, map[string]any) error
 	AllowHostActions     bool
@@ -255,6 +256,9 @@ func RunOptions(options Options) (runErr error) {
 	if countViewSources(options) > 1 {
 		return errors.New("conflicting view sources: specify at most one of ViewFunc, View, Source, or AppFile")
 	}
+	if len(options.Slots) != 0 && (options.View != nil || options.ViewFunc != nil) {
+		return errors.New("WithSlot requires a Lua view source")
+	}
 	if _, err := reservedKeys(options.ReservedKeys); err != nil {
 		return err
 	}
@@ -304,7 +308,7 @@ func RunOptions(options Options) (runErr error) {
 		if err != nil {
 			return err
 		}
-		r, err = runtime.LoadWithConfig(source, options.AppFile, options.InitialData, options.GoActions, allowHost, viewport)
+		r, err = runtime.LoadWithSlots(source, options.AppFile, options.InitialData, options.GoActions, allowHost, options.Slots, viewport)
 	}
 	if err != nil {
 		return err

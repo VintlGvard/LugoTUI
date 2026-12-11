@@ -81,6 +81,9 @@ func (r *Runtime) reload(source, chunkName string) (*Runtime, error) {
 	if r.isClosed() {
 		return nil, errors.New("runtime closed")
 	}
+	if r.inRender {
+		return nil, ErrMutationDuringRender
+	}
 	if chunkName == "" {
 		chunkName = r.ChunkName
 	}
@@ -169,7 +172,13 @@ func (r *Runtime) ApplyJSON(data []byte) error {
 			if err := protocol.StrictJSON(p.Tree, &tree); err != nil {
 				return fmt.Errorf("operations[%d].tree: %w", i+1, err)
 			}
-			ops = append(ops, widgets.Operation{ID: p.ID, Replace: true, Tree: widgets.NodeFromCore(tree.ToNode())})
+			subtree := widgets.NodeFromCore(tree.ToNode())
+			for n := range widgets.Ordered(subtree) {
+				if n.Type == core.SlotType {
+					return protocol.Wrap(protocol.CodeValidationError, fmt.Errorf("operations[%d].tree: slots cannot be declared over IPC", i+1))
+				}
+			}
+			ops = append(ops, widgets.Operation{ID: p.ID, Replace: true, Tree: subtree})
 		default:
 			return protocol.Wrap(protocol.CodeValidationError, fmt.Errorf("operations[%d]: unknown operation %q", i+1, p.Op))
 		}

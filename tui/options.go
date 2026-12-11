@@ -48,6 +48,7 @@ type Options struct {
 	DisablePanicRecovery bool
 	OnReady              func(*Runtime)
 	OnFocus              func(*Runtime, bool) error
+	Slots                map[string]ViewFunc
 }
 
 type Option func(*Options)
@@ -66,6 +67,15 @@ func WithView(root *Node) Option {
 
 func WithViewFunc(fn ViewFunc) Option {
 	return func(o *Options) { o.ViewFunc = fn }
+}
+
+func WithSlot(name string, fn ViewFunc) Option {
+	return func(o *Options) {
+		if o.Slots == nil {
+			o.Slots = make(map[string]ViewFunc)
+		}
+		o.Slots[name] = fn
+	}
 }
 
 func WithInitialData(data map[string]any) Option {
@@ -369,6 +379,16 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 	if options.ViewFunc != nil {
 		opts.ViewFunc = func(er *runtime.Runtime) *widgets.Node {
 			return options.ViewFunc(wrapRuntime(er))
+		}
+	}
+	if len(options.Slots) > 0 {
+		opts.Slots = make(map[string]func(*runtime.Runtime) *widgets.Node, len(options.Slots))
+		for name, build := range options.Slots {
+			if build == nil {
+				opts.Slots[name] = nil
+				continue
+			}
+			opts.Slots[name] = func(er *runtime.Runtime) *widgets.Node { return build(&Runtime{runtime: er}) }
 		}
 	}
 	if options.OnEvent != nil {

@@ -87,6 +87,10 @@ func RegisterBindings(L *glua.LState, host Host) {
 	}
 	for _, kind := range widgetConstructors {
 		kind := kind
+		if kind == core.SlotType {
+			L.SetField(ui, kind, L.NewFunction(luaSlot))
+			continue
+		}
 		L.SetField(ui, kind, L.NewFunction(func(L *glua.LState) int {
 			t := L.CheckTable(1)
 			if kind == "toast_host" {

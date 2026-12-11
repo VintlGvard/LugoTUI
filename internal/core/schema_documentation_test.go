@@ -15,7 +15,7 @@ var updateSchemaReference = flag.Bool("update-schema-reference", false, "regener
 func TestComponentSchemaReference(t *testing.T) {
 	var out bytes.Buffer
 	out.WriteString("# Component schema catalog\n\n")
-	out.WriteString("Generated from `internal/core/schema.go`. Lists component-specific metadata, not an allowlist; common and legacy properties are described in [Widgets](widgets.md). `custom` is Go-only.\n\n")
+	out.WriteString("Generated from `internal/core/schema.go`. Lists component-specific metadata; common and legacy properties are described in [Widgets](widgets.md). `custom` is Go-only. [`slot`](hybrid-slots.md) is a Lua declaration with a strict layout-property allowlist, resolved by a Go host before it enters the live tree.\n\n")
 	out.WriteString("| Type | Category | Focusable by default | Requires ID | Properties | Events |\n")
 	out.WriteString("| --- | --- | --- | --- | --- | --- |\n")
 	for _, s := range ComponentSchemas() {

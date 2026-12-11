@@ -7,6 +7,9 @@ import (
 )
 
 func Sandbox(options Options) error {
+	if len(options.Slots) > 0 {
+		return errors.New("sandbox cannot serialize Go slot builders")
+	}
 	if options.OnEvent != nil || options.ReservedKeys != nil || options.Theme != (core.Theme{}) {
 		return errors.New("sandbox cannot serialize OnEvent, ReservedKeys, or Theme options")
 	}

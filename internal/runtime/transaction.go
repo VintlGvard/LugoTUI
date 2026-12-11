@@ -39,10 +39,14 @@ func cloneStringPtr(v *string) *string {
 	return &c
 }
 
-func (r *Runtime) takeSnapshot() (runtimeSnapshot, error) {
-	luaSnap, err := scriptlua.Snapshot(r.L, r.actions)
-	if err != nil {
-		return runtimeSnapshot{}, err
+func (r *Runtime) takeSnapshot(snapshotLua bool) (runtimeSnapshot, error) {
+	var luaSnap scriptlua.StateSnapshot
+	if snapshotLua {
+		var err error
+		luaSnap, err = scriptlua.Snapshot(r.L, r.actions)
+		if err != nil {
+			return runtimeSnapshot{}, err
+		}
 	}
 	snap := *r
 	snap.State = state.CloneStateMap(r.State)
@@ -552,6 +556,11 @@ func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 		}
 	}
 	if hasReplacement {
+		if r.L != nil {
+			if err := r.resolveSlots(root, true); err != nil {
+				return operationError(err)
+			}
+		}
 		widgets.AutoAssignIDs(root)
 	}
 	candidate := *r
@@ -776,7 +785,9 @@ func (r *Runtime) dispatchPreparedCommand(cmd core.Command, prepare func() error
 			return maskEditorError(privateEditor, err)
 		}
 	}
-	return maskEditorError(privateEditor, r.transact(func() error {
+	// Inline Go actions cannot invoke Lua while the transaction is active.
+	snapshotLua := !r.privateSlotAction(cmd.ID)
+	return maskEditorError(privateEditor, r.transactWithSnapshot(func() error {
 		if prepare != nil {
 			if err := prepare(); err != nil {
 				return err
@@ -786,7 +797,7 @@ func (r *Runtime) dispatchPreparedCommand(cmd core.Command, prepare func() error
 			return nil
 		}
 		return r.runAction(cmd.ID, cmd.Payload)
-	}, nil))
+	}, nil, snapshotLua))
 }
 
 func (r *Runtime) authorizeCommand(cmd core.Command) error {
@@ -832,6 +843,10 @@ func (r *Runtime) Batch(fn func() error) error {
 }
 
 func (r *Runtime) transact(body, finalizeTree func() error) error {
+	return r.transactWithSnapshot(body, finalizeTree, true)
+}
+
+func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshotLua bool) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -844,7 +859,7 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
 	}
-	snap, err := r.takeSnapshot()
+	snap, err := r.takeSnapshot(snapshotLua)
 	if err != nil {
 		return err
 	}
@@ -968,19 +983,33 @@ func (r *Runtime) runAction(name string, event map[string]any) error {
 	if r.hasGoAction(name) {
 		return r.GoActions[name](r, event)
 	}
-	if r.AllowHostActions {
+	if r.AllowHostActions && !r.privateSlotAction(name) {
 		return r.EnqueueEvent(name, event)
 	}
 	return nil
 }
 
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
+	boundKey := widgets.Str(n, "bind", "")
+	action := widgets.Str(n, "on_change", "")
+	if r.privateSlotAction(action) {
+		cmd := r.editorChangeCommand(n, s, action)
+		return r.focusEvent(func() error {
+			return r.dispatchPreparedCommand(cmd, func() error {
+				r.State[n.ID] = s
+				if boundKey != "" {
+					r.Data[boundKey] = s.Value
+					return core.ValidateModel(r.Data)
+				}
+				return nil
+			})
+		})
+	}
 	current := r.State[n.ID]
 	before := *current
 	*current = *s
 	var oldBound any
 	var hadBound bool
-	boundKey := widgets.Str(n, "bind", "")
 	if boundKey != "" {
 		oldBound, hadBound = r.Data[boundKey]
 		r.Data[boundKey] = s.Value
@@ -1001,7 +1030,6 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 			return err
 		}
 	}
-	action := widgets.Str(n, "on_change", "")
 	if action == "" {
 		if r.inAction {
 			r.syncBoundWidgets()
@@ -1028,13 +1056,7 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 		}
 		return nil
 	}
-	err := r.DispatchCommand(core.Command{
-		ID:      action,
-		Origin:  core.OriginWidget,
-		NodeID:  n.ID,
-		Focus:   r.Focus,
-		Payload: map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)},
-	})
+	err := r.DispatchCommand(r.editorChangeCommand(n, s, action))
 	if err != nil {
 		r.Revision++
 		return err
@@ -1043,4 +1065,14 @@ func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 		r.notifyState(boundKey, oldBound, s.Value)
 	}
 	return nil
+}
+
+func (r *Runtime) editorChangeCommand(n *widgets.Node, s *state.WidgetState, action string) core.Command {
+	return core.Command{
+		ID:      action,
+		Origin:  core.OriginWidget,
+		NodeID:  n.ID,
+		Focus:   r.Focus,
+		Payload: map[string]any{"id": n.ID, "value": s.Value, "error": editors.Validation(n, s.Value)},
+	}
 }

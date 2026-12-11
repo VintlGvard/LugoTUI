@@ -3,7 +3,9 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/VintlGvard/LugoTUI/internal/assets"
 	"github.com/VintlGvard/LugoTUI/internal/core"
@@ -24,14 +26,34 @@ func LoadNamed(source, chunkName string) (*Runtime, error) {
 }
 
 func LoadWithConfig(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, viewport ...Viewport) (*Runtime, error) {
+	return LoadWithSlots(source, chunkName, initialData, goActions, allowHostActions, nil, viewport...)
+}
+
+func LoadWithSlots(source, chunkName string, initialData map[string]any, goActions map[string]func(*Runtime, map[string]any) error, allowHostActions bool, slots map[string]func(*Runtime) *widgets.Node, viewport ...Viewport) (*Runtime, error) {
+	for name, build := range slots {
+		if _, err := core.SlotID(name); err != nil {
+			return nil, fmt.Errorf("WithSlot(%q): %w", name, err)
+		}
+		if build == nil {
+			return nil, fmt.Errorf("WithSlot(%q): nil builder", name)
+		}
+	}
+	if len(slots) != 0 {
+		for name := range goActions {
+			if strings.HasPrefix(name, inlineActionPrefix) {
+				return nil, fmt.Errorf("Go action %q uses the reserved inline prefix", name)
+			}
+		}
+	}
 	var seed *Runtime
-	if len(initialData) > 0 || len(goActions) > 0 || allowHostActions {
+	if len(initialData) > 0 || len(goActions) > 0 || allowHostActions || len(slots) > 0 {
 		seed = &Runtime{
 			Data:             state.CloneData(initialData),
 			ChunkName:        chunkName,
 			AltScreen:        true,
 			GoActions:        cloneGoActions(goActions),
 			AllowHostActions: allowHostActions,
+			slotBuilders:     maps.Clone(slots),
 		}
 	}
 	return loadRuntime(source, chunkName, seed, viewport...)
@@ -289,6 +311,7 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 		}
 		r.AllowHostActions = old.AllowHostActions
 		r.ViewFunc = old.ViewFunc
+		r.slotBuilders = old.slotBuilders
 		r.RequestPasteFn = old.RequestPasteFn
 		r.RequestExecFn = old.RequestExecFn
 		r.RequestSuspendFn = old.RequestSuspendFn
@@ -302,15 +325,10 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 	r.L = loaded.L
 	success := false
 	defer func() {
-		if !success && r.L != nil {
-			r.L.Close()
+		if !success {
+			r.Close()
 		}
 	}()
-	r.Root = loaded.Root
-	r.Nodes, err = validateTree(r.Root)
-	if err != nil {
-		return nil, err
-	}
 	r.actions = loaded.Actions
 	r.keymap = loaded.Keymap
 	if old != nil {
@@ -323,6 +341,22 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 		r.chord.Timeout = old.chordTimeout
 	}
 	r.recompileKeymap()
+	if loaded.HasSlots {
+		if err := r.resolveSlots(loaded.Root, false); err != nil {
+			return nil, err
+		}
+		if err := r.bindInlineActions(loaded.Root); err != nil {
+			return nil, err
+		}
+		if err := sanitizeGoTreeProps(loaded.Root); err != nil {
+			return nil, err
+		}
+	}
+	r.Root = loaded.Root
+	r.Nodes, err = validateTree(r.Root)
+	if err != nil {
+		return nil, err
+	}
 	if err = r.validateActions(); err != nil {
 		return nil, err
 	}
@@ -352,8 +386,12 @@ func loadRuntime(source, chunkName string, old *Runtime, viewport ...Viewport) (
 	if err = core.ValidateModel(r.Data); err != nil {
 		return nil, err
 	}
-	if r.focusLifecycle.hasAuto || r.focusLifecycle.hasEvents {
+	if r.focusLifecycle.hasAuto || r.focusLifecycle.hasEvents || len(r.slotBuilders) != 0 {
 		r.reconcileTreeFocus(old)
+		if r.privateSlotAction(r.focusLifecycle.unmounted.action) {
+			r.focusLifecycle.unmounted = focusBlur{}
+			r.focusLifecycle.observed = focusTracker{}
+		}
 	}
 	success = true
 	return r, nil
@@ -374,6 +412,15 @@ func (r *Runtime) Close() {
 	if r.L != nil {
 		r.L.Close()
 		r.L = nil
+	}
+	if len(r.slotBuilders) != 0 {
+		r.slotBuilders = nil
+		r.actions = nil
+		r.GoActions = nil
+		r.inlineActionKeys = nil
+		r.Root, r.Nodes, r.State = nil, nil, nil
+		r.treeIndex, r.overlayIndex = nil, nil
+		r.focusLifecycle = focusLifecycle{}
 	}
 }
 

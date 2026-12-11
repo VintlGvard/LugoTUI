@@ -49,6 +49,9 @@ func LoadView(root *Node, opts ...Option) (*Runtime, error) {
 			opt(&o)
 		}
 	}
+	if len(o.Slots) != 0 {
+		return nil, errors.New("WithSlot requires a Lua view source")
+	}
 	var rt *Runtime
 	wrapRuntime := func(er *runtime.Runtime) *Runtime {
 		if rt == nil || rt.runtime != er {
@@ -76,6 +79,9 @@ func LoadViewFunc(fn ViewFunc, opts ...Option) (*Runtime, error) {
 			opt(&o)
 		}
 	}
+	if len(o.Slots) != 0 {
+		return nil, errors.New("WithSlot requires a Lua view source")
+	}
 	var rt *Runtime
 	wrapRuntime := func(er *runtime.Runtime) *Runtime {
 		if rt == nil || rt.runtime != er {
@@ -99,7 +105,16 @@ func Demo() string { return assets.DemoSource }
 
 func (r *Runtime) Revision() uint64 { return r.runtime.Revision }
 
-func (r *Runtime) Memo(key string, build func() *Node) *Node { return r.runtime.Memo(key, build) }
+func (r *Runtime) Memo(key string, build func() *Node) *Node {
+	r.requireOutsideSlotBuild()
+	return r.runtime.Memo(key, build)
+}
+
+func (r *Runtime) requireOutsideSlotBuild() {
+	if r != nil && r.runtime != nil && r.runtime.BuildingSlot() {
+		panic(runtime.ErrMutationDuringRender)
+	}
+}
 
 func (r *Runtime) ViewportSize() (int, int) { return r.runtime.ViewportSize() }
 
@@ -119,7 +134,10 @@ func (r *Runtime) FocusNext() string { return r.runtime.FocusNext() }
 
 func (r *Runtime) FocusPrev() string { return r.runtime.FocusPrev() }
 
-func (r *Runtime) SetClock(c Clock) { r.runtime.SetClock(c) }
+func (r *Runtime) SetClock(c Clock) {
+	r.requireOutsideSlotBuild()
+	r.runtime.SetClock(c)
+}
 
 func (r *Runtime) SetLeader(key string, timeout time.Duration) { r.runtime.SetLeader(key, timeout) }
 
@@ -139,13 +157,23 @@ func (r *Runtime) SetKeyBindingEnabled(action string, enabled bool) bool {
 
 func (r *Runtime) Theme() Theme { return r.runtime.Theme }
 
-func (r *Runtime) SetTheme(theme Theme) { r.runtime.SetTheme(theme) }
+func (r *Runtime) SetTheme(theme Theme) {
+	r.requireOutsideSlotBuild()
+	r.runtime.SetTheme(theme)
+}
 
-func (r *Runtime) Clipboard() Clipboard { return r.runtime.ClipboardAdapter() }
+func (r *Runtime) Clipboard() Clipboard {
+	r.requireOutsideSlotBuild()
+	return r.runtime.ClipboardAdapter()
+}
 
-func (r *Runtime) SetClipboard(c Clipboard) { r.runtime.Clipboard = c }
+func (r *Runtime) SetClipboard(c Clipboard) {
+	r.requireOutsideSlotBuild()
+	r.runtime.Clipboard = c
+}
 
 func (r *Runtime) AddStateObserver(obs StateObserver) {
+	r.requireOutsideSlotBuild()
 	if obs != nil {
 		r.runtime.StateObservers = append(r.runtime.StateObservers, obs)
 	}
@@ -153,6 +181,7 @@ func (r *Runtime) AddStateObserver(obs StateObserver) {
 
 func (r *Runtime) SetCommandGuard(guard CommandGuard) {
 	if r != nil && r.runtime != nil {
+		r.requireOutsideSlotBuild()
 		r.runtime.SetCommandGuard(guard)
 	}
 }
@@ -162,6 +191,7 @@ func (r *Runtime) StageEffect(eff Effect) error {
 }
 
 func (r *Runtime) SetInline(inline bool, height int) {
+	r.requireOutsideSlotBuild()
 	r.runtime.Inline = inline
 	r.runtime.InlineHeight = height
 	r.runtime.AltScreen = !inline
@@ -170,6 +200,7 @@ func (r *Runtime) SetInline(inline bool, height int) {
 func (r *Runtime) Inline() (bool, int) { return r.runtime.Inline, r.runtime.InlineHeight }
 
 func (r *Runtime) SetAltScreen(alt bool) {
+	r.requireOutsideSlotBuild()
 	r.runtime.AltScreen = alt
 	r.runtime.Inline = !alt
 }
@@ -253,6 +284,7 @@ func (r *Runtime) Quit() error {
 }
 
 func (r *Runtime) On(action string, handler ActionHandler) *Runtime {
+	r.requireOutsideSlotBuild()
 	if handler == nil {
 		return r
 	}
@@ -343,7 +375,10 @@ func (r *Runtime) ReloadNamed(source, name string) (*Runtime, error) {
 	return &Runtime{runtime: next}, nil
 }
 
-func (r *Runtime) Close() { r.runtime.Close() }
+func (r *Runtime) Close() {
+	r.requireOutsideSlotBuild()
+	r.runtime.Close()
+}
 
 func (r *Runtime) Draw(screen tcell.Screen, diagnostic string) { r.runtime.Draw(screen, diagnostic) }
 
@@ -355,19 +390,34 @@ func (r *Runtime) Mouse(event *tcell.EventMouse) error { return r.runtime.Mouse(
 
 func (r *Runtime) Paste(text string) error { return r.runtime.Paste(text) }
 
-func (r *Runtime) NeedsTick() bool { return r.runtime.NeedsTick() }
+func (r *Runtime) NeedsTick() bool {
+	r.requireOutsideSlotBuild()
+	return r.runtime.NeedsTick()
+}
 
 func (r *Runtime) Tick(now time.Time) error { return r.runtime.Tick(now) }
 
-func (r *Runtime) AgentReply(data []byte) []byte { return r.runtime.AgentReply(data) }
+func (r *Runtime) AgentReply(data []byte) []byte {
+	r.requireOutsideSlotBuild()
+	return r.runtime.AgentReply(data)
+}
 
 func (r *Runtime) Snapshot() ([]byte, error) { return r.runtime.Snapshot() }
 
-func (r *Runtime) ReconcileFocus() { r.runtime.ReconcileFocus() }
+func (r *Runtime) ReconcileFocus() {
+	r.requireOutsideSlotBuild()
+	r.runtime.ReconcileFocus()
+}
 
-func (r *Runtime) CancelTask(id uint64) { r.runtime.CancelTask(id) }
+func (r *Runtime) CancelTask(id uint64) {
+	r.requireOutsideSlotBuild()
+	r.runtime.CancelTask(id)
+}
 
-func (r *Runtime) CancelTaskNamed(name string) { r.runtime.CancelTaskNamed(name) }
+func (r *Runtime) CancelTaskNamed(name string) {
+	r.requireOutsideSlotBuild()
+	r.runtime.CancelTaskNamed(name)
+}
 
 func (r *Runtime) StartTask(action string, work func(context.Context) (map[string]any, error)) (uint64, error) {
 	return r.runtime.StartTask(action, work)
@@ -381,7 +431,10 @@ func (r *Runtime) StartTaskDebounced(name string, delay time.Duration, action st
 	return r.runtime.StartTaskDebounced(name, delay, action, work)
 }
 
-func (r *Runtime) TaskResults() <-chan TaskResult { return r.runtime.TaskResults() }
+func (r *Runtime) TaskResults() <-chan TaskResult {
+	r.requireOutsideSlotBuild()
+	return r.runtime.TaskResults()
+}
 
 func (r *Runtime) HandleTask(result TaskResult) error { return r.runtime.HandleTask(result) }
 
@@ -401,7 +454,10 @@ func (r *Runtime) SuspendContext(ctx context.Context, fn func() error, onDone fu
 	return r.runtime.SuspendContext(ctx, fn, onDone)
 }
 
-func (r *Runtime) DrainEvents() []HostEvent { return r.runtime.DrainEvents() }
+func (r *Runtime) DrainEvents() []HostEvent {
+	r.requireOutsideSlotBuild()
+	return r.runtime.DrainEvents()
+}
 
 func (r *Runtime) Items(node *Node) []any {
 	if node == nil {

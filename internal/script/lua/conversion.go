@@ -14,7 +14,7 @@ import (
 const MaxValues = core.MaxNodes * 64
 
 type Budget struct {
-	Nodes, Values, Text int
+	Nodes, Values, Text, Slots int
 }
 
 func NewBudget() *Budget { return &Budget{} }
@@ -149,7 +149,6 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 	if err := budget.take(t); err != nil {
 		return nil, err
 	}
-	n := &widgets.Node{Props: map[string]any{}}
 	kind, ok := t.RawGetString("type").(glua.LString)
 	if !ok {
 		return nil, fmt.Errorf("node id=%q: type must be string", t.RawGetString("id"))
@@ -157,7 +156,10 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 	if err := budget.take(kind); err != nil {
 		return nil, err
 	}
-	n.Type = string(kind)
+	if kind == core.SlotType {
+		return parseSlot(t, budget)
+	}
+	n := &widgets.Node{Type: string(kind), Props: map[string]any{}}
 	if id := t.RawGetString("id"); id != glua.LNil {
 		s, ok := id.(glua.LString)
 		if !ok {

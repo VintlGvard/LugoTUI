@@ -240,6 +240,7 @@ var (
 	WithSource                    = tui.WithSource
 	WithView                      = tui.WithView
 	WithViewFunc                  = tui.WithViewFunc
+	WithSlot                      = tui.WithSlot
 	WithInitialData               = tui.WithInitialData
 	WithState                     = tui.WithState
 	WithAction                    = tui.WithAction

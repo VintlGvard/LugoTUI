@@ -116,6 +116,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "row", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "scroll", Category: "container", Focusable: true, RequiresID: true, Props: []string{"gap", "align", "justify", "padding", "margin", "spatial_nav", "keymap", "on_key", "sticky_bottom", "show_scrollbar", "overflow_x", "scroll_x"}},
 	{Type: "select", Category: "composite", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"bind", "options", "value", "placeholder", "filterable", "on_change", "required"}},
+	{Type: SlotType, Category: "container", RequiresID: true, Props: slotLayoutProps},
 	{Type: "sparkline", Category: "primitive", Props: []string{"values", "empty_text"}},
 	{Type: "spinner", Category: "primitive", RequiresID: true, Props: []string{"frames", "preset", "interval", "running"}},
 	{Type: "split", Category: "container", Focusable: true, RequiresID: true, Props: []string{"axis", "ratio", "split_size", "min_size"}},

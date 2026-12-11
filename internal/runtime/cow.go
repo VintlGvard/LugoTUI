@@ -245,6 +245,9 @@ func (e *treeEdit) assignReplacementIDs(root *widgets.Node, loc nodeLocation, la
 }
 
 func validateEditedNode(n *widgets.Node) (int, bool) {
+	if n.Type == core.SlotType && widgets.ValidateSlotNode(n) != nil {
+		return 0, false
+	}
 	if n.Type == "split" && widgets.ValidateSplit(n) != nil {
 		return 0, false
 	}

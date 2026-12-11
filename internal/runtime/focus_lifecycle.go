@@ -201,5 +201,5 @@ func (r *Runtime) dispatchFocusCommand(cmd core.Command, captured GoActionFunc) 
 			return err
 		}
 	}
-	return r.transact(func() error { return captured(r, cmd.Payload) }, nil)
+	return r.transactWithSnapshot(func() error { return captured(r, cmd.Payload) }, nil, !r.privateSlotAction(cmd.ID))
 }

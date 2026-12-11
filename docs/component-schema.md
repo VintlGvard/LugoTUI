@@ -1,6 +1,6 @@
 # Component schema catalog
 
-Generated from `internal/core/schema.go`. Lists component-specific metadata, not an allowlist; common and legacy properties are described in [Widgets](widgets.md). `custom` is Go-only.
+Generated from `internal/core/schema.go`. Lists component-specific metadata; common and legacy properties are described in [Widgets](widgets.md). `custom` is Go-only. [`slot`](hybrid-slots.md) is a Lua declaration with a strict layout-property allowlist, resolved by a Go host before it enters the live tree.
 
 | Type | Category | Focusable by default | Requires ID | Properties | Events |
 | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `row` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `scroll` | container | true | true | gap, align, justify, padding, margin, spatial_nav, keymap, on_key, sticky_bottom, show_scrollbar, overflow_x, scroll_x |  |
 | `select` | composite | true | true | bind, options, value, placeholder, filterable, on_change, required | on_change |
+| `slot` | container | false | true | width, height, min_width, min_height, max_width, max_height, grow, shrink, basis, align, align_self, justify, padding, padding_top, padding_right, padding_bottom, padding_left, padding_x, padding_y, padding_horizontal, padding_vertical, margin, margin_top, margin_right, margin_bottom, margin_left, margin_x, margin_y, margin_horizontal, margin_vertical, position, top, right, bottom, left, z_index, hidden, anchor, layer, portal |  |
 | `sparkline` | primitive | false | false | values, empty_text |  |
 | `spinner` | primitive | false | true | frames, preset, interval, running |  |
 | `split` | container | true | true | axis, ratio, split_size, min_size |  |

@@ -145,6 +145,11 @@ func FindNode(root *Node, id string) *Node {
 }
 
 func CheckTreeShape(root *Node) error {
+	_, err := CheckTreeBudget(root, 0, core.MaxNodes)
+	return err
+}
+
+func CheckTreeBudget(root *Node, depth, maxNodes int) (int, error) {
 	count := 0
 	var walk func(*Node, int) error
 	walk = func(n *Node, depth int) error {
@@ -152,7 +157,7 @@ func CheckTreeShape(root *Node) error {
 			return errors.New("nil node")
 		}
 		count++
-		if count > core.MaxNodes || depth > core.MaxDepth {
+		if count > maxNodes || depth > core.MaxDepth {
 			return errors.New("tree exceeds limits")
 		}
 		for _, child := range n.Children {
@@ -162,7 +167,8 @@ func CheckTreeShape(root *Node) error {
 		}
 		return nil
 	}
-	return walk(root, 0)
+	err := walk(root, depth)
+	return count, err
 }
 
 func CloneNode(n *Node) *Node {
@@ -265,7 +271,10 @@ func AutoAssignIDs(root *Node) {
 		}
 	}
 	collect(root, 0)
+	AssignSubtreeIDs(root, "", used)
+}
 
+func AssignSubtreeIDs(root *Node, parentID string, used map[string]bool) {
 	seenAssign := map[*Node]bool{}
 	var assign func(*Node, string, int, int)
 	assign = func(n *Node, parentID string, idx int, depth int) {
@@ -283,7 +292,7 @@ func AutoAssignIDs(root *Node) {
 			assign(c, n.ID, i, depth+1)
 		}
 	}
-	assign(root, "", 0, 0)
+	assign(root, parentID, 0, 0)
 }
 
 func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node, error) {
@@ -325,6 +334,11 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 	}()
 	if !core.IsKnownComponentType(n.Type) {
 		return fmt.Errorf("unknown component %q", n.Type)
+	}
+	if n.Type == core.SlotType {
+		if err := ValidateSlotNode(n); err != nil {
+			return err
+		}
 	}
 	if n.Type == "select" && (len(n.Children) != 1 || !IsSelectPopup(n.Children[0])) {
 		return errors.New("select does not accept authored children")
