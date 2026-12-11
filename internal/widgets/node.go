@@ -33,6 +33,7 @@ type Operation struct {
 	Tree    *Node
 	Replace bool
 	Err     error
+	Source  core.SourceLocation
 }
 
 func NodeFromCore(src *core.Node) *Node {
@@ -317,7 +318,23 @@ func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node
 		}
 		return nil
 	}
-	return ids, walk(root, 0)
+	err := walk(root, 0)
+	SetErrorNodePath(root, err)
+	return ids, err
+}
+
+func SetErrorNodePath(root *Node, err error) {
+	var detail *core.NodeError
+	if err == nil || !errors.As(err, &detail) || detail.Path != "" {
+		return
+	}
+	node, _ := detail.NodeRef.(*Node)
+	detail.Path = core.FormatNodePath(root, node, func(n *Node) []*Node { return n.Children }, func(n *Node) (string, string) {
+		if Flag(n, "modal") {
+			return "modal", n.ID
+		}
+		return n.Type, n.ID
+	})
 }
 
 func ValidateNode(n *Node, textBytes *int, validators ...func(*Node) error) error {
@@ -333,7 +350,7 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 		}
 	}()
 	if !core.IsKnownComponentType(n.Type) {
-		return fmt.Errorf("unknown component %q", n.Type)
+		return errors.New("unknown component")
 	}
 	if n.Type == core.SlotType {
 		if err := ValidateSlotNode(n); err != nil {
@@ -363,7 +380,7 @@ func validateNode(n *Node, ids map[string]*Node, textBytes *int, validators ...f
 	}
 	if ids != nil && n.ID != "" {
 		if ids[n.ID] != nil {
-			return fmt.Errorf("duplicate id %q", n.ID)
+			return errors.New("duplicate id")
 		}
 		ids[n.ID] = n
 	}

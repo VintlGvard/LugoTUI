@@ -421,6 +421,8 @@ type NodeError struct {
 	NodeRef  any
 	Property string
 	Err      error
+	Path     string
+	Source   SourceLocation
 }
 
 func (e *NodeError) Error() string {
@@ -429,13 +431,23 @@ func (e *NodeError) Error() string {
 		nodeID, nodeType = e.Node.ID, e.Node.Type
 	}
 	ctx := "node <nil>"
+	if nodeType != "" && !IsKnownComponentType(nodeType) {
+		nodeType = "unknown"
+	}
 	if nodeID != "" || nodeType != "" || e.Node != nil {
-		ctx = fmt.Sprintf("node %q (type %q)", nodeID, nodeType)
+		ctx = fmt.Sprintf("node %q (type %q)", DiagnosticLabel(nodeID), nodeType)
 	}
-	if e.Property != "" {
-		ctx += fmt.Sprintf(" property %q", e.Property)
+	reason, unknown := nodeReason(nodeType, e.Err)
+	if e.Property != "" && !unknown {
+		ctx += fmt.Sprintf(" property %q", DiagnosticLabel(e.Property))
 	}
-	return ctx + ": " + e.Err.Error()
+	if e.Path != "" {
+		ctx += " at " + e.Path
+	}
+	if e.Source.Line > 0 {
+		ctx = e.Source.String() + ": " + ctx
+	}
+	return ctx + ": " + reason
 }
 
 func (e *NodeError) Unwrap() error { return e.Err }

@@ -16,8 +16,8 @@ type Host struct {
 	ReadOnly            func() bool
 	Styles              func() map[string]core.Style
 	StagedCount         func() int
-	StagePatch          func(id string, props map[string]any) error
-	StageReplace        func(id string, tree *widgets.Node) error
+	StagePatch          func(id string, props map[string]any, source core.SourceLocation) error
+	StageReplace        func(id string, tree *widgets.Node, source core.SourceLocation) error
 	SetFocus            func(id string)
 	Focused             func() string
 	FocusDirection      func(dir string) string
@@ -164,7 +164,7 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 		L.Push(glua.LString(id))
 		return 1
 	}))
-	stagePatch := func(id string, tbl *glua.LTable) {
+	stagePatch := func(id string, tbl *glua.LTable, source core.SourceLocation) {
 		count := 0
 		if host.StagedCount != nil {
 			count = host.StagedCount()
@@ -183,13 +183,14 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 			}
 		}
 		if host.StagePatch != nil {
-			if err := host.StagePatch(id, props); err != nil {
+			if err := host.StagePatch(id, props, source); err != nil {
 				L.RaiseError("%s", err)
 			}
 		}
 	}
 	patchFn := L.NewFunction(func(L *glua.LState) int {
 		checkWritable(L)
+		source := luaCallsite(L)
 		if L.GetTop() == 1 {
 			tbl := L.CheckTable(1)
 			var iterErr error
@@ -206,7 +207,7 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 					iterErr = fmt.Errorf("operations[%d] batch patch %q: properties must be object", count+1, k.String())
 					return
 				}
-				stagePatch(k.String(), propsTbl)
+				stagePatch(k.String(), propsTbl, source)
 			})
 			if iterErr != nil {
 				L.RaiseError("%s", iterErr)
@@ -214,7 +215,7 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 			return 0
 		}
 		id := L.CheckString(1)
-		stagePatch(id, L.CheckTable(2))
+		stagePatch(id, L.CheckTable(2), source)
 		return 0
 	})
 	L.SetField(ui, "patch", patchFn)
@@ -301,7 +302,7 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 			L.RaiseError("operations[%d] replace %q: %s", count+1, id, err)
 		}
 		if host.StageReplace != nil {
-			if err := host.StageReplace(id, tree); err != nil {
+			if err := host.StageReplace(id, tree, luaCallsite(L)); err != nil {
 				L.RaiseError("%s", err)
 			}
 		}

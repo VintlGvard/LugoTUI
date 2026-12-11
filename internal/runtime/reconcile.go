@@ -21,6 +21,7 @@ func validateTree(root *widgets.Node) (map[string]*widgets.Node, error) {
 		return nil, err
 	}
 	if _, err := widgets.AnchorLinks(root); err != nil {
+		widgets.SetErrorNodePath(root, err)
 		return nil, err
 	}
 	return nodes, nil
@@ -29,6 +30,7 @@ func validateTree(root *widgets.Node) (map[string]*widgets.Node, error) {
 func sanitizeGoTreeProps(root *widgets.Node) error {
 	for node := range widgets.Ordered(root) {
 		if err := sanitizeGoNodeProps(node); err != nil {
+			widgets.SetErrorNodePath(root, err)
 			return err
 		}
 	}
@@ -95,6 +97,7 @@ func (r *Runtime) bindInlineActions(root *widgets.Node) error {
 	r.resetInlineActions()
 	for node := range widgets.Ordered(root) {
 		if err := bindNodeInline(node, r.registerInlineAction); err != nil {
+			widgets.SetErrorNodePath(root, err)
 			return err
 		}
 	}
@@ -211,6 +214,7 @@ func (r *Runtime) validateActions() error {
 		}
 		r.inspectNodeFeatures(n)
 		if err := r.validateNodeActions(n); err != nil {
+			widgets.SetErrorNodePath(r.Root, err)
 			return err
 		}
 	}

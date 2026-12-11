@@ -83,7 +83,10 @@ func Validate(n *widgets.Node) error {
 		}
 	}
 	if _, err := regexp.Compile(widgets.Str(n, "validation_pattern", "")); err != nil {
-		return fmt.Errorf("validation_pattern: %w", err)
+		return &core.NodeError{
+			NodeID: n.ID, NodeType: n.Type, NodeRef: n, Property: "validation_pattern",
+			Err: core.WithDiagnosticMessage(err, "invalid validation_pattern"),
+		}
 	}
 	if v, ok := n.Props["suggestions"]; ok {
 		total := 0
@@ -146,7 +149,7 @@ func Validation(n *widgets.Node, value string) string {
 		var err error
 		re, err = regexp.Compile(pattern)
 		if err != nil {
-			return err.Error()
+			return "invalid validation_pattern"
 		}
 		compiledRegexMu.Lock()
 		if len(compiledRegexCache) >= maxCompiledRegexCache {

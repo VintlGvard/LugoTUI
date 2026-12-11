@@ -493,11 +493,23 @@ func (r *Runtime) commitStagedOps() error {
 	return r.commitFullClone(staged)
 }
 
+func describeOperationError(err error, index int, source core.SourceLocation) error {
+	if source.Line > 0 {
+		var detail *core.NodeError
+		if !errors.As(err, &detail) {
+			return fmt.Errorf("operations[%d] (%s): %w", index, source, err)
+		}
+		detail.Source = source
+	}
+	return fmt.Errorf("operations[%d]: %w", index, err)
+}
+
 func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 	root := widgets.CloneNode(r.Root)
 	origins := map[*widgets.Node]int{}
 	properties := map[*widgets.Node]map[string]int{}
 	operationError := func(err error) error {
+		widgets.SetErrorNodePath(root, err)
 		var detail *core.NodeError
 		if errors.As(err, &detail) {
 			nodeRef, _ := detail.NodeRef.(*widgets.Node)
@@ -517,7 +529,7 @@ func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 				}
 			}
 			if i != 0 {
-				return fmt.Errorf("operations[%d]: %w", i, err)
+				return describeOperationError(err, i, staged[i-1].Source)
 			}
 		}
 		return err
@@ -526,18 +538,18 @@ func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 	for i, op := range staged {
 		n := widgets.FindNode(root, op.ID)
 		if n == nil {
-			return fmt.Errorf("operations[%d]: unknown id %q", i+1, op.ID)
+			return describeOperationError(fmt.Errorf("unknown id %q", core.DiagnosticLabel(op.ID)), i+1, op.Source)
 		}
 		if widgets.IsSelectPopup(n) {
-			return fmt.Errorf("operations[%d]: select popup %q is managed by its owner", i+1, op.ID)
+			return describeOperationError(fmt.Errorf("select popup %q is managed by its owner", core.DiagnosticLabel(op.ID)), i+1, op.Source)
 		}
 		if op.Err != nil {
-			return fmt.Errorf("operations[%d]: %w", i+1, op.Err)
+			return describeOperationError(op.Err, i+1, op.Source)
 		}
 		if op.Replace {
 			hasReplacement = true
 			if err := widgets.CheckTreeShape(op.Tree); err != nil {
-				return fmt.Errorf("operations[%d]: %w", i+1, err)
+				return describeOperationError(err, i+1, op.Source)
 			}
 			var replace func(**widgets.Node)
 			replace = func(p **widgets.Node) {
@@ -564,7 +576,7 @@ func (r *Runtime) commitFullClone(staged []widgets.Operation) error {
 			for k, v := range op.Props {
 				cloned, err := core.CloneValue(v)
 				if err != nil {
-					return fmt.Errorf("operations[%d]: %s: %w", i+1, k, err)
+					return describeOperationError(fmt.Errorf("property %q: %w", core.DiagnosticLabel(k), err), i+1, op.Source)
 				}
 				if cloned == nil {
 					delete(n.Props, k)

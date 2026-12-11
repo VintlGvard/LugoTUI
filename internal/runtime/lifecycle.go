@@ -136,24 +136,24 @@ func (r *Runtime) luaHost() scriptlua.Host {
 		ReadOnly:     func() bool { return r.inRender },
 		Styles:       func() map[string]core.Style { return r.luaStyles },
 		StagedCount:  func() int { return len(r.Staged) },
-		StagePatch: func(id string, props map[string]any) error {
+		StagePatch: func(id string, props map[string]any, source core.SourceLocation) error {
 			if r.luaRender != nil {
 				return errors.New("patch is unavailable in reactive render mode")
 			}
 			if err := scriptlua.ResolveStyleName(props, r.luaStyles); err != nil {
 				return fmt.Errorf("patch %q: %w", id, err)
 			}
-			r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props})
+			r.Staged = append(r.Staged, widgets.Operation{ID: id, Props: props, Source: source})
 			if len(r.Staged) > core.MaxNodes {
 				return errors.New("too many operations")
 			}
 			return nil
 		},
-		StageReplace: func(id string, tree *widgets.Node) error {
+		StageReplace: func(id string, tree *widgets.Node, source core.SourceLocation) error {
 			if r.luaRender != nil {
 				return errors.New("replace is unavailable in reactive render mode")
 			}
-			r.Staged = append(r.Staged, widgets.Operation{ID: id, Tree: tree, Replace: true})
+			r.Staged = append(r.Staged, widgets.Operation{ID: id, Tree: tree, Replace: true, Source: source})
 			if len(r.Staged) > core.MaxNodes {
 				return errors.New("too many operations")
 			}

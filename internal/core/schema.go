@@ -30,7 +30,7 @@ func ValidateSidesProp(v any, key string) error {
 					return err
 				}
 			default:
-				return fmt.Errorf("invalid %s key %q", key, k)
+				return fmt.Errorf("invalid %s key", key)
 			}
 		}
 		return nil
@@ -77,7 +77,7 @@ func ValidateBorderMap(m map[string]any) error {
 				return fmt.Errorf("border.%s must be boolean", dir)
 			}
 		default:
-			return fmt.Errorf("invalid border side %q", dir)
+			return errors.New("invalid border side")
 		}
 	}
 	return nil
@@ -202,7 +202,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 				}
 				f, e := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
 				if e != nil || !Finite(f) || f < 0 || f > 10000 {
-					return fmt.Errorf("invalid percentage %s", s)
+					return errors.New("invalid percentage")
 				}
 			}
 		} else if f, ok := FloatVal(v); !ok || !Finite(f) || f < 0 || f > 1e6 {
@@ -245,7 +245,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			return errors.New("layer must be string")
 		}
 		if ls != "" && !ValidLayer(ls) {
-			return fmt.Errorf("invalid layer %q", ls)
+			return errors.New("invalid layer")
 		}
 		if total != nil {
 			*total += len(ls)
@@ -319,7 +319,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			return errors.New("cursor_style must be string")
 		}
 		if cs != "" && !ValidCursorStyle(cs) {
-			return fmt.Errorf("invalid cursor_style %q", cs)
+			return errors.New("invalid cursor_style")
 		}
 		if total != nil {
 			*total += len(cs)
@@ -367,7 +367,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 			switch strings.ToLower(b) {
 			case "single", "rounded", "double", "thick", "heavy", "ascii", "none", "true", "false":
 			default:
-				return fmt.Errorf("invalid border style %q", b)
+				return errors.New("invalid border style")
 			}
 		default:
 			return errors.New("border must be boolean, string, BorderSides, or object")
@@ -424,7 +424,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 		for dir, target := range m {
 			if dir != "up" && dir != "down" && dir != "left" && dir != "right" {
-				return fmt.Errorf("invalid nav direction %q", dir)
+				return errors.New("invalid nav direction")
 			}
 			if _, ok := target.(string); !ok {
 				return fmt.Errorf("nav.%s must be string", dir)
@@ -492,7 +492,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 						return err
 					}
 				default:
-					return fmt.Errorf("unknown span property %s", key)
+					return errors.New("unknown span property")
 				}
 			}
 		}
@@ -502,7 +502,7 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 	case "columns", "rows", "show_header", "soft_wrap", "highlights", "filterable", "show_title", "show_status", "show_help", "show_pagination", "page_size", "query", "on_navigate", "allowed_extensions", "show_hidden", "file_allowed", "dir_allowed", "frames", "preset", "interval", "running", "percent", "animated", "duration", "gradient", "show_percentage", "fill", "empty", "page", "per_page", "total", "mode", "active_dot", "inactive_dot", "reset_key", "on_timeout", "keys", "full", "separator", "echo", "echo_character", "placeholder", "prompt", "char_limit", "suggestions", "show_suggestions", "validation_pattern", "validation_error", "line_numbers", "cursor_mode", "cursor_blink_speed", "char", "blink_speed", "show_size", "show_permissions", "show_line_numbers", "percent_format", "open_char", "close_char", "cursor_char", "branch_indent", "subsecond", "format":
 	default:
-		return fmt.Errorf("unknown property %q", k)
+		return unknownPropertyError{name: k}
 	}
 	if s, ok := v.(string); ok && total != nil {
 		*total += len(s)
@@ -530,14 +530,14 @@ func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node
 			return errors.New("tree exceeds limits")
 		}
 		if !IsKnownComponentType(n.Type) {
-			return fmt.Errorf("unknown component %q", n.Type)
+			return errors.New("unknown component")
 		}
 		if n.ID != "" {
 			if len(n.ID) > MaxIDBytes {
 				return errors.New("id exceeds 128 bytes")
 			}
 			if ids[n.ID] != nil {
-				return fmt.Errorf("duplicate id %q", n.ID)
+				return errors.New("duplicate id")
 			}
 			ids[n.ID] = n
 		}
@@ -569,7 +569,17 @@ func ValidateTree(root *Node, validators ...func(*Node) error) (map[string]*Node
 		}
 		return nil
 	}
-	return ids, walk(root, 0)
+	err := walk(root, 0)
+	var detail *NodeError
+	if err != nil && errors.As(err, &detail) && detail.Path == "" {
+		detail.Path = FormatNodePath(root, detail.Node, func(n *Node) []*Node { return n.Children }, func(n *Node) (string, string) {
+			if modal, _ := n.Props["modal"].(bool); modal {
+				return "modal", n.ID
+			}
+			return n.Type, n.ID
+		})
+	}
+	return ids, err
 }
 
 func validateUnderlineStyleValue(v any, prefix string, total *int) error {
@@ -583,7 +593,7 @@ func validateUnderlineStyleValue(v any, prefix string, total *int) error {
 		return fmt.Errorf("%sunderline_style must be string", prefix)
 	}
 	if us != "" && !ValidUnderlineStyle(us) {
-		return fmt.Errorf("invalid underline_style %q", us)
+		return errors.New("invalid underline_style")
 	}
 	if total != nil {
 		*total += len(us)
