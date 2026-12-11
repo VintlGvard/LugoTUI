@@ -6,9 +6,10 @@ import (
 )
 
 type (
-	StyledSpan     = core.StyledSpan
-	StyledLine     = core.StyledLine
-	StyledDocument = core.StyledDocument
+	StyledSpan      = core.StyledSpan
+	StyledLine      = core.StyledLine
+	StyledDocument  = core.StyledDocument
+	MarkdownOptions = text.MarkdownOptions
 )
 
 func NewStyledDocument(lines ...StyledLine) (StyledDocument, error) {
@@ -20,6 +21,10 @@ func WrapStyledLines(document StyledDocument, width int) []StyledLine {
 }
 
 func ParseANSI(input string) (StyledDocument, error) { return text.ParseANSI(input) }
+
+func ParseMarkdown(input string, options ...MarkdownOptions) (StyledDocument, error) {
+	return text.ParseMarkdown(input, options...)
+}
 
 func RichView(document StyledDocument) *Node { return Viewport("").Prop("document", document) }
 

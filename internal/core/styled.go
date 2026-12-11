@@ -104,6 +104,8 @@ type StyledBuilder struct {
 
 func (b *StyledBuilder) size() int { return len(b.first) + b.text.Len() + b.styleBytes }
 
+func (b *StyledBuilder) Size() int { return b.size() }
+
 func (b *StyledBuilder) appendLiteralSpan(span StyledSpan) error {
 	if len(span.Text) > MaxText-b.size() {
 		return errors.New("styled document exceeds 1 MiB")

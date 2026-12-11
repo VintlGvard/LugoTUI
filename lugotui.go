@@ -69,6 +69,7 @@ type (
 	StyledSpan                = tui.StyledSpan
 	StyledLine                = tui.StyledLine
 	StyledDocument            = tui.StyledDocument
+	MarkdownOptions           = tui.MarkdownOptions
 	SyntaxHighlighter         = tui.SyntaxHighlighter
 	SyntaxToken               = tui.SyntaxToken
 	SyntaxKind                = tui.SyntaxKind
@@ -208,6 +209,7 @@ var (
 	ResolveThemeTokens            = tui.ResolveThemeTokens
 	NewStyle                      = tui.NewStyle
 	NewStyledDocument             = tui.NewStyledDocument
+	ParseMarkdown                 = tui.ParseMarkdown
 	RichView                      = tui.RichView
 	CodeBlock                     = tui.CodeBlock
 	DiffView                      = tui.DiffView

@@ -39,6 +39,11 @@ func luaParseANSI(L *glua.LState) int {
 	return pushStyledDocument(L, doc, err)
 }
 
+func luaParseMarkdown(L *glua.LState) int {
+	doc, err := text.ParseMarkdown(L.CheckString(1), text.MarkdownOptions{Width: L.OptInt(2, 0)})
+	return pushStyledDocument(L, doc, err)
+}
+
 func luaStyledDocument(L *glua.LState) int {
 	value, err := LuaPlain(L.CheckTable(1), 0)
 	if err != nil {
@@ -67,7 +72,7 @@ func readStyledDocument(value glua.LValue, budget *Budget) (core.StyledDocument,
 			return doc, budget.takeText(doc.ByteSize())
 		}
 	}
-	return core.StyledDocument{}, errors.New("document must come from ui.styled_document or ui.parse_ansi")
+	return core.StyledDocument{}, errors.New("document must come from ui.styled_document, ui.parse_ansi or ui.parse_markdown")
 }
 
 func styledDocumentFromValue(value any) (core.StyledDocument, error) {
