@@ -12,6 +12,7 @@ var ErrMarkdownFinalized = errors.New("Markdown stream is finalized; use SetText
 type MarkdownStream struct {
 	source      []byte
 	blocks      []markdownFragment
+	blockCount  int
 	tail        markdownFragment
 	references  markdownRefs
 	provisional markdownRefs
@@ -92,10 +93,11 @@ func (s *MarkdownStream) Source() string { return string(s.source) }
 
 func CaptureMarkdownStream(s *MarkdownStream) func() {
 	source, revision, final, lastScan := s.source, s.revision, s.final, s.lastScan
+	blockCount, options := s.blockCount, s.options
 	return func() {
 		if s.revision != revision {
 			*s = MarkdownStream{source: source[:len(source):len(source)], revision: revision,
-				final: final, lastScan: lastScan, needsScan: true}
+				final: final, lastScan: lastScan, blockCount: blockCount, options: options, needsScan: true}
 		}
 	}
 }
@@ -150,6 +152,10 @@ func (s *MarkdownStream) scan(raw []byte, final bool) {
 		s.blocks = append(s.blocks, block)
 	}
 	s.tail = tail
+	s.blockCount = len(s.blocks)
+	if tail.end > tail.start {
+		s.blockCount++
+	}
 	s.hasSnapshot = false
 	s.lastScan = len(raw)
 	active := len(source) - tail.start

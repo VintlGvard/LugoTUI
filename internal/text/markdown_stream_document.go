@@ -6,12 +6,7 @@ import (
 	"github.com/VintlGvard/LugoTUI/internal/core"
 )
 
-func (s *MarkdownStream) BlockCount() int {
-	if s.tail.end > s.tail.start {
-		return len(s.blocks) + 1
-	}
-	return len(s.blocks)
-}
+func (s *MarkdownStream) BlockCount() int { return s.blockCount }
 
 func (s *MarkdownStream) Block(index int, options ...MarkdownOptions) (block MarkdownBlock, err error) {
 	defer markdownLimitError(&err)

@@ -145,6 +145,26 @@ func TestMarkdownStreamLargeActiveTail(t *testing.T) {
 	assertMarkdownDocument(t, got, want)
 }
 
+func TestMarkdownStreamRollbackKeepsBlockCount(t *testing.T) {
+	var s MarkdownStream
+	if err := s.SetText("# First\n\n# Last\n"); err != nil {
+		t.Fatal(err)
+	}
+	count := s.BlockCount()
+	restore := CaptureMarkdownStream(&s)
+	if err := s.SetText(""); err != nil {
+		t.Fatal(err)
+	}
+	restore()
+	if got := s.BlockCount(); got != count || got == 0 {
+		t.Fatalf("restored block count = %d, want %d", got, count)
+	}
+	block, err := s.Block(count - 1)
+	if err != nil || block.Document.PlainText() != "Last" {
+		t.Fatalf("restored tail = %+v, %v", block, err)
+	}
+}
+
 func TestMarkdownStreamWidthAndThemeRebuildSameBlock(t *testing.T) {
 	const source = "```go\nvar answer = 42\n```\n\nname | value\n:--- | ---:\nlong value | 42\n\n# tail\n"
 	var s MarkdownStream
