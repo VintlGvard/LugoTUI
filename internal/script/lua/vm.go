@@ -22,6 +22,7 @@ type LoadedScript struct {
 	Theme      core.Theme
 	Styles     map[string]core.Style
 	Watch      Watchers
+	Render     *Render
 }
 
 var strippedGlobals = []string{
@@ -62,7 +63,8 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 	for _, name := range strippedGlobals {
 		L.SetGlobal(name, glua.LNil)
 	}
-	RegisterBindings(L, host)
+	bridge := &renderBridge{}
+	registerBindings(L, host, bridge)
 	modules := registerRequire(L, readModule, len(source))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
@@ -84,6 +86,14 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 		return nil, errors.New("unsupported api_version")
 	}
 	view := spec.RawGetString("view")
+	var render *Render
+	if raw := spec.RawGetString("render"); raw != glua.LNil {
+		fn, ok := raw.(*glua.LFunction)
+		if !ok || view != glua.LNil {
+			return nil, errors.New("render must be a function and cannot be combined with view")
+		}
+		render = &Render{fn: fn, bridge: bridge}
+	}
 	if f, ok := view.(*glua.LFunction); ok {
 		if err = L.CallByParam(glua.P{Fn: f, NRet: 1, Protect: true}); err != nil {
 			return nil, wrapError(err)
@@ -100,10 +110,6 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 	if err := ctx.Err(); err != nil {
 		return nil, protocol.Wrap(protocol.CodeLuaError, err)
 	}
-	t, ok := view.(*glua.LTable)
-	if !ok {
-		return nil, errors.New("view must be table or function returning table")
-	}
 	theme, styles, err := loadAppearance(spec)
 	if err != nil {
 		return nil, err
@@ -113,9 +119,16 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 		return nil, err
 	}
 	budget := Budget{Styles: styles, ResolveStyles: true}
-	root, err := ParseNodeBudget(t, 0, &budget)
-	if err != nil {
-		return nil, err
+	var root *widgets.Node
+	if render == nil {
+		t, ok := view.(*glua.LTable)
+		if !ok {
+			return nil, errors.New("view must be table or function returning table")
+		}
+		root, err = ParseNodeBudget(t, 0, &budget)
+		if err != nil {
+			return nil, err
+		}
 	}
 	actions, _ := spec.RawGetString("actions").(*glua.LTable)
 	keymap := map[string]string{}
@@ -151,6 +164,7 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 		Theme:      theme,
 		Styles:     styles,
 		Watch:      watch,
+		Render:     render,
 	}, nil
 }
 

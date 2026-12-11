@@ -150,7 +150,7 @@ func (r *Runtime) ApplyJSON(data []byte) error {
 	if r.inAction {
 		return protocol.Wrap(protocol.CodeValidationError, errors.New("apply is not allowed inside an action"))
 	}
-	if r.ViewFunc != nil {
+	if r.isReactive() {
 		return protocol.Wrap(protocol.CodeValidationError, errors.New("apply is not supported in reactive ViewFunc mode"))
 	}
 	packet, err := protocol.DecodeApplyPacket(data)

@@ -252,22 +252,37 @@ func (r *Runtime) validateNodeActions(n *widgets.Node) error {
 	return nil
 }
 
-func (r *Runtime) renderViewFunc() (*widgets.Node, *memoRender) {
+func (r *Runtime) renderViewFunc() (*widgets.Node, *memoRender, error) {
 	r.inRender = true
 	defer func() { r.inRender = false; r.memoRender = nil }()
-	next := r.ViewFunc(r)
-	return next, r.memoRender
+	if r.luaRender == nil {
+		next := r.ViewFunc(r)
+		return next, r.memoRender, nil
+	}
+	next, err := r.luaRender.Call(r.L, r.Data, r.luaStyles, r.luaMemo, func(root *widgets.Node) error {
+		return r.resolveSlots(root, true)
+	})
+	return next, r.memoRender, err
+}
+
+func (r *Runtime) luaMemo(key string, build func() *widgets.Node) (*widgets.Node, error) {
+	node := r.Memo(key, build)
+	return node, r.memoRender.err
 }
 
 func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
 	readsViewport := r.readsViewport
+	r.readsViewport = false
 	success := false
 	defer func() {
 		if !success {
 			r.readsViewport = readsViewport
 		}
 	}()
-	next, memo := r.renderViewFunc()
+	next, memo, err := r.renderViewFunc()
+	if err != nil {
+		return memoCache{}, err
+	}
 	if memo != nil {
 		cache, err := r.reconcileMemo(next, memo, prev)
 		success = err == nil
@@ -276,7 +291,11 @@ func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
 	if next == nil {
 		return memoCache{}, errors.New("view function returned nil root")
 	}
-	err := r.reconcileWithPrevious(next, prev)
+	if r.luaRender != nil {
+		err = r.reconcileOwned(next, prev, len(r.slotBuilders) != 0)
+	} else {
+		err = r.reconcileWithPrevious(next, prev)
+	}
 	success = err == nil
 	return memoCache{}, err
 }
@@ -303,21 +322,27 @@ func (r *Runtime) reconcileWithPrevious(next *widgets.Node, prev *Runtime) error
 			return err
 		}
 	}
-	widgets.AutoAssignIDs(cloned)
+	return r.reconcileOwned(cloned, prev, true)
+}
+
+func (r *Runtime) reconcileOwned(root *widgets.Node, prev *Runtime, sanitize bool) error {
+	widgets.AutoAssignIDs(root)
 	candidate := *r
 	candidate.GoActions = cloneGoActions(r.GoActions)
 	candidate.focusStack = slices.Clone(r.focusStack)
-	if err := candidate.bindInlineActions(cloned); err != nil {
+	if err := candidate.bindInlineActions(root); err != nil {
 		return err
 	}
-	if err := sanitizeGoTreeProps(cloned); err != nil {
-		return err
+	if sanitize {
+		if err := sanitizeGoTreeProps(root); err != nil {
+			return err
+		}
 	}
-	ids, err := validateTree(cloned)
+	ids, err := validateTree(root)
 	if err != nil {
 		return err
 	}
-	candidate.Root = cloned
+	candidate.Root = root
 	candidate.treeIndex = nil
 	if err := candidate.validateActions(); err != nil {
 		return err

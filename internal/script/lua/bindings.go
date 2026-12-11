@@ -50,7 +50,7 @@ var arrayPropKeys = []string{
 	"highlights", "highlight_lines", "suggestions", "allowed_extensions", "grid_columns", "grid_rows",
 }
 
-func RegisterBindings(L *glua.LState, host Host) {
+func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	if strTbl, ok := L.GetGlobal("string").(*glua.LTable); ok {
 		L.SetField(strTbl, "rep", L.NewFunction(func(L *glua.LState) int {
 			s := L.CheckString(1)
@@ -114,7 +114,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 	L.SetField(ui, "dialog", L.NewFunction(func(L *glua.LState) int { return luaDialog(L, false) }))
 	L.SetField(ui, "confirm_dialog", L.NewFunction(func(L *glua.LState) int { return luaDialog(L, true) }))
 	L.SetField(ui, "command_palette", L.NewFunction(luaCommandPalette))
-	L.SetField(ui, "memo", L.NewFunction(luaMemo))
+	L.SetField(ui, "memo", L.NewFunction(render.luaMemo))
 	L.SetField(ui, "styled_document", L.NewFunction(luaStyledDocument))
 	L.SetField(ui, "parse_ansi", L.NewFunction(luaParseANSI))
 	L.SetField(ui, "parse_markdown", L.NewFunction(luaParseMarkdown))
@@ -426,7 +426,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 	L.SetGlobal("host", hostTbl)
 }
 
-func luaMemo(L *glua.LState) int {
+func (r *renderBridge) luaMemo(L *glua.LState) int {
 	key, ok := L.Get(1).(glua.LString)
 	if !ok || len(key) == 0 || len(key) > core.MaxIDBytes {
 		L.RaiseError("memo key must be a non-empty string of at most 128 bytes")
@@ -434,6 +434,9 @@ func luaMemo(L *glua.LState) int {
 	build, ok := L.Get(2).(*glua.LFunction)
 	if !ok {
 		L.RaiseError("ui.memo %q: builder must be a function", key)
+	}
+	if r.active != nil {
+		return r.active.pushMemo(L, string(key), build)
 	}
 	if err := L.CallByParam(glua.P{Fn: build, NRet: 1, Protect: true}); err != nil {
 		L.RaiseError("ui.memo %q: %s", key, err)

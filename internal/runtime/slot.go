@@ -90,10 +90,10 @@ func (r *Runtime) slotSubtree(mount slotMount, reuse bool) (node *widgets.Node, 
 	if old := r.Nodes[mount.node.ID]; reuse && old != nil && old.Type == core.SlotType && len(old.Children) == 1 {
 		return old.Children[0], nil
 	}
-	readsViewport := r.readsViewport
+	readsViewport, inRender := r.readsViewport, r.inRender
 	r.inRender, r.buildingSlot = true, true
 	defer func() {
-		r.inRender, r.buildingSlot = false, false
+		r.inRender, r.buildingSlot = inRender, false
 		r.readsViewport = readsViewport
 		if fault := recover(); fault != nil {
 			err = fmt.Errorf("Go slot %q builder panicked: %v", mount.name, fault)

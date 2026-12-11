@@ -14,6 +14,7 @@ import (
 const MaxValues = core.MaxNodes * 64
 
 type Budget struct {
+	memoNodes                  map[*glua.LTable]*widgets.Node
 	Styles                     map[string]core.Style
 	ResolveStyles              bool
 	Nodes, Values, Text, Slots int
@@ -150,6 +151,12 @@ func ParseNodeBudget(t *glua.LTable, depth int, budget *Budget) (*widgets.Node, 
 	budget.Nodes++
 	if err := budget.take(t); err != nil {
 		return nil, err
+	}
+	if marker := budget.memoNodes[t]; marker != nil {
+		if key, _ := t.Next(glua.LNil); key != glua.LNil {
+			return nil, errors.New("configure the memo node inside its builder")
+		}
+		return marker, nil
 	}
 	kind, ok := t.RawGetString("type").(glua.LString)
 	if !ok {

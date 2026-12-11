@@ -136,6 +136,9 @@ func (r *Runtime) luaHost() scriptlua.Host {
 		Styles:       func() map[string]core.Style { return r.luaStyles },
 		StagedCount:  func() int { return len(r.Staged) },
 		StagePatch: func(id string, props map[string]any) error {
+			if r.luaRender != nil {
+				return errors.New("patch is unavailable in reactive render mode")
+			}
 			if err := scriptlua.ResolveStyleName(props, r.luaStyles); err != nil {
 				return fmt.Errorf("patch %q: %w", id, err)
 			}
@@ -146,6 +149,9 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			return nil
 		},
 		StageReplace: func(id string, tree *widgets.Node) error {
+			if r.luaRender != nil {
+				return errors.New("replace is unavailable in reactive render mode")
+			}
 			r.Staged = append(r.Staged, widgets.Operation{ID: id, Tree: tree, Replace: true})
 			if len(r.Staged) > core.MaxNodes {
 				return errors.New("too many operations")
@@ -240,13 +246,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			return nil
 		},
 		GetData: func(key string) any { return r.Data[key] },
-		SetData: func(key string, val any) {
-			if val == nil {
-				delete(r.Data, key)
-			} else {
-				r.Data[key] = val
-			}
-		},
+		SetData: r.setModelValue,
 		ClipboardGet: func() (string, error) {
 			if !r.inAction {
 				return "", nil
@@ -350,6 +350,7 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 	r.actions = loaded.Actions
 	r.luaStyles = loaded.Styles
 	r.luaWatch = loaded.Watch
+	r.luaRender = loaded.Render
 	r.declaredTheme = loaded.Theme
 	r.SetBaseTheme(r.baseTheme)
 	r.keymap = loaded.Keymap
@@ -363,25 +364,6 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		r.chord.Timeout = old.chordTimeout
 	}
 	r.recompileKeymap()
-	if loaded.HasSlots {
-		if err := r.resolveSlots(loaded.Root, false); err != nil {
-			return nil, err
-		}
-		if err := r.bindInlineActions(loaded.Root); err != nil {
-			return nil, err
-		}
-		if err := sanitizeGoTreeProps(loaded.Root); err != nil {
-			return nil, err
-		}
-	}
-	r.Root = loaded.Root
-	r.Nodes, err = validateTree(r.Root)
-	if err != nil {
-		return nil, err
-	}
-	if err = r.validateActions(); err != nil {
-		return nil, err
-	}
 	if old != nil {
 		r.modalID = old.modalID
 		r.PreviousFocus = old.PreviousFocus
@@ -398,18 +380,22 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		return nil, errors.New("UI mutation during initialization forbidden")
 	}
 	r.Events = nil
-	if err := r.restore(old); err != nil {
-		return nil, err
-	}
-	if err = core.ValidateModel(r.Data); err != nil {
-		return nil, err
-	}
-	if r.focusLifecycle.hasAuto || r.focusLifecycle.hasEvents || len(r.slotBuilders) != 0 {
-		r.reconcileTreeFocus(old)
-		if r.privateSlotAction(r.focusLifecycle.unmounted.action) {
-			r.focusLifecycle.unmounted = focusBlur{}
-			r.focusLifecycle.observed = focusTracker{}
+	if r.luaRender != nil {
+		if err := core.ValidateModel(r.Data); err != nil {
+			return nil, err
 		}
+		if err := r.commitView(old); err != nil {
+			return nil, err
+		}
+	} else if err := r.mountLuaView(loaded, old); err != nil {
+		return nil, err
+	}
+	if r.luaRender == nil && (r.focusLifecycle.hasAuto || r.focusLifecycle.hasEvents || len(r.slotBuilders) != 0) {
+		r.reconcileTreeFocus(old)
+	}
+	if r.privateSlotAction(r.focusLifecycle.unmounted.action) {
+		r.focusLifecycle.unmounted = focusBlur{}
+		r.focusLifecycle.observed = focusTracker{}
 	}
 	if old != nil {
 		r.Clipboard = old.Clipboard
@@ -422,6 +408,32 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 	}
 	success = true
 	return r, nil
+}
+
+func (r *Runtime) mountLuaView(loaded *scriptlua.LoadedScript, old *Runtime) error {
+	if loaded.HasSlots {
+		if err := r.resolveSlots(loaded.Root, false); err != nil {
+			return err
+		}
+		if err := r.bindInlineActions(loaded.Root); err != nil {
+			return err
+		}
+		if err := sanitizeGoTreeProps(loaded.Root); err != nil {
+			return err
+		}
+	}
+	r.Root = loaded.Root
+	var err error
+	if r.Nodes, err = validateTree(r.Root); err != nil {
+		return err
+	}
+	if err := r.validateActions(); err != nil {
+		return err
+	}
+	if err := r.restore(old); err != nil {
+		return err
+	}
+	return core.ValidateModel(r.Data)
 }
 
 func (r *Runtime) Close() {
@@ -446,6 +458,7 @@ func (r *Runtime) Close() {
 		r.actions = nil
 		r.luaStyles = nil
 		r.luaWatch = scriptlua.Watchers{}
+		r.luaRender = nil
 		r.GoActions = nil
 		r.inlineActionKeys = nil
 		r.Root, r.Nodes, r.State = nil, nil, nil

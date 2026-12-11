@@ -43,7 +43,7 @@ func (r *Runtime) takeSnapshot(snapshotLua bool) (runtimeSnapshot, error) {
 	var luaSnap scriptlua.StateSnapshot
 	if snapshotLua {
 		var err error
-		luaSnap, err = scriptlua.Snapshot(r.L, r.actions, r.luaWatch.Functions)
+		luaSnap, err = r.snapshotLua()
 		if err != nil {
 			return runtimeSnapshot{}, err
 		}
@@ -67,6 +67,13 @@ func (r *Runtime) takeSnapshot(snapshotLua bool) (runtimeSnapshot, error) {
 	snap.inlineActionKeys = maps.Clone(r.inlineActionKeys)
 	snap.stagedEffects = slices.Clone(r.stagedEffects)
 	return runtimeSnapshot{rt: snap, lua: luaSnap}, nil
+}
+
+func (r *Runtime) snapshotLua() (scriptlua.StateSnapshot, error) {
+	if r.luaRender != nil {
+		return scriptlua.Snapshot(r.L, r.actions, r.luaWatch.Functions, r.luaRender.SnapshotRoot())
+	}
+	return scriptlua.Snapshot(r.L, r.actions, r.luaWatch.Functions)
 }
 
 func (r *Runtime) restoreSnapshot(snap runtimeSnapshot) {
@@ -194,15 +201,14 @@ func (r *Runtime) set(key string, value any) error {
 		return err
 	}
 	if r.inAction {
-		if cloned == nil {
-			delete(r.Data, key)
-		} else {
-			r.Data[key] = cloned
-		}
+		r.setModelValue(key, cloned)
 		return nil
 	}
-	if len(r.luaWatch.Keys) != 0 {
-		return r.transactWithSnapshot(func() error { return r.set(key, cloned) }, nil, false)
+	if len(r.luaWatch.Keys) != 0 || r.luaRender != nil {
+		return r.transactWithSnapshot(func() error {
+			r.setModelValue(key, cloned)
+			return nil
+		}, nil, r.luaRender != nil)
 	}
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
@@ -245,6 +251,14 @@ func (r *Runtime) set(key string, value any) error {
 	return nil
 }
 
+func (r *Runtime) setModelValue(key string, value any) {
+	if value == nil {
+		delete(r.Data, key)
+	} else {
+		r.Data[key] = value
+	}
+}
+
 func (r *Runtime) Update(patch map[string]any) error {
 	return r.focusEvent(func() error { return r.update(patch) })
 }
@@ -280,8 +294,8 @@ func (r *Runtime) update(patch map[string]any) error {
 		}
 		return nil
 	}
-	if len(r.luaWatch.Keys) != 0 {
-		return r.transactWithSnapshot(func() error { return r.update(patch) }, nil, false)
+	if len(r.luaWatch.Keys) != 0 || r.luaRender != nil {
+		return r.transactWithSnapshot(func() error { return r.update(patch) }, nil, r.luaRender != nil)
 	}
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
@@ -367,7 +381,7 @@ func (r *Runtime) Patch(id string, props map[string]any) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
-	if r.ViewFunc != nil {
+	if r.isReactive() {
 		return errors.New("Patch is not supported in reactive ViewFunc mode")
 	}
 	op := widgets.Operation{ID: id, Props: props}
@@ -395,7 +409,7 @@ func (r *Runtime) Replace(id string, subtree *widgets.Node) error {
 	if r.inRender {
 		return ErrMutationDuringRender
 	}
-	if r.ViewFunc != nil {
+	if r.isReactive() {
 		return errors.New("Replace is not supported in reactive ViewFunc mode")
 	}
 	op := widgets.Operation{ID: id, Tree: subtree, Replace: true}
@@ -791,8 +805,7 @@ func (r *Runtime) dispatchPreparedCommand(cmd core.Command, prepare func() error
 			return maskEditorError(privateEditor, err)
 		}
 	}
-	// Inline Go actions cannot invoke Lua while the transaction is active.
-	snapshotLua := !r.privateSlotAction(cmd.ID)
+	snapshotLua := r.luaRender != nil || (!r.privateSlotAction(cmd.ID) && cmd.ID != "")
 	return maskEditorError(privateEditor, r.transactWithSnapshot(func() error {
 		if prepare != nil {
 			if err := prepare(); err != nil {
@@ -900,14 +913,14 @@ func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshot
 	}
 	intent := r.stagedFocus
 	r.stagedFocus = nil
-	hadTreeUpdate := len(r.Staged) > 0 || r.ViewFunc != nil
+	hadTreeUpdate := len(r.Staged) > 0 || r.isReactive()
 	if len(r.Staged) > 0 {
 		if e := r.commitStagedOps(); e != nil {
 			return e
 		}
 	}
 	var memo memoCache
-	if r.ViewFunc != nil {
+	if r.isReactive() {
 		r.syncBoundWidgets()
 		memo, err = r.reconcileView(r)
 		if err != nil {
@@ -955,7 +968,7 @@ func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshot
 	clipboardText := r.stagedClipboard
 	r.stagedClipboard = nil
 	r.lastTxnHadEffects = !quitRequested && len(pendingEffects) > 0
-	if r.ViewFunc != nil {
+	if r.isReactive() {
 		r.memo = memo
 	}
 	committed = true
@@ -1002,7 +1015,7 @@ func (r *Runtime) runAction(name string, event map[string]any) error {
 func (r *Runtime) changed(n *widgets.Node, s *state.WidgetState) error {
 	boundKey := widgets.Str(n, "bind", "")
 	action := widgets.Str(n, "on_change", "")
-	if r.privateSlotAction(action) || (len(r.luaWatch.Keys) != 0 && !r.inAction) {
+	if r.privateSlotAction(action) || ((len(r.luaWatch.Keys) != 0 || r.luaRender != nil) && !r.inAction) {
 		cmd := r.editorChangeCommand(n, s, action)
 		return r.focusEvent(func() error {
 			return r.dispatchPreparedCommand(cmd, func() error {

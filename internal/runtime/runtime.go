@@ -84,6 +84,7 @@ type Runtime struct {
 	baseTheme, declaredTheme                  core.Theme
 	luaStyles                                 map[string]core.Style
 	luaWatch                                  scriptlua.Watchers
+	luaRender                                 *scriptlua.Render
 	inWatch                                   bool
 	themeRev                                  uint64
 	Revision                                  uint64
@@ -189,6 +190,8 @@ func (r *Runtime) Clocks() state.Clocks {
 }
 
 func (r *Runtime) isClosed() bool { return r == nil || r.closed }
+
+func (r *Runtime) isReactive() bool { return r.ViewFunc != nil || r.luaRender != nil }
 
 func (r *Runtime) hasLuaAction(name string) bool {
 	return !r.privateSlotAction(name) && scriptlua.HasAction(r.actions, name)
@@ -1073,7 +1076,7 @@ func (r *Runtime) requestModalClose(id, reason string) error {
 		}
 	}()
 	hide := closeRequested && onClose == ""
-	if hide && r.ViewFunc != nil {
+	if hide && r.isReactive() {
 		r.devDiagnostic = fmt.Sprintf("modal %q closed via legacy hidden patch in ViewFunc mode without on_close", id)
 	}
 	err := r.dispatchModalClose(latch, reason, onBackdrop, onClose, hide)

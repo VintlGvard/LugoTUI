@@ -68,8 +68,13 @@ func (r *Runtime) Resize(w, h int) error {
 	}
 	return r.focusEvent(func() error {
 		var err error
-		if changed && r.readsViewport && r.ViewFunc != nil {
-			err = r.commitView(r)
+		if changed && r.readsViewport {
+			switch {
+			case r.luaRender != nil:
+				err = r.transact(func() error { return nil }, nil)
+			case r.ViewFunc != nil:
+				err = r.commitView(r)
+			}
 		}
 		if !r.LayoutAnchors(w, h) {
 			r.placeLayout(w, h)
