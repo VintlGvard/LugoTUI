@@ -44,6 +44,17 @@ func (r *Runtime) IsAtBottom(id string) bool {
 	return st != nil && st.ScrollBox != nil && st.ScrollBox.Measured && st.Scroll == st.ScrollBox.MaxY
 }
 
+func (r *Runtime) luaIsAtBottom(id string) (bool, error) {
+	if !widgets.ScrollTarget(r.Nodes[id]) || r.State[id] == nil {
+		return false, invalidScrollTarget(id)
+	}
+	return r.IsAtBottom(id), nil
+}
+
+func invalidScrollTarget(id string) error {
+	return fmt.Errorf("scroll target %q is not a scroll container", id)
+}
+
 func (r *Runtime) requestScroll(id string, intent state.ScrollIntent) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
@@ -68,7 +79,7 @@ func (r *Runtime) requestScroll(id string, intent state.ScrollIntent) error {
 func (r *Runtime) applyScrollRequest(request scrollRequest) error {
 	node, st := r.Nodes[request.id], r.State[request.id]
 	if !widgets.ScrollTarget(node) || st == nil {
-		return fmt.Errorf("scroll target %q is not a scroll container", request.id)
+		return invalidScrollTarget(request.id)
 	}
 	if index := request.intent.ItemIndex; index > 0 {
 		if node.Type != "virtual_list" {

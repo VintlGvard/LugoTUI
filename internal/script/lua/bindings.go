@@ -12,6 +12,7 @@ import (
 
 type Host struct {
 	ViewportSize        func() (int, int)
+	PendingChord        func() string
 	ReadOnly            func() bool
 	Styles              func() map[string]core.Style
 	StagedCount         func() int
@@ -25,7 +26,7 @@ type Host struct {
 	ScrollTo            func(id string, offset ...int) error
 	ScrollToBottom      func(id string) error
 	ScrollToIndex       func(id string, index int) error
-	IsAtBottom          func(id string) bool
+	IsAtBottom          func(id string) (bool, error)
 	EditorSpans         func(id string) []core.EditorSpan
 	BeginFormValidation func(id string) (string, error)
 	ApplyFormValidation func(id, ticket string, messages map[string]string) (bool, error)
@@ -138,6 +139,14 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 		L.Push(glua.LString(core.ViewportBreakpoint(w)))
 		return 1
 	}))
+	L.SetField(ui, "pending_chord", L.NewFunction(func(L *glua.LState) int {
+		prefix := ""
+		if host.PendingChord != nil {
+			prefix = host.PendingChord()
+		}
+		L.Push(glua.LString(prefix))
+		return 1
+	}))
 	L.SetField(ui, "key", L.NewFunction(func(L *glua.LState) int {
 		L.Push(L.CheckTable(1))
 		return 1
@@ -209,16 +218,16 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	registerFormBindings(L, ui, host, checkWritable)
 	L.SetField(ui, "scroll_to", L.NewFunction(func(L *glua.LState) int {
 		checkWritable(L)
-		id := L.CheckString(1)
+		id := checkScrollID(L)
 		if host.ScrollTo == nil {
 			return 0
 		}
 		var err error
 		switch L.GetTop() {
 		case 2:
-			err = host.ScrollTo(id, L.CheckInt(2))
+			err = host.ScrollTo(id, checkScrollOffset(L, 2))
 		case 3:
-			err = host.ScrollTo(id, L.CheckInt(2), L.CheckInt(3))
+			err = host.ScrollTo(id, checkScrollOffset(L, 2), checkScrollOffset(L, 3))
 		default:
 			L.RaiseError("scroll_to expects id, y or id, x, y")
 		}
@@ -229,7 +238,7 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	}))
 	L.SetField(ui, "scroll_to_bottom", L.NewFunction(func(L *glua.LState) int {
 		checkWritable(L)
-		id := L.CheckString(1)
+		id := checkScrollID(L)
 		if host.ScrollToBottom != nil {
 			if err := host.ScrollToBottom(id); err != nil {
 				L.RaiseError("%s", err)
@@ -239,8 +248,8 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	}))
 	L.SetField(ui, "scroll_to_index", L.NewFunction(func(L *glua.LState) int {
 		checkWritable(L)
-		id, index := L.CheckString(1), L.CheckInt(2)
-		if index < 1 || index > core.MaxVirtualItems || L.Get(2) != glua.LNumber(index) {
+		id, index := checkScrollID(L), checkScrollOffset(L, 2)
+		if index < 1 || index > core.MaxVirtualItems {
 			L.RaiseError("virtual list index out of range")
 		}
 		if host.ScrollToIndex != nil {
@@ -251,8 +260,16 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 		return 0
 	}))
 	L.SetField(ui, "is_at_bottom", L.NewFunction(func(L *glua.LState) int {
-		id := L.CheckString(1)
-		L.Push(glua.LBool(host.IsAtBottom != nil && host.IsAtBottom(id)))
+		id := checkScrollID(L)
+		var bottom bool
+		if host.IsAtBottom != nil {
+			var err error
+			bottom, err = host.IsAtBottom(id)
+			if err != nil {
+				L.RaiseError("%s", err)
+			}
+		}
+		L.Push(glua.LBool(bottom))
 		return 1
 	}))
 	L.SetField(ui, "replace", L.NewFunction(func(L *glua.LState) int {
@@ -424,6 +441,23 @@ func registerBindings(L *glua.LState, host Host, render *renderBridge) {
 	}))
 	L.SetGlobal("ui", ui)
 	L.SetGlobal("host", hostTbl)
+}
+
+func checkScrollID(L *glua.LState) string {
+	id, ok := L.Get(1).(glua.LString)
+	if !ok || id == "" || len(id) > core.MaxIDBytes {
+		L.ArgError(1, "scroll target ID must be a non-empty string of at most 128 bytes")
+	}
+	return string(id)
+}
+
+func checkScrollOffset(L *glua.LState, arg int) int {
+	value, ok := L.Get(arg).(glua.LNumber)
+	offset := int(value)
+	if !ok || glua.LNumber(offset) != value {
+		L.ArgError(arg, "expected an integer")
+	}
+	return offset
 }
 
 func (r *renderBridge) luaMemo(L *glua.LState) int {

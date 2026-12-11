@@ -132,6 +132,7 @@ func LoadViewFunc(viewFn func(*Runtime) *widgets.Node, data map[string]any, goAc
 func (r *Runtime) luaHost() scriptlua.Host {
 	return scriptlua.Host{
 		ViewportSize: r.ViewportSize,
+		PendingChord: r.PendingChord,
 		ReadOnly:     func() bool { return r.inRender },
 		Styles:       func() map[string]core.Style { return r.luaStyles },
 		StagedCount:  func() int { return len(r.Staged) },
@@ -176,7 +177,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			}
 			return r.ScrollToIndex(id, index)
 		},
-		IsAtBottom:  r.IsAtBottom,
+		IsAtBottom:  r.luaIsAtBottom,
 		EditorSpans: r.EditorSpans,
 		BeginFormValidation: func(id string) (string, error) {
 			if !r.inAction {
