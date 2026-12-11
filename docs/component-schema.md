@@ -7,7 +7,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `badge` | primitive | false | false | text, severity |  |
 | `bar_chart` | primitive | false | false | values, labels, empty_text |  |
 | `box` | container | false | false | border, border_sides, border_style, border_fg, border_bg, border_color, padding, margin, modal, close_on_esc, on_close, backdrop, close_on_backdrop, on_backdrop_click, guard_activation, arm_delay, layer, portal, focusable, keymap, on_key, flex_wrap | on_close, on_backdrop_click |
-| `button` | primitive | true | true | text, bind, button_style, prefix, suffix, on_click, keymap, on_key, form_action | on_click, on_key |
+| `button` | primitive | true | true | text, bind, button_style, prefix, suffix, on_click, keymap, on_key, form_action, dialog_cancel | on_click, on_key |
 | `checkbox` | primitive | true | true | label, bind, checked, on_change, required | on_change |
 | `column` | container | false | false | gap, align, justify, padding, margin, keymap, on_key, flex_wrap |  |
 | `cursor` | primitive | true | true | mode, char, blink_speed, cursor_style |  |
@@ -40,3 +40,12 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `tree` | collection | true | true | items, source, selected, branch_indent, open_char, close_char, show_icons, filterable, query, empty_text, spatial_nav, on_select, on_change, on_expand | on_select, on_change, on_expand |
 | `viewport` | collection | true | true | text, bind, soft_wrap, show_line_numbers, highlights, sticky_bottom, show_scrollbar, scroll_x, selectable, copy_on_select, spatial_nav, on_change | on_change |
 | `virtual_list` | collection | true | true | count, items, source, render_item, item_height, estimate_height, overscan, item_version, selected, sticky_bottom, show_scrollbar, empty_text, on_select, on_change | on_select, on_change |
+
+## Composite constructors
+
+Constructors expand into canonical nodes; raw tree and IPC schemas use those node types.
+
+| Go | Lua | Root node | Constructor fields |
+| --- | --- | --- | --- |
+| `Dialog` | `ui.dialog` | `panel` | id, title, body (widget), actions (widget array), panel properties |
+| `ConfirmDialog` | `ui.confirm_dialog` | `panel` | id, title, text, on_confirm, on_cancel, panel properties |

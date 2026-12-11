@@ -7,6 +7,12 @@ import (
 )
 
 func (r *Runtime) changeControl(n *widgets.Node, prop string, value any) error {
+	if prop == "dialog_cancel" {
+		if r.modalID != "" && widgets.Focusable(n) && r.OverlayIndex().InScope(n) {
+			return r.requestModalClose(r.modalID, "cancel")
+		}
+		return nil
+	}
 	if prop == "form_action" {
 		role, _ := value.(string)
 		return r.formButton(n, role)

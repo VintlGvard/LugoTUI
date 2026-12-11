@@ -325,6 +325,12 @@ Focus the divider with Tab or a primary click, then resize with Left/Right or Up
 
 `Sparkline(-2, 0, 4)` / `ui.sparkline {values={-2, 0, 4}}` shows the most recent samples that fit the width. Heights are scaled to the full series; a nonzero constant is a level mark and all zeroes are dots. `BarChart(-2, 0, 4).Labels("Loss", "Flat", "Gain")` / `ui.bar_chart {values={-2, 0, 4}, labels={"Loss", "Flat", "Gain"}}` draws a single series in source order. A zero axis is `|`, with negative bars extending left (`-`) and positive bars right (`+`), even without color. Empty data displays `No data` or `empty_text`. Widths and labels are clipped in terminal cells. Both accept up to 4,096 finite numbers; non-finite samples are rejected before a view or patch commits. Use `.Values(...)` or patch `values` to update the series.
 
+### Dialog and ConfirmDialog
+
+`Dialog("settings", "Settings", body, save, cancel)` / `ui.dialog {id="settings", title="Settings", body=body, actions={save, cancel}}` composes a modal Panel and a footer Row. The same modal layer, dim backdrop, focus trap, close handling and restoration also apply to nested dialogs. Mark an intended default button with `.AutoFocus()` / `auto_focus=true`. This chooses initial focus without taking Enter away from a focused editor. A button marked `.DialogCancel()` / `dialog_cancel=true` requests the same modal close as Escape; `on_close` receives `reason="cancel"` or `"escape"`. Use `OnClose` / `on_close` to update visibility when the app manages the dialog declaratively. A retained view without a close handler uses the standard modal hide behavior.
+
+`ConfirmDialog("confirm", "Review", "Apply changes?", "apply", "cancel")` / `ui.confirm_dialog {id="confirm", title="Review", text="Apply changes?", on_confirm="apply", on_cancel="cancel"}` gives Cancel initial focus and uses the modal activation guard. The stable button IDs are `confirm/cancel` and `confirm/confirm` for this example. A missing confirmation action disables Confirm. Confirmation calls the named action; the action decides whether to close the dialog. A cancel action is optional and handles both the button and Escape. Both constructors produce `panel` nodes in snapshots and on the wire.
+
 ### Form
 
 ```go

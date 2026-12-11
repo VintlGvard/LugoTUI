@@ -125,6 +125,14 @@ func Modal(id, title string, children ...*Node) *Node {
 	return widgets.Modal(id, title, children...)
 }
 
+func Dialog(id, title string, body *Node, actions ...*Node) *Node {
+	return widgets.Dialog(id, title, body, actions...)
+}
+
+func ConfirmDialog(id, title, message, confirm, cancel string) *Node {
+	return widgets.ConfirmDialog(id, title, message, confirm, cancel)
+}
+
 func Custom(paintFn func(c Canvas)) *Node {
 	return widgets.Custom(paintFn)
 }

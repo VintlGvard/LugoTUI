@@ -22,6 +22,11 @@ func TestComponentSchemaReference(t *testing.T) {
 		fmt.Fprintf(&out, "| `%s` | %s | %t | %t | %s | %s |\n",
 			s.Type, s.Category, s.Focusable, s.RequiresID, strings.Join(s.Props, ", "), strings.Join(s.Events, ", "))
 	}
+	out.WriteString("\n## Composite constructors\n\nConstructors expand into canonical nodes; raw tree and IPC schemas use those node types.\n\n")
+	out.WriteString("| Go | Lua | Root node | Constructor fields |\n| --- | --- | --- | --- |\n")
+	for _, s := range CompositeSchemas() {
+		fmt.Fprintf(&out, "| `%s` | `ui.%s` | `%s` | %s |\n", s.Go, s.Lua, s.Root, s.Fields)
+	}
 	path := filepath.Join("..", "..", "docs", "component-schema.md")
 	if *updateSchemaReference {
 		if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {

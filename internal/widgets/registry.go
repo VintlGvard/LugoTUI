@@ -203,6 +203,9 @@ func (r *Registry) Types() []string {
 func editorInitialValue(n *Node) string { return Str(n, "text", "") }
 
 func activateButton(ctx *Context, n *Node) error {
+	if Flag(n, "dialog_cancel") {
+		return ctx.ChangeControl(n, "dialog_cancel", true)
+	}
 	if role := Str(n, "form_action", ""); role != "" && ctx.Command != nil {
 		return ctx.ChangeControl(n, "form_action", role)
 	}

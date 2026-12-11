@@ -96,7 +96,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "badge", Category: "primitive", Props: []string{"text", "severity"}},
 	{Type: "bar_chart", Category: "primitive", Props: []string{"values", "labels", "empty_text"}},
 	{Type: "box", Category: "container", Events: []string{"on_close", "on_backdrop_click"}, Props: []string{"border", "border_sides", "border_style", "border_fg", "border_bg", "border_color", "padding", "margin", "modal", "close_on_esc", "on_close", "backdrop", "close_on_backdrop", "on_backdrop_click", "guard_activation", "arm_delay", "layer", "portal", "focusable", "keymap", "on_key", "flex_wrap"}},
-	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key", "form_action"}},
+	{Type: "button", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_click", "on_key"}, Props: []string{"text", "bind", "button_style", "prefix", "suffix", "on_click", "keymap", "on_key", "form_action", "dialog_cancel"}},
 	{Type: "checkbox", Category: "primitive", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"label", "bind", "checked", "on_change", "required"}},
 	{Type: "column", Category: "container", Props: []string{"gap", "align", "justify", "padding", "margin", "keymap", "on_key", "flex_wrap"}},
 	{Type: "cursor", Category: "primitive", Focusable: true, RequiresID: true, Props: []string{"mode", "char", "blink_speed", "cursor_style"}},
@@ -256,6 +256,10 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 	case "form_action":
 		if v != "submit" && v != "cancel" {
 			return errors.New("form_action must be submit or cancel")
+		}
+	case "dialog_cancel":
+		if _, ok := v.(bool); !ok {
+			return errors.New("dialog_cancel must be boolean")
 		}
 	case "field_error":
 		if id, ok := v.(string); !ok || len(id) == 0 || len(id) > MaxIDBytes {

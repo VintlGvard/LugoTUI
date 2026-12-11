@@ -256,6 +256,8 @@ var (
 	Panel            = tui.Panel
 	Scroll           = tui.Scroll
 	Modal            = tui.Modal
+	Dialog           = tui.Dialog
+	ConfirmDialog    = tui.ConfirmDialog
 	Text             = tui.Text
 	Textf            = tui.Textf
 	Button           = tui.Button
