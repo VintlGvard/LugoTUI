@@ -426,6 +426,12 @@ RichView is a Viewport with a `document` property. The document takes precedence
 
 Selection and the clipboard use the same logical graphemes as wrapping, preserving tabs and hard newlines without escape codes, link targets, or line numbers. Links come only from sanitized document spans. They are display metadata, never an application action; if the terminal does not support OSC8, the label and other styling remain visible without a link.
 
+#### Syntax highlighting
+
+`NewSyntaxHighlighter(language)` returns a lightweight `SyntaxHighlighter` for Go, Lua, JSON, YAML, Bash, Python, JavaScript, TypeScript, SQL, or unified diff. Names are case-insensitive and common short aliases such as `yml`, `py`, `js`, and `ts` work. An unknown name produces no tokens.
+
+`Highlight(source, yield)` calls `yield(SyntaxToken{Start, End, Kind})` with ordered, non-overlapping UTF-8 byte ranges `[Start, End)` and stops when `yield` returns false. Unstyled gaps are omitted. Custom Go highlighters implement this same interface and must not retain the callback. `token.Kind.Style(theme)` maps kinds to the existing syntax and diff theme tokens. The built-ins operate on the whole source so multiline literals and comments can cross lines. They do not validate the language grammar or perform semantic analysis.
+
 ### VirtualList
 
 ```go

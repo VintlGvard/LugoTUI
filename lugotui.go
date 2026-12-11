@@ -69,6 +69,9 @@ type (
 	StyledSpan                = tui.StyledSpan
 	StyledLine                = tui.StyledLine
 	StyledDocument            = tui.StyledDocument
+	SyntaxHighlighter         = tui.SyntaxHighlighter
+	SyntaxToken               = tui.SyntaxToken
+	SyntaxKind                = tui.SyntaxKind
 	BorderGlyphs              = tui.BorderGlyphs
 	BorderSides               = tui.BorderSides
 	Canvas                    = tui.Canvas
@@ -100,6 +103,19 @@ const (
 	OriginIPC     = tui.OriginIPC
 	OriginTask    = tui.OriginTask
 	OriginHost    = tui.OriginHost
+
+	SyntaxPlain       = tui.SyntaxPlain
+	SyntaxKeyword     = tui.SyntaxKeyword
+	SyntaxString      = tui.SyntaxString
+	SyntaxComment     = tui.SyntaxComment
+	SyntaxNumber      = tui.SyntaxNumber
+	SyntaxType        = tui.SyntaxType
+	SyntaxFunction    = tui.SyntaxFunction
+	SyntaxDiffAdd     = tui.SyntaxDiffAdd
+	SyntaxDiffRemove  = tui.SyntaxDiffRemove
+	SyntaxDiffContext = tui.SyntaxDiffContext
+	SyntaxDiffHeader  = tui.SyntaxDiffHeader
+	SyntaxDiffHunk    = tui.SyntaxDiffHunk
 
 	WritePrimaryThenFallback = tui.WritePrimaryThenFallback
 	WriteBoth                = tui.WriteBoth
@@ -195,6 +211,7 @@ var (
 	RichView                      = tui.RichView
 	WrapStyledLines               = tui.WrapStyledLines
 	ParseANSI                     = tui.ParseANSI
+	NewSyntaxHighlighter          = tui.NewSyntaxHighlighter
 	DefaultReservedKeys           = tui.DefaultReservedKeys
 	AppReservedKeys               = tui.AppReservedKeys
 	NewKeyBinding                 = tui.NewKeyBinding
