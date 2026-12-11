@@ -19,7 +19,7 @@ func BenchmarkWrapStyledLines(b *testing.B) {
 				builder.Append(value.text, style)
 				builder.Append("end\n", core.Style{})
 			}
-			doc := builder.Document()
+			doc := builder.Document(0)
 			b.ReportAllocs()
 			b.SetBytes(int64(len(doc.PlainText())))
 			for b.Loop() {

@@ -18,3 +18,5 @@ func NewStyledDocument(lines ...StyledLine) (StyledDocument, error) {
 func WrapStyledLines(document StyledDocument, width int) []StyledLine {
 	return text.WrapStyledLines(document, width)
 }
+
+func ParseANSI(input string) (StyledDocument, error) { return text.ParseANSI(input) }

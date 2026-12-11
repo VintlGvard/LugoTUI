@@ -193,6 +193,7 @@ var (
 	NewStyle                      = tui.NewStyle
 	NewStyledDocument             = tui.NewStyledDocument
 	WrapStyledLines               = tui.WrapStyledLines
+	ParseANSI                     = tui.ParseANSI
 	DefaultReservedKeys           = tui.DefaultReservedKeys
 	AppReservedKeys               = tui.AppReservedKeys
 	NewKeyBinding                 = tui.NewKeyBinding

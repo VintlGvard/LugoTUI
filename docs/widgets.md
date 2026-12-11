@@ -403,6 +403,8 @@ In Go, `NewStyledDocument(lines ...StyledLine)` takes hard lines of `StyledSpan{
 
 `WrapStyledLines(document, width)` returns independently editable visual rows; a width of `0` or less disables soft wrapping. Width is in terminal columns. A grapheme wider than the requested width is kept whole on a row. If a style boundary falls inside a grapheme, the grapheme takes the style of its first byte. Tabs advance to the next four-column stop in the hard line; wrapped spans use spaces for display, without changing the document or the copied text.
 
+`ParseANSI(input)` converts untrusted ANSI text to a styled document. It accepts at most 1 MiB of input and interprets at most 4 KiB of payload per sequence. SGR supports standard and bright colors, indexed and RGB colors (semicolon and colon forms), bold, dim, italic, underline, reverse, strike, and resets. OSC8 opens and closes link metadata independently of SGR. Only absolute HTTP(S) targets with a host, no credentials, and no whitespace, bidi overrides, or control characters are kept (up to 2,048 bytes). Other control sequences, including OSC52, are discarded, as are incomplete sequences and malformed UTF-8 bytes. Tabs and newlines remain text; carriage returns do not move the cursor.
+
 ### VirtualList
 
 ```go

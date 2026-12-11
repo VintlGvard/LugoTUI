@@ -21,14 +21,14 @@ type StyledLine struct {
 type StyledDocument struct{ data *styledData }
 
 type styledData struct {
-	text       string
-	runs       []styledRun
-	styleBytes int
+	text     string
+	runs     []styledRun
+	styles   []Style
+	byteSize int
 }
 
 type styledRun struct {
-	end   int
-	style Style
+	end, style int32
 }
 
 func NewStyledDocument(lines ...StyledLine) (StyledDocument, error) {
@@ -46,7 +46,7 @@ func NewStyledDocument(lines ...StyledLine) (StyledDocument, error) {
 			return StyledDocument{}, errors.New("styled document exceeds 1 MiB")
 		}
 	}
-	return b.Document(), nil
+	return b.Document(0), nil
 }
 
 func (d StyledDocument) PlainText() string {
@@ -60,7 +60,7 @@ func (d StyledDocument) ByteSize() int {
 	if d.data == nil {
 		return 0
 	}
-	return len(d.data.text) + d.data.styleBytes
+	return d.data.byteSize
 }
 
 func (d StyledDocument) HasStyles() bool { return d.data != nil && len(d.data.runs) != 0 }
@@ -69,11 +69,15 @@ func (d StyledDocument) SpanAt(offset int) (Style, int) {
 	if !d.HasStyles() {
 		return Style{}, len(d.PlainText())
 	}
-	i := sort.Search(len(d.data.runs), func(i int) bool { return d.data.runs[i].end > offset })
+	i := sort.Search(len(d.data.runs), func(i int) bool { return int(d.data.runs[i].end) > offset })
 	if i == len(d.data.runs) {
 		return Style{}, len(d.data.text)
 	}
-	return d.data.runs[i].style, d.data.runs[i].end
+	run := d.data.runs[i]
+	if run.style == 0 {
+		return Style{}, int(run.end)
+	}
+	return d.data.styles[run.style-1], int(run.end)
 }
 
 func IsTerminalControl(r rune) bool { return r < 0x20 || r >= 0x7f && r <= 0x9f }
@@ -93,6 +97,8 @@ type StyledBuilder struct {
 	first      string
 	text       strings.Builder
 	runs       []styledRun
+	styles     []Style
+	styleIndex map[Style]int32
 	styleBytes int
 }
 
@@ -107,6 +113,9 @@ func (b *StyledBuilder) appendLiteralSpan(span StyledSpan) error {
 	}
 	if err := span.Style.Validate(); err != nil {
 		return err
+	}
+	if url, _ := span.Style.GetURL(); url != "" && !SafeHyperlink(url) {
+		span.Style = span.Style.ResetURL()
 	}
 	b.Append(span.Text, span.Style)
 	if b.size() > MaxText {
@@ -130,33 +139,70 @@ func (b *StyledBuilder) Append(text string, style Style) {
 		}
 		b.text.WriteString(text)
 	}
-	end := start + len(text)
+	end := int32(start + len(text))
+	id := b.styleID(style)
 	if last := len(b.runs) - 1; last >= 0 {
-		if b.runs[last].style == style {
+		if b.runs[last].style == id {
 			b.runs[last].end = end
 			return
 		}
 	} else {
-		if style.IsZero() {
+		if id == 0 {
 			return
 		}
 		if start > 0 {
-			b.runs = append(b.runs, styledRun{end: start})
+			b.runs = append(b.runs, styledRun{end: int32(start)})
 		}
 	}
-	b.runs = append(b.runs, styledRun{end: end, style: style})
+	b.runs = append(b.runs, styledRun{end: end, style: id})
 	b.styleBytes += len(style.fg) + len(style.bg) + len(style.underlineColor) + len(style.url)
 }
 
-func (b *StyledBuilder) Document() StyledDocument {
+func (b *StyledBuilder) styleID(style Style) int32 {
+	if style.IsZero() {
+		return 0
+	}
+	if b.styleIndex != nil {
+		if id := b.styleIndex[style]; id != 0 {
+			return id
+		}
+	} else {
+		for i, known := range b.styles {
+			if known == style {
+				return int32(i + 1)
+			}
+		}
+		if len(b.styles) == 8 {
+			b.styleIndex = make(map[Style]int32, 16)
+			for i, known := range b.styles {
+				b.styleIndex[known] = int32(i + 1)
+			}
+		}
+	}
+	b.styles = append(b.styles, style)
+	id := int32(len(b.styles))
+	if b.styleIndex != nil {
+		b.styleIndex[style] = id
+	}
+	return id
+}
+
+func (b *StyledBuilder) Document(inputBytes int) StyledDocument {
 	plain := b.text.String()
 	if b.first != "" {
 		plain = b.first
+		if len(plain) < inputBytes/2 {
+			plain = strings.Clone(plain)
+		}
 	}
 	if plain == "" {
 		return StyledDocument{}
 	}
-	doc := StyledDocument{&styledData{text: plain, runs: b.runs, styleBytes: b.styleBytes}}
+	byteSize := inputBytes
+	if byteSize == 0 {
+		byteSize = len(plain) + b.styleBytes
+	}
+	doc := StyledDocument{&styledData{text: plain, runs: b.runs, styles: b.styles, byteSize: byteSize}}
 	*b = StyledBuilder{}
 	return doc
 }
