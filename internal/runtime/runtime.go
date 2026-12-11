@@ -569,7 +569,7 @@ func (r *Runtime) SetTitle(title string) {
 	clean := terminal.SanitizeTitle(title)
 	r.title = clean
 	if len(r.Events) < maxHostEvents {
-		r.Events = append(r.Events, HostEvent{Action: "__title", Payload: clean})
+		r.appendHostEvent("__title", clean)
 	}
 }
 
@@ -588,7 +588,7 @@ func (r *Runtime) SetMouse(enabled bool) {
 	v := enabled
 	r.mouseOverride = &v
 	if len(r.Events) < maxHostEvents {
-		r.Events = append(r.Events, HostEvent{Action: "__mouse_mode", Payload: enabled})
+		r.appendHostEvent("__mouse_mode", enabled)
 	}
 }
 
@@ -770,6 +770,15 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if r.isClosed() || r.inAction || r.inRender {
 		return
 	}
+	telemetry := r.devCapture()
+	var started time.Time
+	var layoutElapsed time.Duration
+	var metrics render.FrameMetrics
+	var measure *render.FrameMetrics
+	if telemetry != nil {
+		started = time.Now()
+		measure = &metrics
+	}
 	var before focusTracker
 	if r.needsFocusLayout() {
 		before = r.currentFocus()
@@ -802,13 +811,25 @@ func (r *Runtime) Draw(s tcell.Screen, diagnostic string) {
 	if r.DevToolsOpen() {
 		overlay = r.drawDevTools
 	}
-	paintedModal := render.DrawWithOverlay(&ctx, r.cellBuf, s, w, h, diagnostic, overlay)
+	if measure != nil {
+		layoutElapsed = time.Since(started)
+	}
+	paintedModal := render.DrawFrame(&ctx, r.cellBuf, s, w, h, diagnostic, overlay, measure)
 	if r.hasCursorAnchors && r.cellBuf.CustomCursorChanged {
+		if measure != nil {
+			started = time.Now()
+		}
 		r.placeLayout(w, h)
 		r.ReconcileFocus()
 		r.prepareVirtualLists()
 		ctx = r.visualContext()
-		paintedModal = render.DrawWithOverlay(&ctx, r.cellBuf, s, w, h, diagnostic, overlay)
+		if measure != nil {
+			layoutElapsed += time.Since(started)
+		}
+		paintedModal = render.DrawFrame(&ctx, r.cellBuf, s, w, h, diagnostic, overlay, measure)
+	}
+	if telemetry != nil {
+		telemetry.recordFrame(layoutElapsed, metrics, r.devNodeCount())
 	}
 	if paintedModal && len(r.focusStack) > 1 {
 		r.focusStack[len(r.focusStack)-1].GuardPainted = true
@@ -945,7 +966,7 @@ func (r *Runtime) EnqueueEvent(action string, payload any) error {
 	if err != nil {
 		return err
 	}
-	r.Events = append(r.Events, HostEvent{Action: action, Payload: cloned})
+	r.appendHostEvent(action, cloned)
 	return nil
 }
 
@@ -953,7 +974,14 @@ func (r *Runtime) Emit(action string, payload any) {
 	if r.isClosed() || r.inRender || action == "" || len(r.Events) >= maxHostEvents {
 		return
 	}
-	r.Events = append(r.Events, HostEvent{Action: action, Payload: core.CopyValue(payload)})
+	r.appendHostEvent(action, core.CopyValue(payload))
+}
+
+func (r *Runtime) appendHostEvent(action string, payload any) {
+	r.Events = append(r.Events, HostEvent{Action: action, Payload: payload})
+	if telemetry := r.devCapture(); telemetry != nil && !r.inAction {
+		telemetry.recordHost(action)
+	}
 }
 
 func (r *Runtime) validateTaskStart(action string, work func(context.Context) (map[string]any, error)) error {

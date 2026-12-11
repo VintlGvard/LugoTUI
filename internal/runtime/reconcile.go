@@ -372,6 +372,9 @@ func (r *Runtime) commitReconciled(candidate Runtime, prev *Runtime, reuse bool)
 	candidate.structureRev++
 	candidate.layoutValid = false
 	*r = candidate
+	if !r.inAction {
+		r.markDevBindings()
+	}
 	return nil
 }
 

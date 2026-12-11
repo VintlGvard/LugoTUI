@@ -243,6 +243,7 @@ var (
 	WithHotReloadInterval         = tui.WithHotReloadInterval
 	WithDevTools                  = tui.WithDevTools
 	WithDevToolsKey               = tui.WithDevToolsKey
+	WithDevToolsModelPaths        = tui.WithDevToolsModelPaths
 	WithView                      = tui.WithView
 	WithViewFunc                  = tui.WithViewFunc
 	WithSlot                      = tui.WithSlot

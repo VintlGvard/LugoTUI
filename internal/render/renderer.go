@@ -3,6 +3,7 @@ package render
 import (
 	"io"
 	"strings"
+	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/terminal"
@@ -66,11 +67,20 @@ func resolveNodeCursorStyle(n *widgets.Node, allowBlink bool) tcell.CursorStyle 
 
 type OverlayPainter func(*CellBuffer, int, int)
 
-func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) bool {
-	return DrawWithOverlay(ctx, cb, s, w, h, diagnostic, nil)
+type FrameMetrics struct {
+	Paint, Flush time.Duration
+	DirtyCells   int
 }
 
-func DrawWithOverlay(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string, overlay OverlayPainter) (paintedModal bool) {
+func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string) bool {
+	return DrawFrame(ctx, cb, s, w, h, diagnostic, nil, nil)
+}
+
+func DrawFrame(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagnostic string, overlay OverlayPainter, metrics *FrameMetrics) (paintedModal bool) {
+	var started time.Time
+	if metrics != nil {
+		started = time.Now()
+	}
 	cap := ctx.Capabilities
 	if !cap.Known && cap.Name == "" {
 		cap = terminal.DetectCapabilities(s)
@@ -318,10 +328,20 @@ func DrawWithOverlay(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h 
 			cursorStyle = tcell.CursorStyleDefault
 		}
 	}
-	cellsChanged := cb.Flush(s)
+	var dirty *int
+	if metrics != nil {
+		now := time.Now()
+		metrics.Paint += now.Sub(started)
+		started = now
+		dirty = &metrics.DirtyCells
+	}
+	cellsChanged := cb.flush(s, dirty)
 	cursorChanged := cb.SyncCursorWithStyle(s, cursorVisible, cursorX, cursorY, cursorStyle, cap)
 	if cellsChanged || cursorChanged {
 		showScreen(s, cellsChanged && !ctx.Inline && cap.SyncOutput)
+	}
+	if metrics != nil {
+		metrics.Flush += time.Since(started)
 	}
 	return paintedModal
 }

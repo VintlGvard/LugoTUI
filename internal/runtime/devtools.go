@@ -16,6 +16,8 @@ type devTools struct {
 	limit      int
 	visible    int
 	offset     int
+	telemetry  *devTelemetry
+	model      []devModelField
 }
 
 type devPage uint8
@@ -23,22 +25,47 @@ type devPage uint8
 const (
 	devTreePage devPage = iota
 	devRuntimePage
+	devEventsPage
+	devModelPage
 	devPageCount
 )
 
-func (r *Runtime) EnableDevTools(toggle terminal.KeySpec) {
+func (r *Runtime) EnableDevTools(toggle terminal.KeySpec, paths [][]string) {
 	r.devTools = &devTools{toggle: toggle}
+	for _, path := range paths {
+		r.devTools.model = append(r.devTools.model, newDevModelField(path))
+	}
+	r.markDevBindings()
 }
 
 func (r *Runtime) TakeDevTools(previous *Runtime) {
 	r.devTools, previous.devTools = previous.devTools, nil
+	r.markDevBindings()
 }
 
 func (r *Runtime) DevToolsOpen() bool {
 	return r != nil && r.devTools != nil && r.devTools.open
 }
 
-func (d *devTools) show() { d.open = true }
+func (r *Runtime) DevToolsCaptures(event tcell.Event) bool {
+	d := r.devTools
+	if d == nil {
+		return false
+	}
+	switch event.(type) {
+	case *tcell.EventKey:
+		return d.open
+	case *tcell.EventMouse:
+		return d.open || d.mouseLatch
+	default:
+		return false
+	}
+}
+
+func (d *devTools) show() {
+	d.open = true
+	d.telemetry = &devTelemetry{}
+}
 
 func (d *devTools) key(e *tcell.EventKey) {
 	if e == nil {
@@ -46,6 +73,7 @@ func (d *devTools) key(e *tcell.EventKey) {
 	}
 	if e.Key() == tcell.KeyEscape || d.toggle.Matches(e) {
 		d.open = false
+		d.telemetry = nil
 		d.page, d.selected, d.offset = devTreePage, 0, 0
 		return
 	}
@@ -115,8 +143,17 @@ func (r *Runtime) drawDevTools(cb *render.CellBuffer, w, h int) {
 	pane := devPane{cb: cb, rect: box, style: tcell.StyleDefault.Reverse(true)}
 	if r.devTools.page == devTreePage {
 		r.drawDevTree(pane)
-	} else {
-		terminal.Fill(cb, box, pane.style)
+		return
+	}
+	terminal.Fill(cb, box, pane.style)
+	switch r.devTools.page {
+	case devRuntimePage:
 		r.drawDevRuntime(pane, w, h)
+	case devEventsPage:
+		pane.put(0, "DevTools | Events | Tab/Esc", true)
+		r.devTools.drawLines(pane, r.devTools.telemetry.eventLines())
+	case devModelPage:
+		pane.put(0, "DevTools | Model | Tab/Esc", true)
+		r.devTools.drawLines(pane, r.devModelLines())
 	}
 }

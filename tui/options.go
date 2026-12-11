@@ -55,6 +55,7 @@ type Options struct {
 	Slots                map[string]ViewFunc
 	DevTools             bool
 	DevToolsKey          string
+	DevToolsModelPaths   [][]string
 }
 
 type Option func(*Options)
@@ -232,6 +233,14 @@ func WithDevToolsKey(key string) Option {
 	}
 }
 
+func WithDevToolsModelPaths(paths ...[]string) Option {
+	owned := make([][]string, len(paths))
+	for i, path := range paths {
+		owned[i] = append([]string(nil), path...)
+	}
+	return func(o *Options) { o.DevToolsModelPaths = owned }
+}
+
 func WithCheck() Option {
 	return func(o *Options) { o.Check = true }
 }
@@ -386,6 +395,7 @@ func toRunnerOptions(options Options, control <-chan runner.ControlMsg, renderWa
 		SocketPath:           options.SocketPath,
 		DevTools:             options.DevTools,
 		DevToolsKey:          options.DevToolsKey,
+		DevToolsModelPaths:   options.DevToolsModelPaths,
 		Check:                options.Check,
 		Snapshot:             options.Snapshot,
 		Sandbox:              options.Sandbox,

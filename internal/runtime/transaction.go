@@ -649,7 +649,11 @@ func (r *Runtime) commit() error {
 	}
 	candidate.Staged = nil
 	candidate.stagedFocus = nil
+	structureChanged := r.structureRev != candidate.structureRev
 	*r = candidate
+	if structureChanged {
+		r.markDevBindings()
+	}
 	return postErr
 }
 
@@ -781,7 +785,10 @@ func (r *Runtime) dispatchCommand(cmd core.Command) error {
 	return r.dispatchPreparedCommand(cmd, nil)
 }
 
-func (r *Runtime) dispatchPreparedCommand(cmd core.Command, prepare func() error) error {
+func (r *Runtime) dispatchPreparedCommand(cmd core.Command, prepare func() error) (result error) {
+	if telemetry := r.devCapture(); telemetry != nil && !r.inAction && !r.inRender && cmd.ID != "" {
+		defer func() { telemetry.recordCommand(cmd.Origin, result) }()
+	}
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -974,6 +981,14 @@ func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshot
 	committed = true
 	r.inAction = false
 	r.nestedTxnErr = nil
+	if r.structureRev != snap.rt.structureRev {
+		r.markDevBindings()
+	}
+	if telemetry := r.devCapture(); telemetry != nil && len(r.Events) > len(snap.rt.Events) {
+		for _, e := range r.Events[len(snap.rt.Events):] {
+			telemetry.recordHost(e.Action)
+		}
+	}
 	if r.needsFocusLayout() && r.layoutSizeKnown {
 		r.refreshAnchors()
 		if !previewMemo && previousTree != nil && intent == nil {

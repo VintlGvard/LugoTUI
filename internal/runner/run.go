@@ -109,6 +109,7 @@ type Options struct {
 	SocketPath           string
 	DevTools             bool
 	DevToolsKey          string
+	DevToolsModelPaths   [][]string
 	Check                bool
 	Snapshot             bool
 	Sandbox              bool
@@ -404,7 +405,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 		return err
 	}
 	if key.Valid() {
-		r.EnableDevTools(key)
+		r.EnableDevTools(key, options.DevToolsModelPaths)
 	}
 	applyRuntimeOptions(r, options)
 	var pasteWG sync.WaitGroup
@@ -1327,7 +1328,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 				userAction = true
 				err = r.Paste(text)
 			} else {
-				if !paste && options.InputFilter != nil {
+				if !paste && options.InputFilter != nil && !r.DevToolsCaptures(event) {
 					event = options.InputFilter(event)
 					if event == nil {
 						continue
@@ -1430,6 +1431,9 @@ func normalizeKey(name string) string {
 func parseDevToolsKey(options Options, reserved map[string]string) (terminal.KeySpec, error) {
 	if !options.DevTools {
 		return terminal.KeySpec{}, nil
+	}
+	if err := runtime.ValidateDevModelPaths(options.DevToolsModelPaths); err != nil {
+		return terminal.KeySpec{}, err
 	}
 	name := options.DevToolsKey
 	if name == "" {

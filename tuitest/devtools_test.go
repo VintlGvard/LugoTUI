@@ -139,3 +139,25 @@ func TestPilotDevToolsInspectsLiveLayout(t *testing.T) {
 	p.Press("Esc")
 	p.AssertFocus("log")
 }
+
+func TestPilotDevToolsOnlyShowsDeclaredModelScalars(t *testing.T) {
+	paths := []string{"stats", "count"}
+	policy := lugo.WithDevToolsModelPaths(paths, []string{"hidden"})
+	paths[1] = "private"
+	p := New(t, WithView(lugo.Column(lugo.Input("hidden").Masked(true).SetID("editor"))),
+		WithInitialData(map[string]any{"hidden": "bound-value", "stats": map[string]any{"count": 2, "private": "private-value"}}),
+		WithProgramOption(lugo.WithDevTools(), policy))
+	p.Press("F12", "Tab")
+	p.AssertContains("Nodes 2")
+	p.Press("Tab")
+	p.AssertContains("No commands or host events yet")
+	p.Paste("clipboard-value")
+	p.Press("Tab")
+	p.AssertContains("stats.count: 2")
+	p.AssertContains("hidden: [redacted]")
+	if strings.Contains(p.Text(), "-value") {
+		t.Fatal("private text escaped into the inspector frame")
+	}
+	p.Press("Esc")
+	p.AssertFocus("editor")
+}

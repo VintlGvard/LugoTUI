@@ -374,6 +374,10 @@ func (cb *CellBuffer) BlendRect(r core.Rect, tint tcell.Color, alpha float64) {
 }
 
 func (cb *CellBuffer) Flush(s tcell.Screen) bool {
+	return cb.flush(s, nil)
+}
+
+func (cb *CellBuffer) flush(s tcell.Screen, dirty *int) bool {
 	if cb.w <= 0 || cb.h <= 0 {
 		return cb.forceAll
 	}
@@ -392,6 +396,9 @@ func (cb *CellBuffer) Flush(s tcell.Screen) bool {
 			c := rowBack[x]
 			if cb.forceAll || c != rowFront[x] {
 				rowFront[x] = c
+				if dirty != nil {
+					(*dirty)++
+				}
 				if c.continuation {
 					continue
 				}

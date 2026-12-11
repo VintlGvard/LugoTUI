@@ -145,6 +145,15 @@ func (r *Runtime) drawDevRuntime(pane devPane, w, h int) {
 		}
 		lines = append(lines, "Active modal: "+devNodeLabel(active))
 	}
+	if frame := d.telemetry.frame; frame.Sequence != 0 {
+		lines = append(lines,
+			fmt.Sprintf("Frame %d (last completed draw)", frame.Sequence),
+			fmt.Sprintf("Layout %dus | Paint %dus", frame.LayoutUs, frame.PaintUs),
+			fmt.Sprintf("Flush %dus | Dirty %d | Nodes %d", frame.FlushUs, frame.DirtyCells, frame.NodeCount),
+		)
+	} else {
+		lines = append(lines, "No frame sample yet")
+	}
 	d.drawLines(pane, lines)
 }
 

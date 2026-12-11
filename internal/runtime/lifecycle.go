@@ -243,7 +243,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			if len(r.Events) >= maxHostEvents {
 				return errors.New("host event queue full")
 			}
-			r.Events = append(r.Events, HostEvent{Action: action, Payload: payload})
+			r.appendHostEvent(action, payload)
 			return nil
 		},
 		GetData: func(key string) any { return r.Data[key] },
@@ -274,7 +274,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			r.AltScreen = true
 			r.Inline = false
 			if len(r.Events) < maxHostEvents {
-				r.Events = append(r.Events, HostEvent{Action: "__alt_screen", Payload: true})
+				r.appendHostEvent("__alt_screen", true)
 			}
 		},
 		ExitAltScreen: func() {
@@ -284,7 +284,7 @@ func (r *Runtime) luaHost() scriptlua.Host {
 			r.AltScreen = false
 			r.Inline = true
 			if len(r.Events) < maxHostEvents {
-				r.Events = append(r.Events, HostEvent{Action: "__alt_screen", Payload: false})
+				r.appendHostEvent("__alt_screen", false)
 			}
 		},
 	}
