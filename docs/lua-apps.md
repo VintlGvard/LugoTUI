@@ -79,3 +79,7 @@ go test ./internal/script/lua -run '^TestLuaLSReference$' -update-luals
 ```
 
 The normal Go test suite (including CI) checks the generated file byte-for-byte, requires type metadata for all properties in the catalog, and compares the listed `ui` functions with the loaded module.
+
+## Runnable example
+
+From the repository root, run `go run ./examples/reactive` for a multi-file Lua app with a Go editor slot and `go run ./examples/reactive -go` for the same scene in Pure Go. Type a draft, press Tab and Enter to save; resize the terminal to exercise the reactive viewport. In Lua mode edit `examples/reactive/scene/appearance.lua` to change the theme or named heading style without losing the draft. `-check` validates either variant without a terminal.

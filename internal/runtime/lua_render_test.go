@@ -93,6 +93,58 @@ return {
 	}
 }
 
+func TestLuaRenderReloadClearsRejectedAndRetiredGenerations(t *testing.T) {
+	const source = `
+local ui = require("ui")
+return { watch = {name = function() end}, styles = {card = {bold = true}},
+  render = function() return ui.column{
+    ui.text{id="heading",style="card"}, ui.memo("native", function() return ui.slot("native") end)
+  } end }
+`
+	var built *Runtime
+	r, err := LoadWithSlots(source, "", nil, nil, false, map[string]func(*Runtime) *widgets.Node{
+		"native": func(rt *Runtime) *widgets.Node {
+			built = rt
+			return widgets.NewNode("input").SetID("editor").Bind("name")
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { r.Close() }()
+	if err := r.Set("name", "界"); err != nil {
+		t.Fatal(err)
+	}
+	checkDisposed := func(rt *Runtime) {
+		t.Helper()
+		if !rt.isClosed() || rt.L != nil || rt.luaRender != nil || rt.luaWatch.Functions != nil ||
+			rt.luaStyles != nil || len(rt.memo.entries) != 0 || rt.Root != nil || rt.slotBuilders != nil {
+			t.Fatal("disposed generation retains Lua state or render resources")
+		}
+	}
+	bad := strings.Replace(source, `id="heading"`, `id="editor"`, 1)
+	if next, err := r.Reload(bad); err == nil {
+		next.Close()
+		t.Fatal("duplicate ID in a slot candidate was accepted")
+	}
+	if built == r {
+		t.Fatal("rejected candidate never reached slot validation")
+	}
+	checkDisposed(built)
+	for range 100 {
+		next, err := r.Reload(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Close()
+		checkDisposed(r)
+		r = next
+		if r.L == nil || r != built || r.Focus != "editor" || r.State["editor"].Value != "界" {
+			t.Fatal("live generation lost its VM, focus or editor state")
+		}
+	}
+}
+
 func BenchmarkLuaRender(b *testing.B) {
 	for _, mode := range []struct {
 		name, subtree string
@@ -123,4 +175,49 @@ end }`, mode.subtree))
 			}
 		})
 	}
+}
+
+func FuzzLuaRenderCandidateRollback(f *testing.F) {
+	f.Add("heading", "stable")
+	f.Add("界", "")
+	f.Add("\x00\xff", "\n")
+	f.Fuzz(func(t *testing.T, key, label string) {
+		if len(key) > 256 || len(label) > 512 {
+			return
+		}
+		r, err := Load(`
+local ui = require("ui")
+local serial = 0
+return {
+  styles = { card = {fg = "blue"} },
+  render = function(state)
+    return ui.memo(state.key or "initial", function()
+      serial = serial + 1
+      return ui.text{id="text", text=(state.label or "ok") .. serial, style=state.style or "card"}
+    end)
+  end,
+  actions = { inspect = function() ui.set("serial", serial) end },
+}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Close()
+		r.Layout(30, 8)
+		oldRoot, oldRevision := r.Root, r.Revision
+		err = r.Update(map[string]any{"key": "trial." + key, "label": label, "style": "invalid"})
+		if err == nil || r.Root != oldRoot || r.Revision != oldRevision || r.Data["key"] != nil {
+			t.Fatalf("rejected candidate leaked: %v, %#v", err, r.Data)
+		}
+		if err := r.Action("inspect", nil); err != nil || r.Data["serial"] != float64(1) {
+			t.Fatalf("rejected builder changed the Lua upvalue: %v, %#v", err, r.Data)
+		}
+		if len(key) < 120 {
+			if err := r.Update(map[string]any{"key": "trial." + key, "label": label}); err != nil {
+				t.Fatal(err)
+			}
+			if got := widgets.Str(r.Nodes["text"], "text", ""); got != label+"2" {
+				t.Fatalf("accepted candidate text = %q", got)
+			}
+		}
+	})
 }

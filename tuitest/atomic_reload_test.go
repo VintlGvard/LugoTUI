@@ -170,8 +170,23 @@ func TestAtomicHotReloadCancelsPendingPasteOnlyOnCommit(t *testing.T) {
 }
 
 func TestAtomicHotReloadRepeatedGenerationsReleaseResources(t *testing.T) {
+	for _, mode := range []struct{ name, app string }{
+		{"retained", `return {view=ui.column{ui.text{text=require('label')},ui.slot('native')}}`},
+		{"reactive", `
+local label = require('label')
+return {styles={title={bold=true}}, render=function()
+  return ui.column{ui.text{text=label,style='title'}, ui.memo('native', function() return ui.slot('native') end)}
+end}
+`},
+	} {
+		t.Run(mode.name, func(t *testing.T) { repeatedReloadResourceCheck(t, mode.app) })
+	}
+}
+
+func repeatedReloadResourceCheck(t *testing.T, app string) {
+	t.Helper()
 	dir := t.TempDir()
-	writeReloadFile(t, dir, "app.lua", `return {view=ui.column{ui.text{text=require('label')},ui.slot('native')}}`)
+	writeReloadFile(t, dir, "app.lua", app)
 	writeReloadFile(t, dir, "label.lua", `return 'working'`)
 	initialFDs, fdErr := os.ReadDir("/proc/self/fd")
 	p := New(t, WithAppFile("app.lua"), WithProgramOption(tui.WithLuaRoot(dir),
