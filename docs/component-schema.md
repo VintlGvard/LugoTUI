@@ -41,7 +41,7 @@ Generated from `internal/core/schema.go`. Lists component-specific metadata, not
 | `toast_host` | container | false | false | width, height, right, bottom, gap |  |
 | `tooltip` | primitive | false | true | text, anchor, delay, ttl, wrap |  |
 | `tree` | collection | true | true | items, source, selected, branch_indent, open_char, close_char, show_icons, filterable, query, empty_text, spatial_nav, on_select, on_change, on_expand | on_select, on_change, on_expand |
-| `viewport` | collection | true | true | text, bind, document, soft_wrap, show_line_numbers, highlights, sticky_bottom, show_scrollbar, scroll_x, selectable, copy_on_select, spatial_nav, on_change | on_change |
+| `viewport` | collection | true | true | text, bind, document, language, soft_wrap, show_line_numbers, highlights, highlight_lines, sticky_bottom, show_scrollbar, scroll_x, selectable, copy_on_select, spatial_nav, on_change | on_change |
 | `virtual_list` | collection | true | true | count, items, source, render_item, item_height, estimate_height, overscan, item_version, selected, sticky_bottom, show_scrollbar, empty_text, on_select, on_change | on_select, on_change |
 
 ## Composite constructors

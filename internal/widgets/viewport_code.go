@@ -1,0 +1,82 @@
+package widgets
+
+import (
+	"github.com/VintlGvard/LugoTUI/internal/core"
+	"github.com/VintlGvard/LugoTUI/internal/text"
+)
+
+type viewportInput struct {
+	source, language string
+	rich, code       bool
+}
+
+type viewportFormat struct {
+	input  viewportInput
+	source string
+	tokens text.SyntaxRanges
+}
+
+func viewportInputFor(n *Node) viewportInput {
+	input := viewportInput{source: n.Cache.LastPropText}
+	if n.Cache.LayoutBound {
+		input.source = n.Cache.LayoutText
+	}
+	input.language, input.code = CodeLanguage(n)
+	if styled, rich := RichViewportDocument(n); rich {
+		input.source, input.rich = styled.PlainText(), true
+	}
+	return input
+}
+
+func prepareCodeViewport(input viewportInput, old *ViewportProjection) *viewportFormat {
+	if old != nil && old.format != nil && old.format.input == input {
+		return old.format
+	}
+	formatted := &viewportFormat{input: input, source: input.source}
+	if !input.rich {
+		if old != nil && old.format != nil && !old.format.input.rich && old.format.input.source == input.source {
+			formatted.source = old.format.source
+		} else {
+			formatted.source = text.SanitizeSource(input.source).PlainText()
+		}
+		formatted.tokens = text.CompileSyntax(formatted.source, input.language)
+	}
+	return formatted
+}
+
+func CodeLanguage(n *Node) (string, bool) {
+	if n.Type != "viewport" {
+		return "", false
+	}
+	language, ok := n.Props["language"].(string)
+	return language, ok
+}
+
+func ViewportHeader(n *Node) (string, bool) {
+	language, code := CodeLanguage(n)
+	if language == "" {
+		language = "plain"
+	}
+	return language, code && ContentRect(n).H > 1
+}
+
+func ViewportArea(n *Node) core.Rect {
+	rect := ContentRect(n)
+	if _, code := CodeLanguage(n); code && rect.H > 1 {
+		rect.Y++
+		rect.H--
+	}
+	return rect
+}
+
+func (p *ViewportProjection) HasSyntax() bool { return p.format != nil && len(p.format.tokens) > 0 }
+
+func (p *ViewportProjection) SyntaxAt(offset int) (text.SyntaxKind, int) {
+	return p.format.tokens.At(offset, len(p.doc.source))
+}
+
+func (p *ViewportProjection) ExpandsTabs() bool { return p.doc.expandTabs }
+
+func (p *ViewportProjection) CopySource(current string) (string, bool) {
+	return p.doc.source, p.format != nil && p.format.input.source == current
+}

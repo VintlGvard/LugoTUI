@@ -46,7 +46,7 @@ func WidgetConstructors() []string {
 var arrayPropKeys = []string{
 	"options", "values", "labels",
 	"items", "spans", "editor_spans", "columns", "rows", "frames", "keys",
-	"highlights", "suggestions", "allowed_extensions", "grid_columns", "grid_rows",
+	"highlights", "highlight_lines", "suggestions", "allowed_extensions", "grid_columns", "grid_rows",
 }
 
 func RegisterBindings(L *glua.LState, host Host) {
@@ -112,6 +112,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 	L.SetField(ui, "memo", L.NewFunction(luaMemo))
 	L.SetField(ui, "styled_document", L.NewFunction(luaStyledDocument))
 	L.SetField(ui, "parse_ansi", L.NewFunction(luaParseANSI))
+	L.SetField(ui, "code_block", L.NewFunction(luaCodeBlock))
 	viewportSize := func() (int, int) {
 		if host.ViewportSize == nil {
 			return 0, 0

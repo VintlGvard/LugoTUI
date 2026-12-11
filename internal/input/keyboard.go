@@ -268,6 +268,13 @@ func HandleKey(ctx *widgets.Context, opts Options, e *tcell.EventKey) error {
 		}
 	}
 	s := ctx.State[n.ID]
+	if e.Key() == tcell.KeyRune && e.Rune() == 'c' && e.Modifiers() == 0 && !widgets.Flag(n, "disabled") {
+		if p := widgets.CachedViewport(s); p != nil {
+			if source, ok := p.CopySource(ctx.Text(n)); ok {
+				return ensureClipboard(ctx).Write(source)
+			}
+		}
+	}
 	if handled, err := virtual.HandleKey(ctx, n, e); handled || err != nil {
 		return err
 	}

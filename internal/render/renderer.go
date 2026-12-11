@@ -189,7 +189,7 @@ func Draw(ctx *widgets.Context, cb *CellBuffer, s tcell.Screen, w, h int, diagno
 		clip := cr.Intersect(n.Clip)
 		ws := ctx.State[n.ID]
 		if n.Cache.Scrollbar && ws != nil && ws.ScrollBox != nil {
-			paintScrollbar(target, cr, clip, st, ws.Scroll, ws.ScrollBox.MaxY)
+			paintScrollbar(target, widgets.ViewportArea(n), clip, st, ws.Scroll, ws.ScrollBox.MaxY)
 		}
 		if n.Type == "virtual_list" {
 			if frame := virtual.VisibleFrame(ws); frame != nil {

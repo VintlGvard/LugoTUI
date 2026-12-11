@@ -80,6 +80,7 @@ type ViewportProjection struct {
 	rows   []ViewportRow
 	wrap   int
 	Gutter int
+	format *viewportFormat
 }
 
 type ViewportRow struct {
@@ -106,52 +107,51 @@ func RichViewportDocument(n *Node) (core.StyledDocument, bool) {
 type viewportMeasure struct {
 	doc, previous *viewportDocument
 	retained      int
+	input         viewportInput
+	format        *viewportFormat
 }
 
-func MeasureRichViewport(n *Node, st *state.WidgetState, styled core.StyledDocument) int {
-	var previous *viewportDocument
-	if old := CachedViewport(st); old != nil {
-		previous = old.doc
+func MeasureStyledViewport(n *Node, st *state.WidgetState) (int, bool) {
+	if n.Type != "viewport" {
+		return 0, false
 	}
-	doc, retained := buildViewportDocument(styled.PlainText(), true, previous)
-	if doc != previous {
-		n.Cache.ViewportMeasure = viewportMeasure{doc, previous, retained}
+	input := viewportInputFor(n)
+	if !input.rich && !input.code {
+		return 0, false
 	}
-	return doc.maxWidth
+	measured := measureViewport(n, CachedViewport(st), input)
+	n.Cache.ViewportMeasure = measured
+	return measured.doc.maxWidth, true
 }
 
-func viewportGeometry(n *Node, old *ViewportProjection) (*viewportDocument, int) {
-	var previous *viewportDocument
+func measureViewport(n *Node, old *ViewportProjection, input viewportInput) viewportMeasure {
+	m := viewportMeasure{input: input}
 	if old != nil {
-		previous = old.doc
+		m.previous = old.doc
 	}
-	source := n.Cache.LastPropText
-	if n.Cache.LayoutBound {
-		source = n.Cache.LayoutText
+	if pending, ok := n.Cache.ViewportMeasure.(viewportMeasure); ok && pending.previous == m.previous && pending.input == input {
+		return pending
 	}
-	styled, rich := RichViewportDocument(n)
-	if rich {
-		source = styled.PlainText()
+	source := input.source
+	if input.code {
+		m.format = prepareCodeViewport(input, old)
+		source = m.format.source
 	}
-	if pending, ok := n.Cache.ViewportMeasure.(viewportMeasure); ok {
-		n.Cache.ViewportMeasure = nil
-		if rich && pending.previous == previous && pending.doc.source == source {
-			return pending.doc, pending.retained
-		}
-	}
-	return buildViewportDocument(source, rich, previous)
+	m.doc, m.retained = buildViewportDocument(source, input.rich || input.code, m.previous)
+	return m
 }
 
 func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *ViewportProjection {
 	old := CachedViewport(st)
-	doc, retained := viewportGeometry(n, old)
+	m := measureViewport(n, old, viewportInputFor(n))
+	n.Cache.ViewportMeasure = nil
 	gutter := 0
 	if Flag(n, "show_line_numbers") {
-		gutter = decimalDigits(len(doc.lines)) + 2
+		gutter = decimalDigits(len(m.doc.lines)) + 2
 	}
 	n.Cache.Scrollbar = Flag(n, "show_scrollbar") && width > 0
 	if !n.Cache.Scrollbar && width >= 2 && Str(n, "show_scrollbar", "") == "auto" {
-		candidate := projectViewport(old, doc, retained, gutter, viewportWrap(n, width-1-gutter))
+		candidate := projectViewport(old, m, gutter, viewportWrap(n, width-1-gutter))
 		if candidate.Len() > height {
 			n.Cache.Scrollbar = true
 			storeViewport(st, candidate)
@@ -161,7 +161,7 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	if n.Cache.Scrollbar {
 		width--
 	}
-	p := projectViewport(old, doc, retained, gutter, viewportWrap(n, width-gutter))
+	p := projectViewport(old, m, gutter, viewportWrap(n, width-gutter))
 	storeViewport(st, p)
 	return p
 }
@@ -189,11 +189,17 @@ func viewportWrap(n *Node, width int) int {
 	return 0
 }
 
-func projectViewport(old *ViewportProjection, doc *viewportDocument, retained, gutter, wrap int) *ViewportProjection {
+func projectViewport(old *ViewportProjection, m viewportMeasure, gutter, wrap int) *ViewportProjection {
+	doc, retained := m.doc, m.retained
 	if old != nil && old.doc == doc && old.Gutter == gutter && old.wrap == wrap {
-		return old
+		if old.format == m.format {
+			return old
+		}
+		p := *old
+		p.format = m.format
+		return &p
 	}
-	p := &ViewportProjection{doc: doc, Gutter: gutter, wrap: wrap}
+	p := &ViewportProjection{doc: doc, Gutter: gutter, wrap: wrap, format: m.format}
 	if wrap == 0 || doc.maxWidth <= wrap {
 		return p
 	}
@@ -266,7 +272,10 @@ func (p *ViewportProjection) RetainAnchor(old *ViewportProjection, offset int) i
 }
 
 func ViewportBody(n *Node, p *ViewportProjection) core.Rect {
-	body := ChildViewport(n)
+	body := ViewportArea(n)
+	if n.Cache.Scrollbar {
+		body.W = max(0, body.W-1)
+	}
 	gutter := min(body.W, p.Gutter)
 	body.X += gutter
 	body.W -= gutter

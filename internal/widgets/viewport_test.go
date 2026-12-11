@@ -47,7 +47,7 @@ func TestRichViewportSharesMeasuredGeometryAndRetainsPrefix(t *testing.T) {
 	initial := makeDocument("x", core.NewStyle().Bold(true))
 	n := Viewport("").SoftWrap(true).Prop("document", initial)
 	s := &state.WidgetState{}
-	if w := MeasureRichViewport(n, s, initial); w != 6 {
+	if w, ok := MeasureStyledViewport(n, s); !ok || w != 6 {
 		t.Fatalf("intrinsic width with tab = %d, want 6", w)
 	}
 	measured := n.Cache.ViewportMeasure.(viewportMeasure).doc
@@ -62,7 +62,7 @@ func TestRichViewportSharesMeasuredGeometryAndRetainsPrefix(t *testing.T) {
 	}
 	updated := makeDocument("x🙂", core.Style{})
 	n.Prop("document", updated)
-	MeasureRichViewport(n, s, updated)
+	MeasureStyledViewport(n, s)
 	next := PrepareViewport(n, s, 4, 2)
 	if next.doc.lines[0].shaped != p.doc.lines[0].shaped || next.doc.lines[1].shaped == nil {
 		t.Fatal("append should retain the prefix and shape the changed tail")

@@ -90,8 +90,11 @@ func (m measurePass) calculateIntrinsic(n *widgets.Node) (float64, float64) {
 		txt = primitive
 	}
 	w, h := 0, 0
-	if doc, ok := widgets.RichViewportDocument(n); ok {
-		w = widgets.MeasureRichViewport(n, m.editors[n.ID], doc)
+	if width, ok := widgets.MeasureStyledViewport(n, m.editors[n.ID]); ok {
+		w = width
+		if language, code := widgets.CodeLanguage(n); code {
+			w = max(w, text.TextWidth(language))
+		}
 	} else if (n.Type == "input" || n.Type == "textarea") && widgets.IsSensitiveNode(n) {
 		w, h = editors.MaskedSize(n, m.editors[n.ID], txt)
 	} else {

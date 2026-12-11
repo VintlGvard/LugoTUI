@@ -66,6 +66,9 @@ func (p *ViewportProjection) CopyText(r core.TextRange) string {
 	if to <= from {
 		return ""
 	}
+	if p.format != nil {
+		return p.doc.source[from:to]
+	}
 	return strings.ReplaceAll(p.doc.source[from:to], "\r\n", "\n")
 }
 

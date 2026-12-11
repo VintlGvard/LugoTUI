@@ -40,7 +40,7 @@ func ApplyScroll(n *widgets.Node, states map[string]*state.WidgetState) {
 }
 
 func applyViewportScroll(n *widgets.Node, st *state.WidgetState) {
-	cr := widgets.ContentRect(n)
+	cr := widgets.ViewportArea(n)
 	old := widgets.CachedViewport(st)
 	p := widgets.PrepareViewport(n, st, cr.W, cr.H)
 	n.Cache.ScrollExtent, n.Cache.ScrollExtentX = p.Len(), p.Width()
@@ -129,7 +129,7 @@ func MoveScroll(st *state.WidgetState, x, y int) bool {
 }
 
 func JumpScrollbar(n *widgets.Node, st *state.WidgetState, x, y int) bool {
-	cr := widgets.ContentRect(n)
+	cr := widgets.ViewportArea(n)
 	if !n.Cache.Scrollbar || cr.W < 1 || x != cr.X+cr.W-1 || y < cr.Y || y >= cr.Y+cr.H || st.ScrollBox == nil {
 		return false
 	}

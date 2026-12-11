@@ -432,6 +432,24 @@ Selection and the clipboard use the same logical graphemes as wrapping, preservi
 
 `Highlight(source, yield)` calls `yield(SyntaxToken{Start, End, Kind})` with ordered, non-overlapping UTF-8 byte ranges `[Start, End)` and stops when `yield` returns false. Unstyled gaps are omitted. Custom Go highlighters implement this same interface and must not retain the callback. `token.Kind.Style(theme)` maps kinds to the existing syntax and diff theme tokens. The built-ins operate on the whole source so multiline literals and comments can cross lines. They do not validate the language grammar or perform semantic analysis.
 
+#### CodeBlock
+
+```go
+tui.CodeBlock("package main\n\nfunc main() {}\n", "go").SetID("source").
+    ShowLineNumbers(true).HighlightLines(3).SoftWrap(true)
+```
+
+```lua
+ui.code_block {
+  id = "source", text = "package main\n\nfunc main() {}\n", language = "go",
+  show_line_numbers = true, highlight_lines = {3}, soft_wrap = true,
+}
+```
+
+CodeBlock is a Viewport with a `language` label (use `""` for plain). The header stays above the scroll area and is hidden when only one content row fits. `highlight_lines` uses one-based hard line numbers; both the highlight and numbering follow soft wraps. Use Viewport navigation (`j`/`k`, arrows, PageUp/Down, Home/End) and horizontal scrolling when wrapping is off. The `text` source can be replaced or bound to a model string, subject to the existing 1 MiB UI text budget. Built-in lexical ranges are cached by source and language; theme and size changes reuse them. An explicit styled `document` takes precedence and can supply an application's custom highlighting instead.
+
+With focus, `c` copies the entire source through the application clipboard; dragging selects a range as in Viewport. Headers, gutters and soft line breaks are never copied. Printable UTF-8, tabs, LF and CRLF are preserved; terminal escapes (including SGR and OSC8), other control bytes and malformed UTF-8 are removed from raw code before lexing, painting and copying.
+
 ### VirtualList
 
 ```go

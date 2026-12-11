@@ -21,11 +21,18 @@ func ParseANSI(input string) (core.StyledDocument, error) {
 	return parser.output.Document(len(input)), nil
 }
 
+func SanitizeSource(input string) core.StyledDocument {
+	parser := ansiParser{plain: true}
+	parser.parse(input)
+	return parser.output.Document(len(input))
+}
+
 type ansiParser struct {
 	output  core.StyledBuilder
 	style   core.Style
 	lastURL string
 	sgr     [8]sgrTransition
+	plain   bool
 }
 
 type sgrTransition struct {
@@ -43,7 +50,7 @@ func (p *ansiParser) selectGraphicRendition(sequence string) {
 
 func (p *ansiParser) parse(input string) {
 	for len(input) > 0 {
-		if size := ansiLiteralLen(input); size > 0 {
+		if size := ansiLiteralLen(input, p.plain); size > 0 {
 			p.output.Append(input[:size], p.style)
 			input = input[size:]
 			continue
@@ -64,12 +71,16 @@ func (p *ansiParser) parse(input string) {
 	}
 }
 
-func ansiLiteralLen(input string) int {
+func ansiLiteralLen(input string, preserveCRLF bool) int {
 	i := 0
 	for i < len(input) {
 		b := input[i]
 		if b >= 0x20 && b < 0x7f || b == '\t' || b == '\n' {
 			i++
+			continue
+		}
+		if preserveCRLF && b == '\r' && i+1 < len(input) && input[i+1] == '\n' {
+			i += 2
 			continue
 		}
 		if b < utf8.RuneSelf {
@@ -121,7 +132,7 @@ func (p *ansiParser) csi(input string) int {
 	for i := 0; i < len(input); {
 		b := input[i]
 		if b >= 0x40 && b <= 0x7e {
-			if b == 'm' && valid && i <= maxANSISequence {
+			if !p.plain && b == 'm' && valid && i <= maxANSISequence {
 				p.selectGraphicRendition(input[:i+1])
 			}
 			return i + 1
@@ -155,7 +166,7 @@ func (p *ansiParser) controlString(input string, osc bool) int {
 			end, size = true, 2
 		}
 		if end {
-			if osc && i <= maxANSISequence {
+			if !p.plain && osc && i <= maxANSISequence {
 				p.oscLink(input[:i], clean)
 			}
 			return i + size

@@ -30,7 +30,7 @@ func handleViewportKey(n *widgets.Node, st *state.WidgetState, e *tcell.EventKey
 		}
 	}
 	x, y := st.ScrollX, st.Scroll
-	page := max(1, widgets.ContentRect(n).H)
+	page := max(1, widgets.ViewportArea(n).H)
 	switch key {
 	case tcell.KeyUp:
 		y--

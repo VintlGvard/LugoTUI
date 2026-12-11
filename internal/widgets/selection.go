@@ -11,6 +11,7 @@ type TextSelectionSource struct {
 	width, height int
 	wrap          bool
 	viewport      bool
+	code          bool
 	lastLine      int
 }
 
@@ -32,6 +33,7 @@ func (c *Context) CaptureTextSelection(n *Node) {
 		source := TextSelectionSource{text: c.selectionText(n), width: cr.W, height: cr.H, wrap: Str(n, "wrap", "") != "none"}
 		if n.Type == "viewport" {
 			source.viewport = true
+			_, source.code = CodeLanguage(n)
 			source.lastLine = strings.Count(source.text, "\n")
 		}
 		c.SelectionSource = source
@@ -67,8 +69,14 @@ func (c *Context) ValidTextSelection(n *Node) bool {
 	}
 	current := c.selectionText(n)
 	if source.viewport {
+		if _, code := CodeLanguage(n); source.code != code {
+			return false
+		}
 		if source.text == current {
 			return true
+		}
+		if source.code {
+			return false
 		}
 		_, end := c.Selection.Normalized()
 		return strings.HasPrefix(current, source.text) && (end.Line < source.lastLine ||

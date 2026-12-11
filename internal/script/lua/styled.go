@@ -9,6 +9,16 @@ import (
 	glua "github.com/yuin/gopher-lua"
 )
 
+func luaCodeBlock(L *glua.LState) int {
+	t := L.CheckTable(1)
+	if t.RawGetString("language") == glua.LNil {
+		t.RawSetString("language", glua.LString(""))
+	}
+	t.RawSetString("type", glua.LString("viewport"))
+	L.Push(t)
+	return 1
+}
+
 func luaParseANSI(L *glua.LState) int {
 	doc, err := text.ParseANSI(L.CheckString(1))
 	return pushStyledDocument(L, doc, err)

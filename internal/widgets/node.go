@@ -938,12 +938,20 @@ func (n *Node) Items(items ...string) *Node {
 	return n.Prop("items", arr)
 }
 
-func (n *Node) Selected(idx int) *Node               { return n.Prop("selected", idx) }
-func (n *Node) Running(v bool) *Node                 { return n.Prop("running", v) }
-func (n *Node) Percent(p float64) *Node              { return n.Prop("percent", p) }
-func (n *Node) ShowPercentage(v bool) *Node          { return n.Prop("show_percentage", v) }
-func (n *Node) ShowHeader(v bool) *Node              { return n.Prop("show_header", v) }
-func (n *Node) ShowLineNumbers(v bool) *Node         { return n.Prop("show_line_numbers", v) }
+func (n *Node) Selected(idx int) *Node       { return n.Prop("selected", idx) }
+func (n *Node) Running(v bool) *Node         { return n.Prop("running", v) }
+func (n *Node) Percent(p float64) *Node      { return n.Prop("percent", p) }
+func (n *Node) ShowPercentage(v bool) *Node  { return n.Prop("show_percentage", v) }
+func (n *Node) ShowHeader(v bool) *Node      { return n.Prop("show_header", v) }
+func (n *Node) ShowLineNumbers(v bool) *Node { return n.Prop("show_line_numbers", v) }
+
+func (n *Node) HighlightLines(lines ...int) *Node {
+	values := make([]any, len(lines))
+	for i, line := range lines {
+		values[i] = line
+	}
+	return n.Prop("highlight_lines", values)
+}
 func (n *Node) Selectable(v bool) *Node              { return n.Prop("selectable", v) }
 func (n *Node) CopyOnSelect(v bool) *Node            { return n.Prop("copy_on_select", v) }
 func (n *Node) SoftWrap(v bool) *Node                { return n.Prop("soft_wrap", v) }

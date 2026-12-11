@@ -209,6 +209,7 @@ var (
 	NewStyle                      = tui.NewStyle
 	NewStyledDocument             = tui.NewStyledDocument
 	RichView                      = tui.RichView
+	CodeBlock                     = tui.CodeBlock
 	WrapStyledLines               = tui.WrapStyledLines
 	ParseANSI                     = tui.ParseANSI
 	NewSyntaxHighlighter          = tui.NewSyntaxHighlighter
