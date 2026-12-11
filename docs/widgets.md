@@ -426,6 +426,46 @@ RichView is a Viewport with a `document` property. The document takes precedence
 
 Selection and the clipboard use the same logical graphemes as wrapping, preserving tabs and hard newlines without escape codes, link targets, or line numbers. Links come only from sanitized document spans. They are display metadata, never an application action; if the terminal does not support OSC8, the label and other styling remain visible without a link.
 
+#### Markdown
+
+`tui.ParseMarkdown(source, tui.MarkdownOptions{Width: 60, Theme: theme})` and `ui.parse_markdown(source, 60)` return styled documents for `RichView` / `ui.viewport`. The width is optional and fits tables to the available content columns when possible; the viewport handles ordinary soft wrapping. In Go, pass the desired theme to color fenced code. Lua uses the default syntax palette.
+
+The renderer supports CommonMark and GFM tables, task lists, strikethrough, and autolinks. Fences share CodeBlock's syntax highlighter and control-sequence filtering. Raw HTML is not rendered; images become `[image: alt text]` and are never fetched. Links use the same HTTP(S)-only policy as `ParseANSI`. Input and styled output are limited to 1 MiB, nesting to 32 levels, and tables to 32 columns and 1,024 body rows.
+
+To stream a document in Go, keep a zero-value `tui.MarkdownStream` on the runtime owner. In an action:
+
+```go
+if err := stream.Append(chunk); err != nil {
+    return err
+}
+doc, err := stream.Document(tui.MarkdownOptions{Width: contentWidth, Theme: rt.Theme()})
+if err != nil {
+    return err
+}
+return rt.Patch("markdown", map[string]any{"document": doc})
+```
+
+In Lua, a host can send `chunk` events with `text` and a `finish` event when the response ends:
+
+```lua
+local stream = ui.markdown_stream()
+local function publish()
+    ui.patch("markdown", {document=stream:document()})
+end
+return {
+    view=ui.viewport{id="markdown", document=stream:document(),
+                    soft_wrap=true, sticky_bottom=true},
+    actions={
+        chunk=function(event) stream:append(event.text); publish() end,
+        finish=function() stream:finalize(); publish() end,
+    },
+}
+```
+
+`Source()` / `:source()` returns all accepted source bytes, including any tail not yet visible. `Finalize()` / `:finalize()` flushes that tail, is idempotent and produces the same styled content as a one-shot parse with the same options. `SetText(full)` / `:set_text(full)` replaces the source and reopens the stream. Treat the stream as mutable and use it serially; published documents remain immutable. Failed Lua actions roll back stream mutations together with widget patches.
+
+Confirmed independent fragments stay cached. Late link definitions can restyle earlier fragments; a large unfinished fragment (over 2 KiB) refreshes in batches rather than on every append. Pass the new width to `Document` / `:document(width)` if tables must reflow after resize, and republish the returned snapshot. Sticky bottom and selection follow the RichView rules; clipboard copy returns displayed plain text, not Markdown source. For a Go `VirtualList` of text previews, `BlockCount()` and zero-based `Block(index, options...)` expose fragments, including the active tail. `MarkdownBlock.ID` is the starting source byte offset within that source generation; `Stable` means the fragment's boundaries are confirmed, not that its link styles can never change.
+
 #### Syntax highlighting
 
 `NewSyntaxHighlighter(language)` returns a lightweight `SyntaxHighlighter` for Go, Lua, JSON, YAML, Bash, Python, JavaScript, TypeScript, SQL, or unified diff. Names are case-insensitive and common short aliases such as `yml`, `py`, `js`, and `ts` work. An unknown name produces no tokens.
