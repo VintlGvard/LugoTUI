@@ -81,6 +81,7 @@ type ViewportProjection struct {
 	wrap   int
 	Gutter int
 	format *viewportFormat
+	diff   *viewportDiff
 }
 
 type ViewportRow struct {
@@ -116,7 +117,7 @@ func MeasureStyledViewport(n *Node, st *state.WidgetState) (int, bool) {
 		return 0, false
 	}
 	input := viewportInputFor(n)
-	if !input.rich && !input.code {
+	if !input.rich && !input.code && !input.diff {
 		return 0, false
 	}
 	measured := measureViewport(n, CachedViewport(st), input)
@@ -133,11 +134,11 @@ func measureViewport(n *Node, old *ViewportProjection, input viewportInput) view
 		return pending
 	}
 	source := input.source
-	if input.code {
-		m.format = prepareCodeViewport(input, old)
+	if input.code || input.diff {
+		m.format = prepareFormattedViewport(input, old)
 		source = m.format.source
 	}
-	m.doc, m.retained = buildViewportDocument(source, input.rich || input.code, m.previous)
+	m.doc, m.retained = buildViewportDocument(source, input.rich || input.code || input.diff, m.previous)
 	return m
 }
 
@@ -151,7 +152,7 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	}
 	n.Cache.Scrollbar = Flag(n, "show_scrollbar") && width > 0
 	if !n.Cache.Scrollbar && width >= 2 && Str(n, "show_scrollbar", "") == "auto" {
-		candidate := projectViewport(old, m, gutter, viewportWrap(n, width-1-gutter))
+		candidate := projectViewportFor(n, old, m, gutter, width-1)
 		if candidate.Len() > height {
 			n.Cache.Scrollbar = true
 			storeViewport(st, candidate)
@@ -161,9 +162,16 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	if n.Cache.Scrollbar {
 		width--
 	}
-	p := projectViewport(old, m, gutter, viewportWrap(n, width-gutter))
+	p := projectViewportFor(n, old, m, gutter, width)
 	storeViewport(st, p)
 	return p
+}
+
+func projectViewportFor(n *Node, old *ViewportProjection, m viewportMeasure, gutter, width int) *ViewportProjection {
+	if m.input.diff {
+		return projectDiffViewport(n, old, m, width)
+	}
+	return projectViewport(old, m, gutter, viewportWrap(n, width-gutter))
 }
 
 func storeViewport(st *state.WidgetState, p *ViewportProjection) {
@@ -191,7 +199,7 @@ func viewportWrap(n *Node, width int) int {
 
 func projectViewport(old *ViewportProjection, m viewportMeasure, gutter, wrap int) *ViewportProjection {
 	doc, retained := m.doc, m.retained
-	if old != nil && old.doc == doc && old.Gutter == gutter && old.wrap == wrap {
+	if old != nil && old.diff == nil && old.doc == doc && old.Gutter == gutter && old.wrap == wrap {
 		if old.format == m.format {
 			return old
 		}
@@ -218,24 +226,32 @@ func projectViewport(old *ViewportProjection, m viewportMeasure, gutter, wrap in
 	}
 	var scratch []text.EditorRow
 	for i := retained; i < len(doc.lines); i++ {
-		line := doc.lines[i]
-		if line.width() <= wrap {
-			p.rows = append(p.rows, ViewportRow{i, text.EditorRow{End: line.count()}})
-		} else if line.shaped == nil {
-			for start := 0; start < line.count(); start += wrap {
-				p.rows = append(p.rows, ViewportRow{i, text.EditorRow{Start: start, End: min(line.count(), start+wrap)}})
-			}
-		} else {
-			scratch = line.shaped.Wrap(scratch[:0], wrap)
-			for _, span := range scratch {
-				p.rows = append(p.rows, ViewportRow{i, span})
-			}
-		}
+		p.rows = appendViewportRows(p.rows, doc.lines[i], i, wrap, &scratch)
 	}
 	return p
 }
 
+func appendViewportRows(rows []ViewportRow, line viewportHardLine, i, wrap int, scratch *[]text.EditorRow) []ViewportRow {
+	if wrap == 0 || line.width() <= wrap {
+		return append(rows, ViewportRow{i, text.EditorRow{End: line.count()}})
+	}
+	if line.shaped == nil {
+		for start := 0; start < line.count(); start += wrap {
+			rows = append(rows, ViewportRow{i, text.EditorRow{Start: start, End: min(line.count(), start+wrap)}})
+		}
+		return rows
+	}
+	*scratch = line.shaped.Wrap((*scratch)[:0], wrap)
+	for _, span := range *scratch {
+		rows = append(rows, ViewportRow{i, span})
+	}
+	return rows
+}
+
 func (p *ViewportProjection) Len() int {
+	if p.diff != nil {
+		return len(p.diff.rows)
+	}
 	if p.rows == nil {
 		return len(p.doc.lines)
 	}
@@ -243,6 +259,9 @@ func (p *ViewportProjection) Len() int {
 }
 
 func (p *ViewportProjection) Width() int {
+	if p.diff != nil {
+		return p.diff.extentX
+	}
 	if p.wrap > 0 {
 		return 0
 	}
@@ -250,6 +269,13 @@ func (p *ViewportProjection) Width() int {
 }
 
 func (p *ViewportProjection) Row(i int) ViewportRow {
+	if p.diff != nil {
+		row := p.diff.rows[i]
+		if row.left.line < 0 {
+			return row.right.row()
+		}
+		return row.left.row()
+	}
 	if p.rows == nil {
 		return ViewportRow{i, text.EditorRow{End: p.doc.lines[i].count()}}
 	}
@@ -262,6 +288,9 @@ func (p *ViewportProjection) RetainAnchor(old *ViewportProjection, offset int) i
 		return offset
 	}
 	anchor := old.Row(max(0, offset))
+	if p.diff != nil {
+		return p.diffRowAt(anchor.Line)
+	}
 	if p.rows == nil {
 		return anchor.Line
 	}

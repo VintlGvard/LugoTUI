@@ -24,3 +24,7 @@ func ParseANSI(input string) (StyledDocument, error) { return text.ParseANSI(inp
 func RichView(document StyledDocument) *Node { return Viewport("").Prop("document", document) }
 
 func CodeBlock(source, language string) *Node { return Viewport(source).Prop("language", language) }
+
+func DiffView(source string) *Node {
+	return Viewport(source).DiffMode("auto").ShowLineNumbers(true).SoftWrap(true)
+}

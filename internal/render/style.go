@@ -18,7 +18,7 @@ func ThemeStyleWithCapabilities(theme core.Theme, n *widgets.Node, focused bool,
 	if n != nil {
 		style = core.StyleFromProps(n.Props)
 		_, rich := widgets.RichViewportDocument(n)
-		if _, code := widgets.CodeLanguage(n); rich || code {
+		if rich || widgets.IsFormattedViewport(n) {
 			style = style.ResetURL()
 		}
 	}

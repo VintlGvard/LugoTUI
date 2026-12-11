@@ -123,6 +123,7 @@ func ScrollTarget(n *Node) bool {
 }
 
 func (n *Node) StickyBottom(v bool) *Node  { return n.Prop("sticky_bottom", v) }
+func (n *Node) DiffMode(mode string) *Node { return n.Prop("diff_mode", mode) }
 func (n *Node) ShowScrollbar(v bool) *Node { return n.Prop("show_scrollbar", v) }
 func (n *Node) ScrollX(x int) *Node        { return n.Prop("scroll_x", x) }
 func (n *Node) OverflowX(v bool) *Node     { return n.Prop("overflow_x", v) }

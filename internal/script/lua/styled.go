@@ -19,6 +19,21 @@ func luaCodeBlock(L *glua.LState) int {
 	return 1
 }
 
+func luaDiffView(L *glua.LState) int {
+	t := L.CheckTable(1)
+	if t.RawGetString("diff_mode") == glua.LNil {
+		t.RawSetString("diff_mode", glua.LString("auto"))
+	}
+	for _, key := range [...]string{"show_line_numbers", "soft_wrap"} {
+		if t.RawGetString(key) == glua.LNil {
+			t.RawSetString(key, glua.LBool(true))
+		}
+	}
+	t.RawSetString("type", glua.LString("viewport"))
+	L.Push(t)
+	return 1
+}
+
 func luaParseANSI(L *glua.LState) int {
 	doc, err := text.ParseANSI(L.CheckString(1))
 	return pushStyledDocument(L, doc, err)

@@ -7,13 +7,14 @@ import (
 
 type viewportInput struct {
 	source, language string
-	rich, code       bool
+	rich, code, diff bool
 }
 
 type viewportFormat struct {
 	input  viewportInput
 	source string
 	tokens text.SyntaxRanges
+	diff   *text.DiffDocument
 }
 
 func viewportInputFor(n *Node) viewportInput {
@@ -21,14 +22,17 @@ func viewportInputFor(n *Node) viewportInput {
 	if n.Cache.LayoutBound {
 		input.source = n.Cache.LayoutText
 	}
-	input.language, input.code = CodeLanguage(n)
+	_, input.diff = DiffViewportMode(n)
+	if !input.diff {
+		input.language, input.code = CodeLanguage(n)
+	}
 	if styled, rich := RichViewportDocument(n); rich {
 		input.source, input.rich = styled.PlainText(), true
 	}
 	return input
 }
 
-func prepareCodeViewport(input viewportInput, old *ViewportProjection) *viewportFormat {
+func prepareFormattedViewport(input viewportInput, old *ViewportProjection) *viewportFormat {
 	if old != nil && old.format != nil && old.format.input == input {
 		return old.format
 	}
@@ -39,13 +43,21 @@ func prepareCodeViewport(input viewportInput, old *ViewportProjection) *viewport
 		} else {
 			formatted.source = text.SanitizeSource(input.source).PlainText()
 		}
-		formatted.tokens = text.CompileSyntax(formatted.source, input.language)
+		if input.code {
+			formatted.tokens = text.CompileSyntax(formatted.source, input.language)
+		}
+	}
+	if input.diff {
+		formatted.diff = text.ParseDiff(formatted.source)
 	}
 	return formatted
 }
 
 func CodeLanguage(n *Node) (string, bool) {
 	if n.Type != "viewport" {
+		return "", false
+	}
+	if _, diff := n.Props["diff_mode"].(string); diff {
 		return "", false
 	}
 	language, ok := n.Props["language"].(string)

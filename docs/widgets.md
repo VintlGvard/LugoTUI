@@ -450,6 +450,20 @@ CodeBlock is a Viewport with a `language` label (use `""` for plain). The header
 
 With focus, `c` copies the entire source through the application clipboard; dragging selects a range as in Viewport. Headers, gutters and soft line breaks are never copied. Printable UTF-8, tabs, LF and CRLF are preserved; terminal escapes (including SGR and OSC8), other control bytes and malformed UTF-8 are removed from raw code before lexing, painting and copying.
 
+#### DiffView
+
+```go
+tui.DiffView(unifiedPatch).SetID("diff").DiffMode("auto").ShowScrollbar(true)
+```
+
+```lua
+return {view=ui.diff_view{id="diff", text=patch, diff_mode="auto", show_scrollbar=true}}
+```
+
+DiffView takes unified diff **text**, not paths or commands. It defaults to soft wrap and old/new line numbers. `unified` always uses one pane. `auto` uses two panes from 72 usable columns; `side_by_side` requests them from 24 columns, provided both gutters leave space for content. Use `SoftWrap(false)` / `soft_wrap=false` to pan the panes together instead of wrapping. File and hunk headers and the missing-newline marker span the full width. Unrecognized lines remain visible as plain text; binary patches show their marker rather than encoded payload.
+
+The current terminal theme supplies diff colors. The `c` key copies the full sanitized unified source, including any lines hidden from the display. Drag selection addresses that same source, also in two-pane mode: its endpoints bound a unified range, not a rectangle. Numbers, split separators and soft wraps are display-only. The same 1 MiB text budget and control-sequence filtering as CodeBlock apply.
+
 ### VirtualList
 
 ```go

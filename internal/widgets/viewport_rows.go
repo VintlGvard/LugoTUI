@@ -51,7 +51,18 @@ func (p *ViewportProjection) PositionAt(body core.Rect, st *state.WidgetState, x
 		last := p.Row(p.Len() - 1)
 		return core.TextPos{Line: last.Line, Col: last.Span.End}
 	}
-	row := p.Row(max(0, index))
+	row, right, split := p.DiffRow(max(0, index))
+	if split {
+		leftPane, rightPane := p.DiffPanes(body)
+		pane := leftPane
+		if right.Line >= 0 && (row.Line < 0 || x >= rightPane.X) {
+			row, pane = right, rightPane
+		}
+		numbers := min(pane.W, p.diff.layout.numberWidth)
+		pane.X += numbers
+		pane.W -= numbers
+		body = pane
+	}
 	column := max(0, min(body.W, x-body.X)) + st.ScrollX
 	line := p.doc.lines[row.Line]
 	if line.shaped != nil {

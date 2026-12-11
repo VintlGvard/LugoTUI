@@ -130,7 +130,7 @@ var componentSchemaList = []ComponentSchema{
 	{Type: "toast_host", Category: "container", Props: []string{"width", "height", "right", "bottom", "gap"}},
 	{Type: "tooltip", Category: "primitive", RequiresID: true, Props: []string{"text", "anchor", "delay", "ttl", "wrap"}},
 	{Type: "tree", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change", "on_expand"}, Props: []string{"items", "source", "selected", "branch_indent", "open_char", "close_char", "show_icons", "filterable", "query", "empty_text", "spatial_nav", "on_select", "on_change", "on_expand"}},
-	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "document", "language", "soft_wrap", "show_line_numbers", "highlights", "highlight_lines", "sticky_bottom", "show_scrollbar", "scroll_x", "selectable", "copy_on_select", "spatial_nav", "on_change"}},
+	{Type: "viewport", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_change"}, Props: []string{"text", "bind", "document", "language", "diff_mode", "soft_wrap", "show_line_numbers", "highlights", "highlight_lines", "sticky_bottom", "show_scrollbar", "scroll_x", "selectable", "copy_on_select", "spatial_nav", "on_change"}},
 	{Type: "virtual_list", Category: "collection", Focusable: true, RequiresID: true, Events: []string{"on_select", "on_change"}, Props: []string{"count", "items", "source", "render_item", "item_height", "estimate_height", "overscan", "item_version", "selected", "sticky_bottom", "show_scrollbar", "empty_text", "on_select", "on_change"}},
 }
 
@@ -341,6 +341,11 @@ func ValidateProp(nodeID, k string, v any, total *int) error {
 		}
 		if total != nil {
 			*total += len(language)
+		}
+	case "diff_mode":
+		mode, ok := v.(string)
+		if !ok || mode != "auto" && mode != "unified" && mode != "side_by_side" {
+			return errors.New("diff_mode must be auto, unified, or side_by_side")
 		}
 	case "highlight_lines":
 		if err := validateHighlightLines(v); err != nil {

@@ -24,14 +24,12 @@ func diffLineSyntax(line string, inHunk bool) SyntaxKind {
 }
 
 func highlightDiff(source string, yield func(SyntaxToken) bool) {
-	start, inHunk := 0, false
+	start := 0
+	var scanner diffScanner
 	for line := range strings.SplitSeq(source, "\n") {
-		kind := diffLineSyntax(line, inHunk)
-		if kind == SyntaxDiffHeader || kind == SyntaxDiffHunk {
-			inHunk = kind == SyntaxDiffHunk
-		}
+		row, _ := scanner.scan(strings.TrimSuffix(line, "\r"))
 		end := start + len(line)
-		if kind != SyntaxPlain && !yield(SyntaxToken{Start: start, End: end, Kind: kind}) {
+		if row.Kind != SyntaxPlain && !yield(SyntaxToken{Start: start, End: end, Kind: row.Kind}) {
 			return
 		}
 		start = end + 1

@@ -113,6 +113,7 @@ func RegisterBindings(L *glua.LState, host Host) {
 	L.SetField(ui, "styled_document", L.NewFunction(luaStyledDocument))
 	L.SetField(ui, "parse_ansi", L.NewFunction(luaParseANSI))
 	L.SetField(ui, "code_block", L.NewFunction(luaCodeBlock))
+	L.SetField(ui, "diff_view", L.NewFunction(luaDiffView))
 	viewportSize := func() (int, int) {
 		if host.ViewportSize == nil {
 			return 0, 0
