@@ -380,6 +380,8 @@ The nearest form owns its buttons and visible, enabled bound fields. Nested form
 
 For asynchronous validation call `rt.BeginFormValidation("profile")` and carry the returned ticket through an existing task or staged effect. On the runtime owner, call `rt.ApplyFormValidation("profile", ticket, map[string]string{"name": "Already used"})`. The Lua action equivalents are `ui.begin_form_validation("profile")` and `ui.apply_form_validation("profile", ticket, {name="Already used"})`. A ticket is single-use, starts from the current committed revision (the action's resulting revision when issued in an action), and is superseded by a newer request. A different revision, form snapshot or cancelled request returns `false` without changing UI state. This is conservative: an unrelated commit also makes a ticket stale, so issue a new request if needed. An empty map clears the report; a validation result never auto-submits the form.
 
+The [workbench example](../examples/workbench/app.lua) combines a multiline composer, command palette and profile form. Run `go run ./cmd/lugotui --app examples/workbench/app.lua`. Use F2 to open the palette, search for `Edit profile` or `F3`, then press Enter. Saving an empty profile focuses the name field; enter a name and choose Save to return to the composer.
+
 ### Collections
 - **`ui.table`:** Data table with [flexible columns, sorting and multiple selection](#table).
 - **`ui.tree`:** Hierarchical tree with [lazy expansion, filtering and custom icons](#tree).
