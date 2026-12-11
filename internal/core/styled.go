@@ -25,6 +25,8 @@ type styledData struct {
 	runs     []styledRun
 	styles   []Style
 	byteSize int
+	lines    int
+	tree     *styledTree
 }
 
 type styledRun struct {
@@ -53,6 +55,9 @@ func (d StyledDocument) PlainText() string {
 	if d.data == nil {
 		return ""
 	}
+	if tree := d.data.tree; tree != nil {
+		return tree.plainText()
+	}
 	return d.data.text
 }
 
@@ -63,9 +68,14 @@ func (d StyledDocument) ByteSize() int {
 	return d.data.byteSize
 }
 
-func (d StyledDocument) HasStyles() bool { return d.data != nil && len(d.data.runs) != 0 }
+func (d StyledDocument) HasStyles() bool {
+	return d.data != nil && (len(d.data.runs) != 0 || d.data.tree != nil && d.data.tree.styled)
+}
 
 func (d StyledDocument) SpanAt(offset int) (Style, int) {
+	if d.data != nil && d.data.tree != nil {
+		return d.data.tree.spanAt(offset)
+	}
 	if !d.HasStyles() {
 		return Style{}, len(d.PlainText())
 	}
@@ -204,7 +214,7 @@ func (b *StyledBuilder) Document(inputBytes int) StyledDocument {
 	if byteSize == 0 {
 		byteSize = len(plain) + b.styleBytes
 	}
-	doc := StyledDocument{&styledData{text: plain, runs: b.runs, styles: b.styles, byteSize: byteSize}}
+	doc := StyledDocument{&styledData{text: plain, runs: b.runs, styles: b.styles, byteSize: byteSize, lines: strings.Count(plain, "\n") + 1}}
 	*b = StyledBuilder{}
 	return doc
 }

@@ -26,16 +26,26 @@ func (r markdownRenderer) blocks(parent ast.Node, prefix string, depth int) {
 		case *ast.HTMLBlock, *ast.LinkReferenceDefinition:
 			continue
 		}
+		var out markdownOutput
+		block := r
+		block.out = &out
+		block.block(node, prefix, depth)
+		if out.size == 0 {
+			continue
+		}
 		if !first {
 			r.out.append("\n"+prefix+"\n", core.Style{})
 		}
 		r.out.append(prefix, core.Style{})
-		r.block(node, prefix, depth)
+		r.out.appendDocument(out.document(0))
 		first = false
 	}
 }
 
 func (r markdownRenderer) block(node ast.Node, prefix string, depth int) {
+	if depth > markdownMaxDepth {
+		panic(ErrMarkdownLimit)
+	}
 	switch n := node.(type) {
 	case *ast.Heading:
 		r.inlines(n, core.NewStyle().Bold(true).Underline(n.Level <= 2), prefix, 0)

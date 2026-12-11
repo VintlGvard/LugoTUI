@@ -8,6 +8,7 @@ import (
 type viewportInput struct {
 	source, language string
 	rich, code, diff bool
+	blocks           core.StyledDocument
 }
 
 type viewportFormat struct {
@@ -27,7 +28,12 @@ func viewportInputFor(n *Node) viewportInput {
 		input.language, input.code = CodeLanguage(n)
 	}
 	if styled, rich := RichViewportDocument(n); rich {
-		input.source, input.rich = styled.PlainText(), true
+		input.rich = true
+		if _, _, joined := styled.SplitBlocks(); joined && !input.code && !input.diff {
+			input.blocks = styled
+		} else {
+			input.source = styled.PlainText()
+		}
 	}
 	return input
 }
@@ -99,8 +105,11 @@ func (p *ViewportProjection) SyntaxAt(offset int) (text.SyntaxKind, int) {
 	return p.format.tokens.At(offset, len(p.doc.source))
 }
 
-func (p *ViewportProjection) ExpandsTabs() bool { return p.doc.expandTabs }
+func (p *ViewportProjection) ExpandsTabs() bool { return p.blocks != nil || p.doc.expandTabs }
 
 func (p *ViewportProjection) CopySource(current string) (string, bool) {
+	if p.doc == nil {
+		return "", false
+	}
 	return p.doc.source, p.format != nil && p.format.input.source == current
 }

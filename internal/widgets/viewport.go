@@ -76,12 +76,13 @@ func buildViewportDocument(source string, expandTabs bool, old *viewportDocument
 }
 
 type ViewportProjection struct {
-	doc    *viewportDocument
-	rows   []ViewportRow
-	wrap   int
-	Gutter int
-	format *viewportFormat
-	diff   *viewportDiff
+	doc             *viewportDocument
+	rows            []ViewportRow
+	wrap            int
+	Gutter          int
+	format          *viewportFormat
+	diff            *viewportDiff
+	blocks, metrics *viewportBlocks
 }
 
 type ViewportRow struct {
@@ -106,10 +107,11 @@ func RichViewportDocument(n *Node) (core.StyledDocument, bool) {
 }
 
 type viewportMeasure struct {
-	doc, previous *viewportDocument
-	retained      int
-	input         viewportInput
-	format        *viewportFormat
+	doc, previous          *viewportDocument
+	retained               int
+	input                  viewportInput
+	format                 *viewportFormat
+	blocks, previousBlocks *viewportBlocks
 }
 
 func MeasureStyledViewport(n *Node, st *state.WidgetState) (int, bool) {
@@ -122,6 +124,9 @@ func MeasureStyledViewport(n *Node, st *state.WidgetState) (int, bool) {
 	}
 	measured := measureViewport(n, CachedViewport(st), input)
 	n.Cache.ViewportMeasure = measured
+	if measured.blocks != nil {
+		return measured.blocks.maxWidth, true
+	}
 	return measured.doc.maxWidth, true
 }
 
@@ -129,9 +134,15 @@ func measureViewport(n *Node, old *ViewportProjection, input viewportInput) view
 	m := viewportMeasure{input: input}
 	if old != nil {
 		m.previous = old.doc
+		m.previousBlocks = old.metrics
 	}
-	if pending, ok := n.Cache.ViewportMeasure.(viewportMeasure); ok && pending.previous == m.previous && pending.input == input {
+	if pending, ok := n.Cache.ViewportMeasure.(viewportMeasure); ok && pending.previous == m.previous &&
+		pending.previousBlocks == m.previousBlocks && pending.input == input {
 		return pending
+	}
+	if input.blocks.TextLen() != 0 {
+		m.blocks = buildViewportBlocks(input.blocks, 0, m.previousBlocks, nil)
+		return m
 	}
 	source := input.source
 	if input.code || input.diff {
@@ -149,7 +160,13 @@ func PrepareViewport(n *Node, st *state.WidgetState, width, height int) *Viewpor
 	syncDiffViewState(n, st, old, m.input)
 	gutter := 0
 	if Flag(n, "show_line_numbers") {
-		gutter = decimalDigits(len(m.doc.lines)) + 2
+		lines := 0
+		if m.blocks != nil {
+			lines = m.blocks.lines
+		} else {
+			lines = len(m.doc.lines)
+		}
+		gutter = decimalDigits(lines) + 2
 	}
 	n.Cache.Scrollbar = Flag(n, "show_scrollbar") && width > 0
 	if !n.Cache.Scrollbar && width >= 2 && Str(n, "show_scrollbar", "") == "auto" {
@@ -172,7 +189,26 @@ func projectViewportFor(n *Node, st *state.WidgetState, old *ViewportProjection,
 	if m.input.diff {
 		return projectDiffViewport(n, st, old, m, width)
 	}
-	return projectViewport(old, m, gutter, viewportWrap(n, width-gutter))
+	wrap := viewportWrap(n, width-gutter)
+	if m.blocks != nil {
+		return projectBlockViewport(old, m.blocks, gutter, wrap)
+	}
+	return projectViewport(old, m, gutter, wrap)
+}
+
+func projectBlockViewport(old *ViewportProjection, metrics *viewportBlocks, gutter, wrap int) *ViewportProjection {
+	var previous *viewportBlocks
+	if old != nil {
+		if old.metrics == metrics && old.Gutter == gutter && old.wrap == wrap {
+			return old
+		}
+		previous = old.blocks
+	}
+	rows := metrics
+	if wrap != 0 && wrap < metrics.maxWidth {
+		rows = buildViewportBlocks(metrics.doc, wrap, previous, metrics)
+	}
+	return &ViewportProjection{blocks: rows, metrics: metrics, Gutter: gutter, wrap: wrap}
 }
 
 func storeViewport(st *state.WidgetState, p *ViewportProjection) {
@@ -250,6 +286,9 @@ func appendViewportRows(rows []ViewportRow, line viewportHardLine, i, wrap int, 
 }
 
 func (p *ViewportProjection) Len() int {
+	if p.blocks != nil {
+		return p.blocks.rows
+	}
 	if p.diff != nil {
 		return len(p.diff.rows)
 	}
@@ -266,10 +305,16 @@ func (p *ViewportProjection) Width() int {
 	if p.wrap > 0 {
 		return 0
 	}
+	if p.blocks != nil {
+		return p.blocks.maxWidth
+	}
 	return p.doc.maxWidth
 }
 
 func (p *ViewportProjection) Row(i int) ViewportRow {
+	if p.blocks != nil {
+		return p.blocks.row(i)
+	}
 	if p.diff != nil {
 		row := p.diff.rows[i]
 		if row.left.line < 0 {
@@ -284,11 +329,16 @@ func (p *ViewportProjection) Row(i int) ViewportRow {
 }
 
 func (p *ViewportProjection) RetainAnchor(old *ViewportProjection, offset int) int {
-	if old == nil || p == old || offset >= old.Len() ||
-		(p.doc != old.doc && !strings.HasPrefix(p.doc.source, old.doc.source)) {
+	if old == nil || p == old || offset >= old.Len() {
 		return offset
 	}
 	anchor := old.Row(max(0, offset))
+	if p.blocks != nil {
+		return p.blocks.anchor(anchor)
+	}
+	if old.blocks != nil || p.doc != old.doc && !strings.HasPrefix(p.doc.source, old.doc.source) {
+		return offset
+	}
 	if p.diff != nil {
 		return p.diffAnchor(anchor)
 	}

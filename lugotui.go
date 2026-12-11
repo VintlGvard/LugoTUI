@@ -70,6 +70,8 @@ type (
 	StyledLine                = tui.StyledLine
 	StyledDocument            = tui.StyledDocument
 	MarkdownOptions           = tui.MarkdownOptions
+	MarkdownStream            = tui.MarkdownStream
+	MarkdownBlock             = tui.MarkdownBlock
 	SyntaxHighlighter         = tui.SyntaxHighlighter
 	SyntaxToken               = tui.SyntaxToken
 	SyntaxKind                = tui.SyntaxKind

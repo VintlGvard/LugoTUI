@@ -8,28 +8,28 @@ import (
 )
 
 func (p *ViewportProjection) ASCII(row ViewportRow) (string, bool) {
-	line := p.doc.lines[row.Line]
+	line := p.line(row.Line)
 	if line.shaped != nil {
 		return "", false
 	}
-	return p.doc.source[line.start+row.Span.Start : line.start+row.Span.End], true
+	return p.slice(line.start+row.Span.Start, line.start+row.Span.End), true
 }
 
 func (p *ViewportProjection) Glyph(row ViewportRow, i int) (glyph string, width, offset int) {
-	line := p.doc.lines[row.Line]
+	line := p.line(row.Line)
 	if line.shaped != nil {
 		from, to := line.shaped.Offset(i), line.shaped.Offset(i+1)
-		return p.doc.source[line.start+from : line.start+to], line.shaped.Column(i, i+1), line.start + from
+		return p.slice(line.start+from, line.start+to), line.shaped.Column(i, i+1), line.start + from
 	}
-	return p.doc.source[line.start+i : line.start+i+1], 1, line.start + i
+	return p.slice(line.start+i, line.start+i+1), 1, line.start + i
 }
 
 func (p *ViewportProjection) GlyphIndex(row ViewportRow, i int) int {
-	return p.doc.lines[row.Line].first + i
+	return p.line(row.Line).first + i
 }
 
 func (p *ViewportProjection) Column(row ViewportRow, i int) int {
-	line := p.doc.lines[row.Line]
+	line := p.line(row.Line)
 	if line.shaped != nil {
 		return line.shaped.Column(row.Span.Start, i)
 	}
@@ -37,7 +37,7 @@ func (p *ViewportProjection) Column(row ViewportRow, i int) int {
 }
 
 func (p *ViewportProjection) VisibleColumns(row ViewportRow, left, right int) (int, int) {
-	line := p.doc.lines[row.Line]
+	line := p.line(row.Line)
 	if line.shaped != nil {
 		return line.shaped.VisibleColumns(row.Span, left, right)
 	}
@@ -64,7 +64,7 @@ func (p *ViewportProjection) PositionAt(body core.Rect, st *state.WidgetState, x
 		body = pane
 	}
 	column := max(0, min(body.W, x-body.X)) + st.ScrollX
-	line := p.doc.lines[row.Line]
+	line := p.line(row.Line)
 	if line.shaped != nil {
 		return core.TextPos{Line: row.Line, Col: line.shaped.ClusterAt(row.Span, column)}
 	}
@@ -78,16 +78,36 @@ func (p *ViewportProjection) CopyText(r core.TextRange) string {
 		return ""
 	}
 	if p.format != nil {
-		return p.doc.source[from:to]
+		return p.slice(from, to)
 	}
-	return strings.ReplaceAll(p.doc.source[from:to], "\r\n", "\n")
+	return strings.ReplaceAll(p.slice(from, to), "\r\n", "\n")
 }
 
 func (p *ViewportProjection) byteOffset(pos core.TextPos) int {
-	line := p.doc.lines[min(len(p.doc.lines)-1, max(0, pos.Line))]
+	count := 0
+	if p.blocks != nil {
+		count = p.blocks.lines
+	} else {
+		count = len(p.doc.lines)
+	}
+	line := p.line(min(count-1, max(0, pos.Line)))
 	col := min(line.count(), max(0, pos.Col))
 	if line.shaped == nil {
 		return line.start + col
 	}
 	return line.start + line.shaped.Offset(col)
+}
+
+func (p *ViewportProjection) line(index int) viewportHardLine {
+	if p.blocks != nil {
+		return p.blocks.line(index)
+	}
+	return p.doc.lines[index]
+}
+
+func (p *ViewportProjection) slice(start, end int) string {
+	if p.blocks != nil {
+		return p.blocks.doc.TextRange(start, end)
+	}
+	return p.doc.source[start:end]
 }

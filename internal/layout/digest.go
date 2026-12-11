@@ -108,6 +108,10 @@ func writeDigestValue(h *maphash.Hash, value any, depth int) bool {
 		return writeDigestSlice(h, v, 6, depth)
 	case core.StyledDocument:
 		h.WriteByte(7)
+		if _, _, blocks := v.SplitBlocks(); blocks {
+			writeDigestWord(h, maphash.Comparable(measureSeed, v))
+			return true
+		}
 		writeDigestString(h, v.PlainText())
 	default:
 		return false

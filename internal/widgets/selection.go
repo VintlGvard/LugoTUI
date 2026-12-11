@@ -8,10 +8,12 @@ import (
 
 type TextSelectionSource struct {
 	text          string
+	document      core.StyledDocument
 	width, height int
 	wrap          bool
 	viewport      bool
 	formatted     bool
+	rich          bool
 	lastLine      int
 }
 
@@ -30,11 +32,19 @@ func (s TextSelectionSource) Fits(n *Node) bool {
 func (c *Context) CaptureTextSelection(n *Node) {
 	cr := ContentRect(n)
 	if cr.W > 0 && cr.H > 0 {
-		source := TextSelectionSource{text: c.selectionText(n), width: cr.W, height: cr.H, wrap: Str(n, "wrap", "") != "none"}
+		source := TextSelectionSource{width: cr.W, height: cr.H, wrap: Str(n, "wrap", "") != "none"}
 		if n.Type == "viewport" {
 			source.viewport = true
 			source.formatted = IsFormattedViewport(n)
-			source.lastLine = strings.Count(source.text, "\n")
+			if !source.formatted {
+				source.document, source.rich = RichViewportDocument(n)
+			}
+		}
+		if !source.rich {
+			source.text = c.selectionText(n)
+			if source.viewport {
+				source.lastLine = strings.Count(source.text, "\n")
+			}
 		}
 		c.SelectionSource = source
 	}
@@ -67,6 +77,9 @@ func (c *Context) ValidTextSelection(n *Node) bool {
 	if source.viewport != (n.Type == "viewport") {
 		return false
 	}
+	if document, rich := RichViewportDocument(n); source.rich || rich && !IsFormattedViewport(n) {
+		return source.rich && rich && !IsFormattedViewport(n) && c.sameRichSelection(source.document, document)
+	}
 	current := c.selectionText(n)
 	if source.viewport {
 		if source.formatted != IsFormattedViewport(n) {
@@ -85,8 +98,31 @@ func (c *Context) ValidTextSelection(n *Node) bool {
 	return source.wrap == (Str(n, "wrap", "") != "none") && source.text == current
 }
 
+func (c *Context) sameRichSelection(old, current core.StyledDocument) bool {
+	if old == current {
+		return true
+	}
+	start, end := c.Selection.Normalized()
+	if end.Line >= current.LineCount() || current.TextLen() == 0 {
+		return false
+	}
+	from, to := old.LineStart(start.Line), old.LineStart(end.Line+1)
+	nextFrom, nextTo := current.LineStart(start.Line), current.LineStart(end.Line+1)
+	if end.Line < old.LineCount()-1 {
+		to--
+	}
+	if end.Line < current.LineCount()-1 {
+		nextTo--
+	}
+	return to-from == nextTo-nextFrom && old.TextRange(from, to) == current.TextRange(nextFrom, nextTo)
+}
+
 func (c *Context) AdvanceTextSelectionSource(n *Node) {
 	if !c.SelectionSource.viewport {
+		return
+	}
+	if c.SelectionSource.rich {
+		c.SelectionSource.document, _ = RichViewportDocument(n)
 		return
 	}
 	current := c.Text(n)

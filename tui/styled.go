@@ -10,6 +10,13 @@ type (
 	StyledLine      = core.StyledLine
 	StyledDocument  = core.StyledDocument
 	MarkdownOptions = text.MarkdownOptions
+	MarkdownStream  = text.MarkdownStream
+	MarkdownBlock   = text.MarkdownBlock
+)
+
+var (
+	ErrMarkdownLimit     = text.ErrMarkdownLimit
+	ErrMarkdownFinalized = text.ErrMarkdownFinalized
 )
 
 func NewStyledDocument(lines ...StyledLine) (StyledDocument, error) {
