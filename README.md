@@ -5,7 +5,11 @@
 [![GitHub Release](https://img.shields.io/github/v/release/VintlGvard/LugoTUI)](https://github.com/VintlGvard/LugoTUI/releases/latest)
 [![CI](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml/badge.svg)](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml)
 
-LugoTUI is a declarative terminal UI library for Go 1.24+. Build a view in Pure Go, write it in Lua, or mount native Go widgets in a Lua view. The library and CLI build without CGO.
+**Build rich terminal applications in Go and Lua.**
+
+LugoTUI is a declarative terminal UI (TUI) framework for Go 1.24+ with reactive rendering, hot-reloadable Lua views, native Go widgets, and zero CGO. It is designed for interactive CLI tools, dashboards, and AI-agent interfaces.
+
+[Quickstart](#quickstart) · [Features](#what-comes-with-it) · [Benchmarks](#performance) · [Examples](examples/README.md) · [Latest release](https://github.com/VintlGvard/LugoTUI/releases/latest)
 
 ![LugoTUI Demo](docs/assets/demo.gif)
 
@@ -15,12 +19,35 @@ LugoTUI is a declarative terminal UI library for Go 1.24+. Build a view in Pure 
 
 - Flex and grid layout, anchored popups, stacked dialogs with focus restoration, and configurable key chords.
 - A multiline composer, virtual lists, draggable splits, Markdown streaming, code blocks and unified diffs. Draw custom Go widgets with `Canvas`.
+- Pure Go, retained or reactive Lua, and hybrid Go/Lua views in the same rendering, focus and state tree.
 - Transactional model and view updates. File-backed Lua reloads keep the last valid app on failure and migrate compatible widget state on success.
 - Deterministic keyboard, mouse and clock tests with `tuitest.Pilot`. Opt-in DevTools and local JSON Lines IPC for inspection and automation.
 
 ---
 
+## Performance
+
+Selected v0.5.0 benchmark measurements on Linux amd64 (Intel Core i5-12450H), compared with v0.4.1 using matched fixtures:
+
+| Benchmark | v0.4.1 | v0.5.0 pre-audit |
+| --- | ---: | ---: |
+| Viewport, 5,000 lines | 66.621 ms | 0.124 ms |
+| Sparse patch, 4,000 leaves (median) | 12.479 ms | 0.611 ms |
+
+The final audit measured an 8.04 MiB stripped Linux/amd64 CLI binary and a maximum 15.91 MiB idle RSS across the four tested modes in the final Linux PTY series. These measurements are specific to the documented workloads and environment, not general performance guarantees. See [the full benchmark report](docs/benchmarks.md) for methodology, allocations, latency percentiles, and trade-offs.
+
+---
+
 ## Quickstart
+
+Try the bundled interactive demo without cloning the repository:
+
+```sh
+go install github.com/VintlGvard/LugoTUI/cmd/lugotui@latest
+lugotui
+```
+
+Or download a [prebuilt release](https://github.com/VintlGvard/LugoTUI/releases/latest) for Linux, macOS, or Windows (amd64 and arm64). See the [installation guide](docs/install.md) for PATH and checksum verification.
 
 ### 1. Go library
 
