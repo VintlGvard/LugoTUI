@@ -4,12 +4,13 @@
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-blue.svg)](LICENSE)
 [![GitHub Release](https://img.shields.io/github/v/release/VintlGvard/LugoTUI)](https://github.com/VintlGvard/LugoTUI/releases/latest)
 [![CI](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml/badge.svg)](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://vintlgvard.github.io/LugoTUI/coverage.json)](https://vintlgvard.github.io/LugoTUI/coverage.html)
 
 **Build rich terminal applications in Go and Lua.**
 
 LugoTUI is a declarative terminal UI (TUI) framework for Go 1.24+ with reactive rendering, hot-reloadable Lua views, native Go widgets, and zero CGO. It is designed for interactive CLI tools, dashboards, and AI-agent interfaces.
 
-[Quickstart](#quickstart) · [Features](#what-comes-with-it) · [Benchmarks](#performance) · [Examples](examples/README.md) · [Latest release](https://github.com/VintlGvard/LugoTUI/releases/latest)
+[Documentation](https://vintlgvard.github.io/LugoTUI/) · [Quickstart](#quickstart) · [Widget Gallery](docs/widget-gallery.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance) · [Examples](examples/README.md) · [Latest release](https://github.com/VintlGvard/LugoTUI/releases/latest)
 
 ![LugoTUI Demo](docs/assets/demo.gif)
 
@@ -159,21 +160,34 @@ See [installation and CLI usage](docs/install.md) for release binaries, source b
 
 ## Examples and reference
 
-Try [Harbor Log](examples/reference/README.md), the same watch desk in Pure Go and multi-file Lua with a Go slot:
+Try [Harbor Log](examples/reference/README.md) (Pure Go and multi-file Lua with a Go slot) or the minimal [Offline AI Chat](examples/ai_chat/README.md):
 
 ```sh
 go run ./examples/reference
 go run ./examples/reference -hybrid
+go run ./examples/ai_chat
 ```
 
+- [Official documentation website](https://vintlgvard.github.io/LugoTUI/) and [Widget Gallery](docs/widget-gallery.md)
+- [Framework Comparison: LugoTUI vs Bubble Tea, OpenTUI, and tview](docs/comparison.md)
 - [More runnable examples](examples/README.md) and [widgets, layout and input](docs/widgets.md)
 - [Component schema](docs/component-schema.md), [JSON Schema](docs/component-schema.json), [LuaLS setup](docs/lua-apps.md#lua-language-server) and [Go/Lua parity](docs/go-lua-parity.md)
 - [Architecture, transactions and ownership](docs/architecture.md) and [benchmark measurements](docs/benchmarks.md)
-- [DevTools](docs/dev-tools.md), [IPC v1](docs/socket-protocol.md) and the [LugoTUI skill for coding agents](skills/lugotui/SKILL.md)
+- [DevTools](docs/dev-tools.md), [IPC v1](docs/socket-protocol.md), and [package manager manifests](packaging/README.md)
+
+### Coding Agent Skill
+
+Install the bundled [LugoTUI skill](skills/lugotui/SKILL.md) for compatible coding agents:
+
+```sh
+npx skills add VintlGvard/LugoTUI
+```
 
 ---
 
 ## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for full setup and PR guidelines.
 
 ```sh
 make run      # Run the demo app
