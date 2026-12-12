@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package main
 
@@ -71,13 +71,28 @@ func TestW2HelperProcess(t *testing.T) {
 			tui.WithViewFunc(func(rt *tui.Runtime) *tui.Node {
 				return tui.Column(
 					tui.Textf("READY_LIFE|%s|%s|POST=%s", rt.String("exec", "WAIT"), rt.String("susp", "WAIT"), rt.String("post", "")).SetID("status"),
-					tui.Button("OK", "noop").SetID("btn"),
+					tui.Button("OK", "clicked").SetID("btn"),
+					tui.Text(rt.String("click")).SetID("click"),
+					tui.Text(rt.String("blur")).SetID("blur"),
+					tui.Text(rt.String("focus")).SetID("focus"),
 				).SetID("root").Key("e", "do_exec").Key("s", "do_suspend").Key("z", "do_post")
+			}),
+			tui.WithOnFocus(func(rt *tui.Runtime, focused bool) error {
+				if !focused {
+					return rt.Set("blur", "WINDOW_LOST")
+				}
+				if rt.String("blur") != "" {
+					return rt.Set("focus", "WINDOW_BACK")
+				}
+				return nil
+			}),
+			tui.WithAction("clicked", func(rt *tui.Runtime, _ any) error {
+				return rt.Set("click", "CLICK_OK")
 			}),
 			tui.WithAction("do_exec", func(rt *tui.Runtime, _ any) error {
 				go func() {
 					doneCh := make(chan error, 1)
-					cmd := exec.Command("/bin/sh", "-c", "printf 'CHILD_EXEC_OK'")
+					cmd := exec.Command("/bin/sh", "-c", "printf 'CHILD_DONE'")
 					err := prog.Exec(cmd, func(e error) {
 						doneCh <- e
 					})
@@ -137,7 +152,7 @@ func TestW2HelperProcess(t *testing.T) {
 	}
 }
 
-func TestW2RealLinuxPTYPasteExecSuspendAndRestore(t *testing.T) {
+func TestW2RealPTYPasteExecSuspendAndRestore(t *testing.T) {
 	testBin, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -151,6 +166,8 @@ import errno, fcntl, os, pty, selectors, struct, subprocess, sys, termios, time
 test_bin, out_file = sys.argv[1], sys.argv[2]
 master, slave = pty.openpty()
 fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+if sys.platform == "darwin":
+    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
 before = termios.tcgetattr(slave)
 
 env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TERM_PROGRAM", "KITTY_WINDOW_ID", "WT_SESSION")}
@@ -207,6 +224,8 @@ while proc.poll() is None and time.monotonic() < drain_end:
         except OSError:
             break
 code = proc.wait(timeout=2)
+if sys.platform == "darwin":
+    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
 after = termios.tcgetattr(slave)
 sel.close()
 os.close(master)
@@ -245,6 +264,8 @@ test_bin, out_file, marker_file = sys.argv[1], sys.argv[2], sys.argv[3]
 master, slave = pty.openpty()
 r_pipe, w_pipe = os.pipe()
 fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+if sys.platform == "darwin":
+    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
 before = termios.tcgetattr(slave)
 
 env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TERM_PROGRAM", "KITTY_WINDOW_ID", "WT_SESSION")}
@@ -286,8 +307,16 @@ if not read_until(b"READY_LIFE"):
     os.close(w_pipe)
     raise RuntimeError(f"missing READY_LIFE: {observed[-512:]!r}")
 
+for event, expected in [(b"\x1b[O", b"WINDOW_LOST"), (b"\x1b[I", b"WINDOW_BACK"),
+                        (b"\x1b[<0;3;2M\x1b[<0;3;2m", b"CLICK_OK")]:
+    os.write(master, event)
+    if not read_until(expected):
+        proc.kill()
+        os.close(w_pipe)
+        raise RuntimeError(f"missing {expected!r}: {observed[-512:]!r}")
+
 os.write(master, b"e")
-if not read_until(b"CHILD_EXEC_OK") or not read_until(b"EXEC_OK"):
+if not read_until(b"CHILD_DONE") or not read_until(b"EXEC_OK"):
     proc.kill()
     os.close(w_pipe)
     raise RuntimeError(f"exec child output or EXEC_OK missing: {observed[-512:]!r}")
@@ -327,6 +356,8 @@ while proc.poll() is None and time.monotonic() < drain_end:
         except OSError:
             break
 code = proc.wait(timeout=2)
+if sys.platform == "darwin":
+    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
 after = termios.tcgetattr(slave)
 sel.close()
 os.close(master)
