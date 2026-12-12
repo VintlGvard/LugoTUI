@@ -4,9 +4,9 @@ import "github.com/gdamore/tcell/v2"
 
 type pilotScreen struct{ tcell.SimulationScreen }
 
-type pasteBatch struct {
+type inputBatch struct {
 	tcell.EventTime
-	text string
+	sendTo func(func(tcell.Event) bool) bool
 }
 
 func (s pilotScreen) ChannelEvents(out chan<- tcell.Event, quit <-chan struct{}) {
@@ -22,8 +22,8 @@ func (s pilotScreen) ChannelEvents(out chan<- tcell.Event, quit <-chan struct{})
 		}
 	}
 	for event := range events {
-		if paste, ok := event.(*pasteBatch); ok {
-			if !paste.sendTo(send) {
+		if batch, ok := event.(*inputBatch); ok {
+			if !batch.sendTo(send) {
 				return
 			}
 		} else if !send(event) {
@@ -32,11 +32,8 @@ func (s pilotScreen) ChannelEvents(out chan<- tcell.Event, quit <-chan struct{})
 	}
 }
 
-func (p *pasteBatch) sendTo(send func(tcell.Event) bool) bool {
-	if !send(tcell.NewEventPaste(true)) {
-		return false
-	}
-	for _, r := range p.text {
+func sendText(text string, send func(tcell.Event) bool) bool {
+	for _, r := range text {
 		key := tcell.KeyRune
 		switch r {
 		case '\n':
@@ -48,5 +45,5 @@ func (p *pasteBatch) sendTo(send func(tcell.Event) bool) bool {
 			return false
 		}
 	}
-	return send(tcell.NewEventPaste(false))
+	return true
 }

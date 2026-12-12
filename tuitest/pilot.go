@@ -354,7 +354,7 @@ func (p *Pilot) Drain() {
 		case <-p.program.Done():
 			return
 		default:
-			return
+			p.t.Fatalf("tuitest: enqueue barrier: %v", err)
 		}
 	}
 	select {
