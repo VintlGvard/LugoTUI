@@ -2,12 +2,39 @@ package runtime
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/gdamore/tcell/v2"
 )
+
+func TestFocusScopeRestoresBeyondInlineCapacity(t *testing.T) {
+	root := widgets.Column().SetID("root")
+	for i := range 24 {
+		root.Add(widgets.Input("").SetID("field" + strconv.Itoa(i)))
+	}
+	root.Add(widgets.Modal("dialog", "", widgets.Button("ok").SetID("ok")).Hidden(true))
+	r, err := LoadNode(root, nil, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if err := r.SetFocus("field20"); err != nil {
+		t.Fatal(err)
+	}
+	r.ReconcileFocus()
+	if err := r.Patch("dialog", map[string]any{"hidden": false}); err != nil || r.Focus != "ok" {
+		t.Fatalf("opening dialog: focus=%q err=%v", r.Focus, err)
+	}
+	if err := r.Patch("field20", map[string]any{"disabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Patch("dialog", map[string]any{"hidden": true}); err != nil || r.Focus != "field21" {
+		t.Fatalf("closing dialog: focus=%q err=%v", r.Focus, err)
+	}
+}
 
 func TestFocusScopeStackNestedCloseAndRemovedTargetFallback(t *testing.T) {
 	r, err := LoadViewFunc(func(rt *Runtime) *widgets.Node {

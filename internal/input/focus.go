@@ -337,10 +337,13 @@ func ReconcileTextSelection(ctx *widgets.Context, st *State) {
 }
 
 func ScopeFocusables(root, scope *widgets.Node) []*widgets.Node {
+	return appendScopeFocusables(nil, root, scope)
+}
+
+func appendScopeFocusables(out []*widgets.Node, root, scope *widgets.Node) []*widgets.Node {
 	if root == nil || scope == nil {
 		return nil
 	}
-	var out []*widgets.Node
 	for n := range widgets.VisibleNodes(scope) {
 		if widgets.Focusable(n) {
 			out = append(out, n)
@@ -371,7 +374,8 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 		activeModalID = scope.ID
 	}
 
-	focusables := ScopeFocusables(ctx.Root, scope)
+	var local [16]*widgets.Node
+	focusables := appendScopeFocusables(local[:0], ctx.Root, scope)
 
 	if st != nil {
 		prevModalEpoch := st.ActiveModalEpoch()
@@ -392,7 +396,11 @@ func ReconcileFocus(ctx *widgets.Context, st *State) {
 					prevScopeNode = ctx.Nodes[prevTopScopeID]
 				}
 				if prevScopeNode != nil && !widgets.Flag(prevScopeNode, "hidden") {
-					if idx := indexOfNodeID(ScopeFocusables(ctx.Root, prevScopeNode), ctx.Focus); idx >= 0 {
+					previous := focusables
+					if prevScopeNode != scope {
+						previous = ScopeFocusables(ctx.Root, prevScopeNode)
+					}
+					if idx := indexOfNodeID(previous, ctx.Focus); idx >= 0 {
 						prevTopFrame.LastFocus = ctx.Focus
 						prevTopFrame.LastIndex = idx
 						oldByScope[prevTopScopeID] = prevTopFrame
