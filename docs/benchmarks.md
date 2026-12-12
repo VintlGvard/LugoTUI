@@ -1,5 +1,24 @@
 # Performance & Benchmarks
 
+## v0.5.0 pre-release comparison (W7-12)
+
+Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). W0 is baseline `9dc3118`, W7-06 is `fddc9dd`, and W7-12 is current `develop/0.5.0` after CoW overlay/binding indexing (`df8b964`) and model snapshot cloning optimization (`c8c17ea`), with DevTools off.
+
+| Fixture | W0 `9dc3118` | W7-06 `fddc9dd` | W7-12 current |
+| --- | ---: | ---: | ---: |
+| InitLoad | 5.336 ms / 2,596,159 / 35,556 | 5.285 ms / 2,662,300 / 35,956 | 5.210 ms / 2,662,284 / 35,956 |
+| RenderDiffPass | 195.63 µs / 160 / 7 | 248.23 µs / 1,040 / 20 | 242.88 µs / 1,040 / 20 |
+| Viewport, 5,000 lines | 66.621 ms / 27,480,832 / 5,005 | 124.83 µs / 368 / 4 | 124.38 µs / 368 / 4 |
+| VirtualList, 50,000 fixed warm | — | 156.60 µs / 368 / 4 | 149.66 µs / 368 / 4 |
+| VirtualList, 50,000 variable warm | — | 144.73 µs / 368 / 4 | 137.93 µs / 368 / 4 |
+| Sparse patch, 4,000 leaves (median / p95) | 12.479 ms / p95 16.471 ms / 5,395,600 / 24,159 | 1.188 ms / p95 1.861 ms / 482,057 / 64 | 0.611 ms / p95 1.095 ms / 480,906 / 64 |
+| Memo, 1,000 leaves (full → memo) | — | — | 4.257 ms / 2,819,056 → 0.786 ms / 482,184 (−81.5% / −82.9%) |
+| LuaRender, 200-node memo (full → memo) | — | — | 1.017 ms / 597,940 → 0.111 ms / 63,177 (−89.1% / −89.4%) |
+| CanvasPrintASCII/draw & MatchKeymap/* | 2.70 µs / 784 / 37; 2.51 µs / 768 / 49 | 0 B/op, 0 allocs/op | 0 B/op, 0 allocs/op |
+
+Stripped static Linux/amd64 CLI (`CGO_ENABLED=0 -buildvcs=false -trimpath -ldflags='-s -w'`): **8,425,632 B (8.04 MiB)** vs 10 MiB budget.
+Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. The Hybrid 24–32 KiB overshoot above 16 MiB comes from Linux `THP=always` 2 MiB `AnonHugePages` alignment steps (`8,192 KiB` vs `6,144 KiB` on 3 THPs, where Hybrid measured 14.03 MiB); live Go `HeapAlloc` for a static scene is ~1.2–1.3 MiB.
+
 ## v0.5.0 development checkpoint
 
 These are checkpoint measurements from [W7-01–06](../W7_PROGRESS.md#производительность), not the final v0.5.0 gate. W0 is the baseline fixture commit `9dc3118`, W6 is `1a7d659`, and W7 is `fddc9dd` with DevTools off. Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, pinned to CPU 4, five alternating runs with `-benchtime=250ms` per fixture. Values are median time/op, bytes/op and allocations/op. The simulation screen does not measure terminal throughput.

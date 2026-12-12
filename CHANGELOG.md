@@ -20,7 +20,8 @@ Lua `api_version` and IPC `protocol_version` stay at `1`. Keep existing retained
 
 ### Changed
 - File-backed Lua reload tracks imported modules, validates a candidate before swapping, and keeps the last valid app on failure.
-- Retained sparse edits can validate path-copied branches; layout and viewport projections reuse bounded caches. See the [checkpoint benchmarks](docs/benchmarks.md) for measured workloads and open budgets.
+- Retained sparse edits can validate path-copied branches using indexed bound widgets and overlay presence; layout and viewport projections reuse bounded caches, and model `Set`/`Update` snapshots avoid eager widget-state deep clones when no drag capture is active. See the [checkpoint benchmarks](docs/benchmarks.md) for measured workloads and open budgets.
+- Documented the Goluam v0.5.0 refactoring handoff and `timelineViewport` vs `VirtualList` comparison in [the migration guide](docs/migrate-0.5.0.md#goluam-refactoring-handoff-verified-v050-apis).
 
 ### Fixed
 - Report schema validation paths and Lua callsites when known without echoing unknown property spellings or values. Keep masked editor values out of selection copies and error diagnostics.
