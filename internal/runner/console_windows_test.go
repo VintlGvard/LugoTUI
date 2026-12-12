@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unsafe"
@@ -88,7 +89,9 @@ func runConPTYSession(t *testing.T, childTest, childArg string, extraEnv map[str
 
 	frames := make(chan string, len(markers)+4)
 	readFailure := make(chan error, 1)
-	go watchConsoleMarkers(read, markers, frames, readFailure)
+	var tailMu sync.Mutex
+	var tail []byte
+	go watchConsoleMarkers(read, markers, frames, readFailure, &tailMu, &tail)
 	seen := map[string]bool{}
 	await := func(expected string) {
 		t.Helper()
@@ -99,7 +102,10 @@ func runConPTYSession(t *testing.T, childTest, childArg string, extraEnv map[str
 			case err := <-readFailure:
 				t.Fatal(err)
 			case <-time.After(10 * time.Second):
-				t.Fatalf("did not see %q", expected)
+				tailMu.Lock()
+				snap := string(tail)
+				tailMu.Unlock()
+				t.Fatalf("did not see %q (seen=%v tail=%q)", expected, seen, snap)
 			}
 		}
 	}
@@ -211,13 +217,13 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 			Control: controlCh,
 			ViewFunc: func(rt *runtime.Runtime) *widgets.Node {
 				pasteLine := ""
-				if st := rt.State["inp"]; st != nil && st.Value == "hi 🌍 мир" {
+				if rt.String("inp_val", "") == "hi 🌍 мир" {
 					w, h := rt.ViewportSize()
 					pasteLine = fmt.Sprintf("PASTE_OK|%dx%d", w, h)
 				}
 				return widgets.Column(
 					widgets.Textf("LIFE|%s|%s|%s", rt.String("exec", "WAIT"), rt.String("susp", "WAIT"), rt.String("post", "")).SetID("status"),
-					widgets.Input("").SetID("inp"),
+					widgets.Input("inp_val").SetID("inp"),
 					widgets.Button("OK", "clicked").SetID("btn"),
 					widgets.Text(rt.String("click", "")).SetID("click"),
 					widgets.Text(rt.String("blur", "")).SetID("blur"),
@@ -381,13 +387,19 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 	})
 }
 
-func watchConsoleMarkers(reader io.Reader, expected []string, frames chan<- string, readFailure chan<- error) {
+func watchConsoleMarkers(reader io.Reader, expected []string, frames chan<- string, readFailure chan<- error, tailMu *sync.Mutex, tail *[]byte) {
 	chunk := make([]byte, 4096)
 	var recent []byte
 	markers := slices.Clone(expected)
 	for {
 		n, err := reader.Read(chunk)
 		recent = append(recent, chunk[:n]...)
+		if len(recent) > 8192 {
+			recent = append(recent[:0], recent[len(recent)-8192:]...)
+		}
+		tailMu.Lock()
+		*tail = append((*tail)[:0], recent...)
+		tailMu.Unlock()
 		for i := 0; i < len(markers); {
 			if bytes.Contains(recent, []byte(markers[i])) {
 				frames <- markers[i]
@@ -395,9 +407,6 @@ func watchConsoleMarkers(reader io.Reader, expected []string, frames chan<- stri
 				continue
 			}
 			i++
-		}
-		if len(recent) > 8192 {
-			recent = append(recent[:0], recent[len(recent)-8192:]...)
 		}
 		if err != nil {
 			if len(markers) > 0 || !errors.Is(err, io.EOF) {

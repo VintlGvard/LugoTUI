@@ -2,13 +2,13 @@
 
 ## v0.5.0 independent audit
 
-See the [pre-release audit](../PRE_RELEASE_AUDIT.md#performance) for the paired W0 comparison, individual sparse p95 results and idle RSS samples. After `43990bf`, `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After `8649ab6`, all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
+See the [pre-release audit](../PRE_RELEASE_AUDIT.md#performance) for the paired `v0.4.1` comparison, individual sparse p95 results and idle RSS samples. After commit `43990bf` (focus traversal reuse), `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After commit `8649ab6` (direct ASCII print path), all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
 
-## v0.5.0 pre-release comparison (W7-12)
+## v0.5.0 pre-release comparison
 
-Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). W0 is baseline `9dc3118`, W7-06 is `fddc9dd`, and W7-12 is the pre-audit checkpoint after CoW overlay/binding indexing (`df8b964`) and model snapshot cloning optimization (`c8c17ea`), with DevTools off.
+Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). Baseline is `v0.4.1` (`9dc3118`), `DevTools checkpoint` is `fddc9dd`, and `v0.5.0 pre-audit` is after CoW overlay/binding indexing (`df8b964`) and model snapshot cloning optimization (`c8c17ea`), with DevTools off.
 
-| Fixture | W0 `9dc3118` | W7-06 `fddc9dd` | W7-12 pre-audit |
+| Fixture | v0.4.1 baseline | DevTools checkpoint | v0.5.0 pre-audit |
 | --- | ---: | ---: | ---: |
 | InitLoad | 5.336 ms / 2,596,159 / 35,556 | 5.285 ms / 2,662,300 / 35,956 | 5.210 ms / 2,662,284 / 35,956 |
 | RenderDiffPass | 195.63 µs / 160 / 7 | 248.23 µs / 1,040 / 20 | 242.88 µs / 1,040 / 20 |
@@ -20,14 +20,14 @@ Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchm
 | LuaRender, 200-node memo (full → memo) | — | — | 1.017 ms / 597,940 → 0.111 ms / 63,177 (−89.1% / −89.4%) |
 | CanvasPrintASCII & MatchKeymap/* | direct: 2.70 µs / 784 / 37; keymap: 2.51 µs / 768 / 49 | draw & keymap: 0 B/op, 0 allocs/op | draw & keymap: 0 B/op, 0 allocs/op |
 
-Stripped static Linux/amd64 CLI (`CGO_ENABLED=0 -buildvcs=false -trimpath -ldflags='-s -w'`): **8,425,632 B (8.04 MiB)** vs 10 MiB budget.
-Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. Hybrid exceeded 16 MiB by 24–32 KiB with `8,192 KiB` of `AnonHugePages`, versus 14.03 MiB RSS with `6,144 KiB` of `AnonHugePages`. The 2 MiB step explains much of the variation, but RSS also varies at the same huge-page count. Live Go `HeapAlloc` for a static scene was ~1.2–1.3 MiB.
+Stripped static Linux/amd64 CLI (`CGO_ENABLED=0 -buildvcs=false -trimpath -ldflags='-s -w'`): **8,425,632 B (8.04 MiB)** vs 10 MiB budget (updated after final audit edits to **8,433,824 B / 8.04 MiB**).
+Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. Hybrid exceeded 16 MiB by 24–32 KiB with `8,192 KiB` of `AnonHugePages`, versus 14.03 MiB RSS with `6,144 KiB` of `AnonHugePages`. The 2 MiB step explains much of the variation, but RSS also varies at the same huge-page count. Live Go `HeapAlloc` for a static scene was ~1.2–1.3 MiB. In the subsequent independent audit series, all modes stayed within 16 MiB (max 16,292 KiB / **15.91 MiB** overall, Hybrid max 16,256 KiB / **15.88 MiB**). The 16 MiB budget remains unchanged; the historical +32 KiB overshoot under `THP=always` is documented as a pending owner-approved exception.
 
 ## v0.5.0 development checkpoint
 
-These are checkpoint measurements from [W7-01–06](../W7_PROGRESS.md#производительность), not the final v0.5.0 gate. W0 is the baseline fixture commit `9dc3118`, W6 is `1a7d659`, and W7 is `fddc9dd` with DevTools off. Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, pinned to CPU 4, five alternating runs with `-benchtime=250ms` per fixture. Values are median time/op, bytes/op and allocations/op. The simulation screen does not measure terminal throughput.
+These are earlier checkpoint measurements, not the final v0.5.0 gate. Baseline is the `v0.4.1` fixture commit, `Lua/Hybrid checkpoint` is the post-Lua integration snapshot, and `DevTools checkpoint` is with DevTools off. Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, pinned to CPU 4, five alternating runs with `-benchtime=250ms` per fixture. Values are median time/op, bytes/op and allocations/op. The simulation screen does not measure terminal throughput.
 
-| Fixture | W0 | W6 | W7 |
+| Fixture | v0.4.1 baseline | Lua/Hybrid checkpoint | DevTools checkpoint |
 | --- | ---: | ---: | ---: |
 | Unchanged render diff | 195.63 µs / 160 / 7 | 251.94 µs / 1,040 / 20 | 248.23 µs / 1,040 / 20 |
 | Viewport, 5,000 lines | 66.621 ms / 27,480,832 / 5,005 | 125.88 µs / 368 / 4 | 124.83 µs / 368 / 4 |
@@ -42,7 +42,7 @@ go test ./tui -run '^$' -bench '^BenchmarkFoundation$/^4000$/^sparse-patch$' -cp
 go test ./internal/runtime -run '^$' -bench '^BenchmarkDevToolsFrame$' -cpu 1 -benchmem -benchtime=250ms
 ```
 
-For a comparison, use the same scene, toolchain, affinity and flags on each revision; alternate the revisions across trials. Report p95 separately from `ns/op`. W7's maximum sparse-patch p95 in this series was 1.968 ms, but W6 reached 3.534 ms against a 3 ms target. W7's maximum Linux PTY idle RSS was 16,364 KiB with THP `always`, just 20 KiB below the 16 MiB budget; earlier series exceeded it. Neither budget is closed by this sample. Reactive Lua still retains model and VM rollback snapshots. The full comparison, soak and native platform runs remain separate gates.
+For a comparison, use the same scene, toolchain, affinity and flags on each revision; alternate the revisions across trials. Report p95 separately from `ns/op`. The DevTools checkpoint's maximum sparse-patch p95 in this series was 1.968 ms, while the earlier Lua/Hybrid checkpoint reached 3.534 ms against a 3 ms target (subsequently reduced to 1.000–1.095 ms p95 after indexing). The checkpoint's maximum Linux PTY idle RSS was 16,364 KiB with THP `always`, just 20 KiB below the 16 MiB budget; earlier series exceeded it. Reactive Lua still retains model and VM rollback snapshots. The full comparison, soak and native platform runs remain separate gates.
 
 ## v0.4.1 comparison
 
