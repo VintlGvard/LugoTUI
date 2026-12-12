@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +107,46 @@ func TestSystemClipboardBackendSelectionAndOperations(t *testing.T) {
 				t.Fatalf("unexpected commands write=%q read=%q", lastWrite, lastRead)
 			}
 		})
+	}
+}
+
+func TestPowerShellClipboardUTF8Pipes(t *testing.T) {
+	name := "pwsh"
+	if runtime.GOOS == "windows" {
+		name = "powershell.exe"
+	}
+	shell, err := exec.LookPath(name)
+	if err != nil {
+		t.Skipf("%s unavailable", name)
+	}
+	payload := "мир 🌍\r\n$literal 'end'"
+	t.Setenv("LUGOTUI_CLIP_FIXTURE", payload)
+	cb := NewSystemClipboardWithOptions(SystemClipboardOptions{
+		GOOS:      "windows",
+		LookPath:  func(string) (string, error) { return shell, nil },
+		LookupEnv: envLookup(nil),
+		Timeout:   10 * time.Second,
+		RunCmd: func(ctx context.Context, exe string, args []string, stdin string, write bool, limit int) (string, error) {
+			last := len(args) - 1
+			if strings.Contains(args[last], payload) {
+				t.Fatal("clipboard text in command line")
+			}
+			args[last] = `
+[Console]::SetIn([IO.StreamReader]::new([Console]::OpenStandardInput(), [Text.Encoding]::ASCII))
+function Set-Clipboard([string]$Value) { if ($Value -cne $env:LUGOTUI_CLIP_FIXTURE) { exit 11 }; $script:written = $true }
+function Get-Clipboard([switch]$Raw) { if (!$Raw) { exit 12 }; $env:LUGOTUI_CLIP_FIXTURE }
+` + args[last]
+			if write {
+				args[last] += `; if (!$script:written) { exit 13 }`
+			}
+			return runClipboardCommand(ctx, exe, args, stdin, write, limit)
+		},
+	})
+	if err := cb.Write(payload); err != nil {
+		t.Errorf("UTF-8 stdin: %v", err)
+	}
+	if got, err := cb.Read(); err != nil || got != payload {
+		t.Errorf("raw UTF-8 stdout: %q, %v", got, err)
 	}
 }
 

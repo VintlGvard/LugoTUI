@@ -163,9 +163,9 @@ func (c *SystemClipboard) resolveBackend() (clipboardBackend, error) {
 			return clipboardBackend{
 				name:      "powershell",
 				writeCmd:  pwsh,
-				writeArgs: []string{"-NoProfile", "-NonInteractive", "-Command", "$v=[Console]::In.ReadToEnd();if($null -eq $v){$v=''};[Console]::InputEncoding=[System.Text.Encoding]::UTF8;Set-Clipboard -Value $v"},
+				writeArgs: []string{"-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.UTF8Encoding]::new($false),$false); Set-Clipboard -Value ($reader.ReadToEnd())"},
 				readCmd:   pwsh,
-				readArgs:  []string{"-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;Get-Clipboard -Raw"},
+				readArgs:  []string{"-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; $bytes=[Text.Encoding]::UTF8.GetBytes([string](Get-Clipboard -Raw)); [Console]::OpenStandardOutput().Write($bytes,0,$bytes.Length)"},
 			}, nil
 		}
 		if clip, err := c.lookPath("clip.exe"); err == nil {
