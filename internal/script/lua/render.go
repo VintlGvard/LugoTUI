@@ -3,6 +3,7 @@ package lua
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
@@ -29,13 +30,17 @@ type renderConversion struct {
 func (r *Render) SnapshotRoot() glua.LValue { return r.fn }
 
 func (r *Render) Call(L *glua.LState, data map[string]any, styles map[string]core.Style, memo MemoBuilder, slots func(*widgets.Node) error) (*widgets.Node, error) {
+	return r.CallWithBudget(L, ActionBudget, data, styles, memo, slots)
+}
+
+func (r *Render) CallWithBudget(L *glua.LState, timeout time.Duration, data map[string]any, styles map[string]core.Style, memo MemoBuilder, slots func(*widgets.Node) error) (*widgets.Node, error) {
 	snapshot, err := ToLua(L, data, "state")
 	if err != nil {
 		return nil, err
 	}
 	conversion := renderConversion{memo: memo, slots: slots, budget: Budget{Styles: styles, ResolveStyles: true}}
 	var root *widgets.Node
-	err = WithinActionBudget(L, func() error {
+	err = WithinBudget(L, timeout, func() error {
 		r.bridge.active = &conversion
 		defer func() { r.bridge.active = nil }()
 		if err := L.CallByParam(glua.P{Fn: r.fn, NRet: 1, Protect: true}, snapshot); err != nil {

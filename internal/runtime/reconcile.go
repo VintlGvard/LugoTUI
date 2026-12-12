@@ -6,8 +6,10 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/VintlGvard/LugoTUI/internal/core"
+	scriptlua "github.com/VintlGvard/LugoTUI/internal/script/lua"
 	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
 	"github.com/VintlGvard/LugoTUI/internal/widgets/collections"
@@ -256,14 +258,14 @@ func (r *Runtime) validateNodeActions(n *widgets.Node) error {
 	return nil
 }
 
-func (r *Runtime) renderViewFunc() (*widgets.Node, *memoRender, error) {
+func (r *Runtime) renderViewFunc(budget time.Duration) (*widgets.Node, *memoRender, error) {
 	r.inRender = true
 	defer func() { r.inRender = false; r.memoRender = nil }()
 	if r.luaRender == nil {
 		next := r.ViewFunc(r)
 		return next, r.memoRender, nil
 	}
-	next, err := r.luaRender.Call(r.L, r.Data, r.luaStyles, r.luaMemo, func(root *widgets.Node) error {
+	next, err := r.luaRender.CallWithBudget(r.L, budget, r.Data, r.luaStyles, r.luaMemo, func(root *widgets.Node) error {
 		return r.resolveSlots(root, true)
 	})
 	return next, r.memoRender, err
@@ -275,6 +277,10 @@ func (r *Runtime) luaMemo(key string, build func() *widgets.Node) (*widgets.Node
 }
 
 func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
+	return r.reconcileViewWithBudget(prev, scriptlua.ActionBudget)
+}
+
+func (r *Runtime) reconcileViewWithBudget(prev *Runtime, budget time.Duration) (memoCache, error) {
 	readsViewport := r.readsViewport
 	r.readsViewport = false
 	success := false
@@ -283,7 +289,7 @@ func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
 			r.readsViewport = readsViewport
 		}
 	}()
-	next, memo, err := r.renderViewFunc()
+	next, memo, err := r.renderViewFunc(budget)
 	if err != nil {
 		return memoCache{}, err
 	}
@@ -305,7 +311,11 @@ func (r *Runtime) reconcileView(prev *Runtime) (memoCache, error) {
 }
 
 func (r *Runtime) commitView(prev *Runtime) error {
-	cache, err := r.reconcileView(prev)
+	return r.commitViewWithBudget(prev, scriptlua.ActionBudget)
+}
+
+func (r *Runtime) commitViewWithBudget(prev *Runtime, budget time.Duration) error {
+	cache, err := r.reconcileViewWithBudget(prev, budget)
 	if err != nil {
 		return err
 	}

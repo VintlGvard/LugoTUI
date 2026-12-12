@@ -67,7 +67,7 @@ func LoadScript(source, chunkName string, host Host, readModule ModuleReader) (*
 	registerBindings(L, host, bridge)
 	modules := registerRequire(L, readModule, len(source))
 
-	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), LoadBudget)
 	defer cancel()
 	L.SetContext(ctx)
 	fn, err := L.Load(strings.NewReader(source), chunkName)
@@ -183,8 +183,13 @@ func CallAction(L *glua.LState, actions *glua.LTable, name string, event map[str
 	})
 }
 
-func WithinActionBudget(L *glua.LState, run func() error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+const (
+	LoadBudget   = 250 * time.Millisecond
+	ActionBudget = 50 * time.Millisecond
+)
+
+func WithinBudget(L *glua.LState, timeout time.Duration, run func() error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	L.SetContext(ctx)
 	defer L.RemoveContext()
@@ -192,4 +197,8 @@ func WithinActionBudget(L *glua.LState, run func() error) error {
 		return err
 	}
 	return protocol.Wrap(protocol.CodeLuaError, ctx.Err())
+}
+
+func WithinActionBudget(L *glua.LState, run func() error) error {
+	return WithinBudget(L, ActionBudget, run)
 }

@@ -385,7 +385,7 @@ func loadRuntimeWithModules(source, chunkName string, old *Runtime, readModule s
 		if err := core.ValidateModel(r.Data); err != nil {
 			return nil, err
 		}
-		if err := r.commitView(old); err != nil {
+		if err := r.commitViewWithBudget(old, scriptlua.LoadBudget); err != nil {
 			return nil, err
 		}
 	} else if err := r.mountLuaView(loaded, old); err != nil {

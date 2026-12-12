@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -117,6 +118,7 @@ func TestRootConcurrentPathChanges(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		swaps := 0
 		for i := 0; i < 250; i++ {
 			link := "inside.lua"
 			if i%2 == 0 {
@@ -127,10 +129,26 @@ func TestRootConcurrentPathChanges(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			if err := os.Rename(tmp, target); err != nil {
-				t.Error(err)
+			var renameErr error
+			for attempt := 0; attempt < 50; attempt++ {
+				renameErr = os.Rename(tmp, target)
+				if renameErr == nil || goruntime.GOOS != "windows" || !errors.Is(renameErr, os.ErrPermission) {
+					break
+				}
+				goruntime.Gosched()
+			}
+			if renameErr != nil {
+				_ = os.Remove(tmp)
+				if goruntime.GOOS == "windows" && errors.Is(renameErr, os.ErrPermission) {
+					continue
+				}
+				t.Error(renameErr)
 				return
 			}
+			swaps++
+		}
+		if swaps == 0 {
+			t.Error("expected at least one concurrent symlink swap")
 		}
 	}()
 	defer wg.Wait()

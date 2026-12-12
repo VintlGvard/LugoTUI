@@ -152,6 +152,106 @@ func TestW2HelperProcess(t *testing.T) {
 	}
 }
 
+func runPTYSupervisedScript(t *testing.T, testBin string, env map[string]string, body string, args ...string) {
+	t.Helper()
+	supervisor := `
+import fcntl, os, subprocess, sys, termios
+
+def attributes():
+    if sys.platform == "darwin":
+        fcntl.ioctl(0, termios.FIONREAD, bytearray(4))
+    return termios.tcgetattr(0)
+
+before = attributes()
+pass_fds = tuple(int(x) for x in os.environ.get("W2_PASS_FDS", "").split(",") if x)
+proc = subprocess.run(sys.argv[1:], pass_fds=pass_fds)
+if proc.returncode != 0:
+    raise SystemExit(proc.returncode)
+after = attributes()
+if after != before:
+    raise RuntimeError(f"termios not restored: before={before!r}, after={after!r}")
+if not (after[3] & termios.ICANON) or not (after[3] & termios.ECHO):
+    raise RuntimeError("expected ICANON and ECHO restored")
+`
+	prelude := `
+import errno, fcntl, os, pty, selectors, struct, subprocess, sys, termios, time
+
+test_bin = sys.argv[1]
+supervisor_code = sys.argv[2]
+master, slave = pty.openpty()
+fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+
+env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TERM_PROGRAM", "KITTY_WINDOW_ID", "WT_SESSION")}
+env["TERM"] = "xterm-256color"
+env["GO_WANT_HELPER_PROCESS"] = "1"
+`
+	for k, v := range env {
+		prelude += fmt.Sprintf("env[%q] = %q\n", k, v)
+	}
+	prelude += `
+def child_setup():
+    os.setsid()
+    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+observed = bytearray()
+sel = selectors.DefaultSelector()
+sel.register(master, selectors.EVENT_READ)
+
+def read_until(needle, timeout=5.0, start=0):
+    end = time.monotonic() + timeout
+    while needle not in observed[start:] and time.monotonic() < end:
+        if sel.select(0.05):
+            try:
+                chunk = os.read(master, 65536)
+                if not chunk:
+                    return False
+                observed.extend(chunk)
+            except OSError as e:
+                if e.errno != errno.EIO:
+                    raise
+                return False
+    return needle in observed[start:]
+
+def drain_after_exit(proc, timeout=3.0):
+    end = time.monotonic() + timeout
+    while proc.poll() is None and time.monotonic() < end:
+        if sel.select(0.05):
+            try:
+                chunk = os.read(master, 65536)
+                if not chunk:
+                    break
+                observed.extend(chunk)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    break
+                raise
+    code = proc.wait(timeout=timeout)
+    os.close(slave)
+    tail_end = time.monotonic() + 1.0
+    while time.monotonic() < tail_end:
+        if not sel.select(0.05):
+            break
+        try:
+            chunk = os.read(master, 65536)
+        except OSError as e:
+            if e.errno == errno.EIO:
+                break
+            raise
+        if not chunk:
+            break
+        observed.extend(chunk)
+    sel.close()
+    os.close(master)
+    return code
+`
+	script := prelude + body
+	cmdArgs := append([]string{"-c", script, testBin, supervisor}, args...)
+	cmd := exec.Command("python3", cmdArgs...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("PTY test failed: %v\n%s", err, out)
+	}
+}
+
 func TestW2RealPTYPasteExecSuspendAndRestore(t *testing.T) {
 	testBin, err := os.Executable()
 	if err != nil {
@@ -160,47 +260,14 @@ func TestW2RealPTYPasteExecSuspendAndRestore(t *testing.T) {
 
 	t.Run("input_and_bracketed_paste", func(t *testing.T) {
 		outFile := filepath.Join(t.TempDir(), "paste.txt")
-		script := `
-import errno, fcntl, os, pty, selectors, struct, subprocess, sys, termios, time
-
-test_bin, out_file = sys.argv[1], sys.argv[2]
-master, slave = pty.openpty()
-fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-if sys.platform == "darwin":
-    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
-before = termios.tcgetattr(slave)
-
-env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TERM_PROGRAM", "KITTY_WINDOW_ID", "WT_SESSION")}
-env["TERM"] = "xterm-256color"
-env["GO_WANT_HELPER_PROCESS"] = "1"
-env["W2_PTY_MODE"] = "paste"
+		body := `
+out_file = sys.argv[3]
 env["W2_PTY_OUT_FILE"] = out_file
-
-def child_setup():
-    os.setsid()
-    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
-
 proc = subprocess.Popen(
-    [test_bin, "-test.run=^TestW2HelperProcess$"],
+    [sys.executable, "-c", supervisor_code, test_bin, "-test.run=^TestW2HelperProcess$"],
     stdin=slave, stdout=slave, stderr=slave,
     preexec_fn=child_setup, env=env,
 )
-observed = bytearray()
-sel = selectors.DefaultSelector()
-sel.register(master, selectors.EVENT_READ)
-
-def read_until(needle, timeout=5.0):
-    end = time.monotonic() + timeout
-    while needle not in observed and time.monotonic() < end:
-        if sel.select(0.05):
-            try:
-                observed.extend(os.read(master, 65536))
-            except OSError as e:
-                if e.errno != errno.EIO:
-                    raise
-                return False
-    return needle in observed
-
 if not read_until(b"READY_PASTE") or not read_until(b"\x1b[?2004h"):
     proc.kill()
     raise RuntimeError(f"missing startup/paste enable: {observed[-512:]!r}")
@@ -215,35 +282,19 @@ if not read_until(b"\xd1\x80"):
     proc.kill()
     raise RuntimeError(f"bracketed paste not rendered: {observed[-512:]!r}")
 
+exit_start = len(observed)
 os.write(master, b"\x11")
-drain_end = time.monotonic() + 3.0
-while proc.poll() is None and time.monotonic() < drain_end:
-    if sel.select(0.05):
-        try:
-            observed.extend(os.read(master, 65536))
-        except OSError:
-            break
-code = proc.wait(timeout=2)
-if sys.platform == "darwin":
-    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
-after = termios.tcgetattr(slave)
-sel.close()
-os.close(master)
-os.close(slave)
+code = drain_after_exit(proc)
 
 if code != 0:
     raise RuntimeError(f"exit {code}: {observed[-512:]!r}")
-if after != before:
-    raise RuntimeError("termios not restored after paste test")
-if b"\x1b[?2004l" not in observed:
-    raise RuntimeError(f"expected bracketed paste disabled on exit: {observed[-512:]!r}")
-if b"\x1b[?1004l" not in observed:
-    raise RuntimeError(f"expected focus reporting disabled on exit: {observed[-512:]!r}")
+tail = observed[exit_start:]
+if b"\x1b[?2004l" not in tail:
+    raise RuntimeError(f"expected bracketed paste disabled on exit: {tail[-512:]!r}")
+if b"\x1b[?1004l" not in tail:
+    raise RuntimeError(f"expected focus reporting disabled on exit: {tail[-512:]!r}")
 `
-		cmd := exec.Command("python3", "-c", script, testBin, outFile)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("PTY paste failed: %v\n%s", err, out)
-		}
+		runPTYSupervisedScript(t, testBin, map[string]string{"W2_PTY_MODE": "paste"}, body, outFile)
 		got, err := os.ReadFile(outFile)
 		if err != nil {
 			t.Fatal(err)
@@ -257,50 +308,20 @@ if b"\x1b[?1004l" not in observed:
 		tmp := t.TempDir()
 		outFile := filepath.Join(tmp, "life.txt")
 		markerFile := filepath.Join(tmp, "suspended.flag")
-		script := `
-import errno, fcntl, os, pty, selectors, struct, subprocess, sys, termios, time
-
-test_bin, out_file, marker_file = sys.argv[1], sys.argv[2], sys.argv[3]
-master, slave = pty.openpty()
+		body := `
+out_file, marker_file = sys.argv[3], sys.argv[4]
 r_pipe, w_pipe = os.pipe()
-fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-if sys.platform == "darwin":
-    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
-before = termios.tcgetattr(slave)
-
-env = {k: v for k, v in os.environ.items() if k not in ("TMUX", "TERM_PROGRAM", "KITTY_WINDOW_ID", "WT_SESSION")}
-env["TERM"] = "xterm-256color"
-env["GO_WANT_HELPER_PROCESS"] = "1"
-env["W2_PTY_MODE"] = "lifecycle"
 env["W2_PTY_OUT_FILE"] = out_file
 env["W2_SUSPEND_MARKER"] = marker_file
 env["W2_RESUME_FD"] = str(r_pipe)
-
-def child_setup():
-    os.setsid()
-    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+env["W2_PASS_FDS"] = str(r_pipe)
 
 proc = subprocess.Popen(
-    [test_bin, "-test.run=^TestW2HelperProcess$"],
+    [sys.executable, "-c", supervisor_code, test_bin, "-test.run=^TestW2HelperProcess$"],
     stdin=slave, stdout=slave, stderr=slave,
     pass_fds=(r_pipe,), preexec_fn=child_setup, env=env,
 )
 os.close(r_pipe)
-observed = bytearray()
-sel = selectors.DefaultSelector()
-sel.register(master, selectors.EVENT_READ)
-
-def read_until(needle, timeout=5.0):
-    end = time.monotonic() + timeout
-    while needle not in observed and time.monotonic() < end:
-        if sel.select(0.05):
-            try:
-                observed.extend(os.read(master, 65536))
-            except OSError as e:
-                if e.errno != errno.EIO:
-                    raise
-                return False
-    return needle in observed
 
 if not read_until(b"READY_LIFE"):
     proc.kill()
@@ -347,35 +368,17 @@ if not read_until(b"Z_OK"):
     proc.kill()
     raise RuntimeError(f"post-resume key Z_OK missing: {observed[-512:]!r}")
 
+exit_start = len(observed)
 os.write(master, b"\x11")
-drain_end = time.monotonic() + 3.0
-while proc.poll() is None and time.monotonic() < drain_end:
-    if sel.select(0.05):
-        try:
-            observed.extend(os.read(master, 65536))
-        except OSError:
-            break
-code = proc.wait(timeout=2)
-if sys.platform == "darwin":
-    fcntl.ioctl(slave, termios.FIONREAD, bytearray(4))
-after = termios.tcgetattr(slave)
-sel.close()
-os.close(master)
-os.close(slave)
+code = drain_after_exit(proc)
 
 if code != 0:
     raise RuntimeError(f"exit {code}: {observed[-512:]!r}")
-if after != before:
-    raise RuntimeError("termios not restored after exec/suspend test")
-if not (after[3] & termios.ICANON) or not (after[3] & termios.ECHO):
-    raise RuntimeError("expected ICANON and ECHO restored")
-if b"\x1b[?1004l" not in observed:
-    raise RuntimeError(f"expected focus reporting disabled on exit: {observed[-512:]!r}")
+tail = observed[exit_start:]
+if b"\x1b[?1004l" not in tail:
+    raise RuntimeError(f"expected focus reporting disabled on exit: {tail[-512:]!r}")
 `
-		cmd := exec.Command("python3", "-c", script, testBin, outFile, markerFile)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("PTY lifecycle failed: %v\n%s", err, out)
-		}
+		runPTYSupervisedScript(t, testBin, map[string]string{"W2_PTY_MODE": "lifecycle"}, body, outFile, markerFile)
 		got, err := os.ReadFile(outFile)
 		if err != nil {
 			t.Fatal(err)
