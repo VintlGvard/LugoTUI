@@ -35,11 +35,13 @@ func Snapshot(L *glua.LState, actions *glua.LTable, extra ...glua.LValue) (State
 	}
 	snap := StateSnapshot{
 		env:       L.Env,
-		functions: make(map[*glua.LFunction]*glua.LTable),
-		upvalues:  make(map[*glua.Upvalue]glua.LValue),
+		tables:    make([]tableSnapshot, 0, 64),
+		entries:   make([]tableEntry, 0, 256),
+		functions: make(map[*glua.LFunction]*glua.LTable, 16),
+		upvalues:  make(map[*glua.Upvalue]glua.LValue, 16),
 	}
-	seenTables := make(map[*glua.LTable]bool)
-	var pending []glua.LValue
+	seenTables := make(map[*glua.LTable]bool, 64)
+	pending := make([]glua.LValue, 0, 64)
 	count := 0
 	visit := func(v glua.LValue) {
 		switch val := v.(type) {

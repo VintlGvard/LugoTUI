@@ -39,7 +39,7 @@ func cloneStringPtr(v *string) *string {
 	return &c
 }
 
-func (r *Runtime) takeSnapshot(snapshotLua bool) (runtimeSnapshot, error) {
+func (r *Runtime) takeSnapshot(snapshotLua, cloneWidgetStates bool) (runtimeSnapshot, error) {
 	var luaSnap scriptlua.StateSnapshot
 	if snapshotLua {
 		var err error
@@ -49,7 +49,11 @@ func (r *Runtime) takeSnapshot(snapshotLua bool) (runtimeSnapshot, error) {
 		}
 	}
 	snap := *r
-	snap.State = state.CloneStateMap(r.State)
+	if cloneWidgetStates {
+		snap.State = state.CloneStateMap(r.State)
+	} else {
+		snap.State = maps.Clone(r.State)
+	}
 	snap.Data = state.CloneData(r.Data)
 	snap.keymap = maps.Clone(r.keymap)
 	snap.effectiveKeymap = maps.Clone(r.effectiveKeymap)
@@ -205,10 +209,10 @@ func (r *Runtime) set(key string, value any) error {
 		return nil
 	}
 	if len(r.luaWatch.Keys) != 0 || r.luaRender != nil {
-		return r.transactWithSnapshot(func() error {
+		return r.transactWithSnapshotOptions(func() error {
 			r.setModelValue(key, cloned)
 			return nil
-		}, nil, r.luaRender != nil)
+		}, nil, r.luaRender != nil, r.dragID != "")
 	}
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
@@ -295,7 +299,7 @@ func (r *Runtime) update(patch map[string]any) error {
 		return nil
 	}
 	if len(r.luaWatch.Keys) != 0 || r.luaRender != nil {
-		return r.transactWithSnapshot(func() error { return r.update(patch) }, nil, r.luaRender != nil)
+		return r.transactWithSnapshotOptions(func() error { return r.update(patch) }, nil, r.luaRender != nil, r.dragID != "")
 	}
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
@@ -885,6 +889,10 @@ func (r *Runtime) transact(body, finalizeTree func() error) error {
 }
 
 func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshotLua bool) error {
+	return r.transactWithSnapshotOptions(body, finalizeTree, snapshotLua, true)
+}
+
+func (r *Runtime) transactWithSnapshotOptions(body, finalizeTree func() error, snapshotLua, cloneWidgetStates bool) error {
 	if r.isClosed() {
 		return errors.New("runtime closed")
 	}
@@ -897,7 +905,7 @@ func (r *Runtime) transactWithSnapshot(body, finalizeTree func() error, snapshot
 	if r.observerDepth > maxObserverReentryDepth {
 		return ErrObserverReentry
 	}
-	snap, err := r.takeSnapshot(snapshotLua)
+	snap, err := r.takeSnapshot(snapshotLua, cloneWidgetStates)
 	if err != nil {
 		return err
 	}
