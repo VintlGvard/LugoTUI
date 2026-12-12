@@ -266,6 +266,10 @@ func openRunScreen(options Options) (tcell.Screen, bool, error) {
 }
 
 func RunOptions(options Options) (runErr error) {
+	if options.OwnerGID != nil {
+		options.OwnerGID.Store(CurrentGoroutineID())
+		defer options.OwnerGID.Store(0)
+	}
 	if !options.DisablePanicRecovery {
 		defer func() {
 			if rec := recover(); rec != nil {
@@ -387,10 +391,6 @@ type asyncPasteResult struct {
 }
 
 func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runtime, readSource func(luaSourceBatch) (string, error), luaEnv *luaEnvironment, watcher *luaWatcher) (runErr error) {
-	if options.OwnerGID != nil {
-		options.OwnerGID.Store(CurrentGoroutineID())
-		defer options.OwnerGID.Store(0)
-	}
 	var session terminal.SessionLedger
 	defer func() {
 		session.Restore(screen)

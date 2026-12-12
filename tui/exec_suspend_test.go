@@ -303,6 +303,27 @@ func TestProgramExecSandboxQuitAndNoGoroutineLeak(t *testing.T) {
 	}
 }
 
+func TestExecSuspendGuardCoversInitialView(t *testing.T) {
+	var p *Program
+	var execErr, suspendErr error
+	p = NewProgram(WithCheck(), WithViewFunc(func(*Runtime) *Node {
+		ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+		defer cancel()
+		execErr = p.ExecContext(ctx, nil, nil)
+		suspendErr = p.SuspendContext(ctx, nil)
+		return Text("ready")
+	}))
+	if err := p.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(execErr, ErrCallFromOwner) || !errors.Is(suspendErr, ErrCallFromOwner) {
+		t.Fatalf("initial view waited for its own queue: Exec=%v Suspend=%v", execErr, suspendErr)
+	}
+	if p.ownerGID.Load() != 0 || len(p.control) != 0 {
+		t.Fatal("owner or control request leaked after Run")
+	}
+}
+
 func TestExecSuspendFromOwnerCallbacksAndDeadlockGuard(t *testing.T) {
 	sh, err := exec.LookPath("sh")
 	if err != nil {

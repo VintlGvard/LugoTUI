@@ -224,6 +224,8 @@ func main() {
 
 ### Ownership and transactions
 
+The synchronous `Program.Exec` and `Program.Suspend` guard spans `Run`, including the initial `ViewFunc`, check mode and teardown. It compares a per-run atomic ID against the numeric prefix of `runtime.Stack` for the calling goroutine. This is a diagnostic implementation detail, not a stable Go API. An unrecognized header yields zero and disables detection; never rely on the guard for synchronization. From owner callbacks use the nonblocking `Post` variants, and never wait for the control queue from a view. A global “in callback” flag would also reject legitimate concurrent callers. Replacing the guard with explicit caller tokens would change the public contract.
+
 All `Runtime` methods, even getters and `Close`, belong to one goroutine. The managed runner is that owner; an embedder supplies its own. `Node`, `Model` and `State` return detached values for inspection, not mutation handles. Copy worker inputs on the owner and return plain Go data. Never pass a live runtime, Lua VM value, borrowed screen or `Canvas` to a worker.
 
 An action already runs as a transaction. For related writes outside an action, use `rt.Batch(func() error { ... })` on the owner. A nested `Batch` joins the outer transaction; a nested action is not allowed. Model updates, retained tree edits, focus and scroll intents are validated against the final tree. A rejected transaction restores framework-owned state, including Lua globals and reachable closure upvalues, and suppresses staged host events, clipboard writes and effects. Keep `ApplyJSON`, `AgentReply` and `DrainEvents` at the owner boundary, outside actions.
