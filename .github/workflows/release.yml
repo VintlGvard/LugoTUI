@@ -77,10 +77,11 @@ jobs:
           python3 .github/scripts/update_packages.py --version "$TAG" --checksums "$RUNNER_TEMP/SHA256SUMS.txt"
           python3 .github/scripts/update_packages.py --version "$TAG" --checksums "$RUNNER_TEMP/SHA256SUMS.txt" --verify
       - name: Publish Homebrew Tap formula
-        if: vars.HOMEBREW_TAP_REPO != '' && secrets.HOMEBREW_TAP_TOKEN != ''
+        if: vars.HOMEBREW_TAP_REPO != ''
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
+          if [[ -z "$TAP_TOKEN" ]]; then echo "HOMEBREW_TAP_TOKEN not set; skipping"; exit 0; fi
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/${{ vars.HOMEBREW_TAP_REPO }}.git" "$RUNNER_TEMP/homebrew-tap"
           mkdir -p "$RUNNER_TEMP/homebrew-tap/Formula"
           cp packaging/homebrew/Formula/lugotui.rb "$RUNNER_TEMP/homebrew-tap/Formula/lugotui.rb"
@@ -90,10 +91,11 @@ jobs:
           git add Formula/lugotui.rb
           git diff --cached --quiet || (git commit -m "chore(lugotui): update formula to $TAG" && git push)
       - name: Publish Scoop Bucket manifest
-        if: vars.SCOOP_BUCKET_REPO != '' && secrets.SCOOP_BUCKET_TOKEN != ''
+        if: vars.SCOOP_BUCKET_REPO != ''
         env:
           SCOOP_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
         run: |
+          if [[ -z "$SCOOP_TOKEN" ]]; then echo "SCOOP_BUCKET_TOKEN not set; skipping"; exit 0; fi
           git clone "https://x-access-token:${SCOOP_TOKEN}@github.com/${{ vars.SCOOP_BUCKET_REPO }}.git" "$RUNNER_TEMP/scoop-bucket"
           mkdir -p "$RUNNER_TEMP/scoop-bucket/bucket"
           cp packaging/scoop/lugotui.json "$RUNNER_TEMP/scoop-bucket/bucket/lugotui.json"
@@ -103,10 +105,11 @@ jobs:
           git add bucket/lugotui.json
           git diff --cached --quiet || (git commit -m "chore(lugotui): update manifest to $TAG" && git push)
       - name: Publish AUR lugotui-bin package
-        if: vars.AUR_PACKAGE_NAME != '' && secrets.AUR_SSH_PRIVATE_KEY != ''
+        if: vars.AUR_PACKAGE_NAME != ''
         env:
           AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
+          if [[ -z "$AUR_KEY" ]]; then echo "AUR_SSH_PRIVATE_KEY not set; skipping"; exit 0; fi
           mkdir -p ~/.ssh
           printf '%s\n' "$AUR_KEY" > ~/.ssh/aur_key
           chmod 600 ~/.ssh/aur_key
