@@ -1,0 +1,37 @@
+{
+  "version": "0.5.0",
+  "description": "Declarative TUI framework for Go and Lua with reactive rendering, hot reload, rich widgets, AI-agent tooling and zero CGO",
+  "homepage": "https://vintlgvard.github.io/LugoTUI/",
+  "license": "MPL-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/VintlGvard/LugoTUI/releases/download/v0.5.0/lugotui_v0.5.0_windows_amd64.zip",
+      "hash": "9c702ada70778a0e34d257a27c4f5238d3754ea094ed3af24979664c83efd225",
+      "extract_dir": "lugotui_v0.5.0_windows_amd64"
+    },
+    "arm64": {
+      "url": "https://github.com/VintlGvard/LugoTUI/releases/download/v0.5.0/lugotui_v0.5.0_windows_arm64.zip",
+      "hash": "c34d11d18583f8293f484ba8df205d1ca8e736b459030aa1776a0e8f0e230186",
+      "extract_dir": "lugotui_v0.5.0_windows_arm64"
+    }
+  },
+  "bin": "lugotui.exe",
+  "checkver": {
+    "github": "https://github.com/VintlGvard/LugoTUI"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/VintlGvard/LugoTUI/releases/download/v$version/lugotui_v$version_windows_amd64.zip",
+        "extract_dir": "lugotui_v$version_windows_amd64"
+      },
+      "arm64": {
+        "url": "https://github.com/VintlGvard/LugoTUI/releases/download/v$version/lugotui_v$version_windows_arm64.zip",
+        "extract_dir": "lugotui_v$version_windows_arm64"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/SHA256SUMS.txt"
+    }
+  }
+}

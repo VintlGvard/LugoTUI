@@ -1,0 +1,16 @@
+pkgbase = lugotui-bin
+	pkgdesc = Declarative TUI framework for Go and Lua with reactive rendering, hot reload, rich widgets, AI-agent tooling and zero CGO
+	pkgver = 0.5.0
+	pkgrel = 1
+	url = https://github.com/VintlGvard/LugoTUI
+	arch = x86_64
+	arch = aarch64
+	license = MPL-2.0
+	provides = lugotui
+	conflicts = lugotui
+	source_x86_64 = lugotui_v0.5.0_linux_amd64.tar.gz::https://github.com/VintlGvard/LugoTUI/releases/download/v0.5.0/lugotui_v0.5.0_linux_amd64.tar.gz
+	sha256sums_x86_64 = cedde32284d8ca3871e10b9b37594e2d350875a864af730f8dd1cc5df4921b2e
+	source_aarch64 = lugotui_v0.5.0_linux_arm64.tar.gz::https://github.com/VintlGvard/LugoTUI/releases/download/v0.5.0/lugotui_v0.5.0_linux_arm64.tar.gz
+	sha256sums_aarch64 = 548cabf269172783c7f7f2c5302079faa1db15119a7aa669048d01201ff65b08
+
+pkgname = lugotui-bin
