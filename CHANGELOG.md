@@ -32,6 +32,7 @@ Lua `api_version` and IPC `protocol_version` stay at `1`. Keep existing retained
 - Preserve UTF-8 input and avoid an extra trailing newline in the PowerShell clipboard adapter.
 - Report schema validation paths and Lua callsites when known without echoing unknown property spellings or values. Keep masked editor values out of selection copies and error diagnostics.
 - Discard stale asynchronous clipboard results on a focus, modal or runtime change. Restore input and terminal modes after a child exits, including error paths.
+- Use the script load budget for initial reactive `render(state)` evaluation during `Load` and `Reload`, keeping the 50 ms runtime render budget for interactive updates, and enforce LF line endings for generated schema and LuaLS artifacts across platforms.
 
 ## [0.4.1] - 2026-12-03
 

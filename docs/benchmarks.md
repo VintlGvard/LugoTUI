@@ -2,11 +2,11 @@
 
 ## v0.5.0 independent audit
 
-See the [pre-release audit](../PRE_RELEASE_AUDIT.md#performance) for the paired `v0.4.1` comparison, individual sparse p95 results and idle RSS samples. After commit `43990bf` (focus traversal reuse), `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After commit `8649ab6` (direct ASCII print path), all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
+See the [pre-release audit](../PRE_RELEASE_AUDIT.md#performance) for the paired `v0.4.1` comparison, individual sparse p95 results and idle RSS samples. After commit `a67f3b0` (focus traversal reuse), `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After commit `d6b2da7` (direct ASCII print path), all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
 
 ## v0.5.0 pre-release comparison
 
-Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). Baseline is `v0.4.1` (`9dc3118`), `DevTools checkpoint` is `fddc9dd`, and `v0.5.0 pre-audit` is after CoW overlay/binding indexing (`df8b964`) and model snapshot cloning optimization (`c8c17ea`), with DevTools off.
+Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). Baseline is `v0.4.1` (`8b906d9`), `DevTools checkpoint` is `b33a255`, and `v0.5.0 pre-audit` is after CoW overlay/binding indexing (`b251edc`) and model snapshot cloning optimization (`b88070d`), with DevTools off.
 
 | Fixture | v0.4.1 baseline | DevTools checkpoint | v0.5.0 pre-audit |
 | --- | ---: | ---: | ---: |
