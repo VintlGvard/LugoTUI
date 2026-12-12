@@ -11,6 +11,8 @@ The runner detects capabilities from the screen and environment. This is not a g
 
 `WithMouse`, `WithPaste` and `WithFocusEvents` request runner input modes; support and key distinctions vary by backend. `WithPaste` enables terminal bracketed-paste reporting, not OS clipboard integration. `--check` and `tuitest.Pilot` are useful without a terminal, but a passing simulation or cross-build cannot establish native support.
 
+> **Windows ConPTY input note:** In the tested Windows ConPTY input channel (`hInput`), 4-byte non-BMP Unicode characters (such as surrogate-pair emoji) are dropped before reaching `tcell` / `winTty`, whereas BMP wide CJK and Cyrillic characters pass through normally. Use `WithClipboard(NewSystemClipboard())` when full non-BMP paste round-trips are required on Windows.
+
 ## Clipboard
 
 There are two ways paste reaches an editor: the terminal can send paste text directly, or an unconsumed `Ctrl+V` on a supported focused widget can read the configured `Clipboard`. In the managed runner, the second path reads off the owner and drops a stale result when the request, focus, modal scope or runtime generation no longer matches. A newer request, reload or shutdown can invalidate it. Custom backends should honor context cancellation with `ContextClipboard` and return promptly; the runner cannot forcibly stop a custom `Read` that ignores cancellation.

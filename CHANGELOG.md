@@ -23,6 +23,7 @@ Lua `api_version` and IPC `protocol_version` stay at `1`. Keep existing retained
 - File-backed Lua reload tracks imported modules, validates a candidate before swapping, and keeps the last valid app on failure.
 - Retained sparse edits can validate path-copied branches using indexed bound widgets and overlay presence; layout and viewport projections reuse bounded caches, and model `Set`/`Update` snapshots avoid eager widget-state deep clones when no drag capture is active. See the [checkpoint benchmarks](docs/benchmarks.md) for measured workloads and open budgets.
 - Documented the Goluam v0.5.0 refactoring handoff and `timelineViewport` vs `VirtualList` comparison in [the migration guide](docs/migrate-0.5.0.md#goluam-refactoring-handoff-verified-v050-apis).
+- Documented the tested Windows ConPTY `hInput` non-BMP Unicode input limitation in [the terminal guide](docs/terminal.md).
 
 ### Fixed
 - Reset editor values and undo history when a reused widget ID changes binding, preventing masked input from appearing in another field.

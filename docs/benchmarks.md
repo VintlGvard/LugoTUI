@@ -2,11 +2,20 @@
 
 ## v0.5.0 independent audit
 
-See the [pre-release audit](../PRE_RELEASE_AUDIT.md#performance) for the paired `v0.4.1` comparison, individual sparse p95 results and idle RSS samples. After commit `a67f3b0` (focus traversal reuse), `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After commit `d6b2da7` (direct ASCII print path), all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
+After commit `202a69c` (focus traversal reuse), `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After commit `c01aa56` (direct ASCII print path), all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
+
+Linux PTY idle RSS (`80×24`, `TERM=xterm-256color`, `GOMAXPROCS=2`, `THP=[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and 0 voluntary ctxt switches on the measured thread) in the subsequent independent audit series on `c01aa56`:
+
+| Mode | Three runs (KiB) | Median / Max (KiB) |
+| --- | --- | ---: |
+| Pure Go | 13,080 / 16,292 / 15,832 | 15,832 / 16,292 (15.91 MiB) |
+| Lua retained | 15,948 / 14,200 / 15,940 | 15,940 / 15,948 (15.57 MiB) |
+| Lua reactive | 15,968 / 14,244 / 16,272 | 15,968 / 16,272 (15.89 MiB) |
+| Hybrid | 16,256 / 13,848 / 16,252 | 16,252 / 16,256 (15.88 MiB) |
 
 ## v0.5.0 pre-release comparison
 
-Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). Baseline is `v0.4.1` (`8b906d9`), `DevTools checkpoint` is `b33a255`, and `v0.5.0 pre-audit` is after CoW overlay/binding indexing (`b251edc`) and model snapshot cloning optimization (`b88070d`), with DevTools off.
+Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). Baseline is `v0.4.1` (`8b906d9`), `DevTools checkpoint` is `c9c1552`, and `v0.5.0 pre-audit` is after CoW overlay/binding indexing (`03a9663`) and model snapshot cloning optimization (`33df465`), with DevTools off.
 
 | Fixture | v0.4.1 baseline | DevTools checkpoint | v0.5.0 pre-audit |
 | --- | ---: | ---: | ---: |
@@ -21,7 +30,7 @@ Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchm
 | CanvasPrintASCII & MatchKeymap/* | direct: 2.70 µs / 784 / 37; keymap: 2.51 µs / 768 / 49 | draw & keymap: 0 B/op, 0 allocs/op | draw & keymap: 0 B/op, 0 allocs/op |
 
 Stripped static Linux/amd64 CLI (`CGO_ENABLED=0 -buildvcs=false -trimpath -ldflags='-s -w'`): **8,425,632 B (8.04 MiB)** vs 10 MiB budget (updated after final audit edits to **8,433,824 B / 8.04 MiB**).
-Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. Hybrid exceeded 16 MiB by 24–32 KiB with `8,192 KiB` of `AnonHugePages`, versus 14.03 MiB RSS with `6,144 KiB` of `AnonHugePages`. The 2 MiB step explains much of the variation, but RSS also varies at the same huge-page count. Live Go `HeapAlloc` for a static scene was ~1.2–1.3 MiB. In the subsequent independent audit series, all modes stayed within 16 MiB (max 16,292 KiB / **15.91 MiB** overall, Hybrid max 16,256 KiB / **15.88 MiB**). The 16 MiB budget remains unchanged; the historical +32 KiB overshoot under `THP=always` is documented as a pending owner-approved exception.
+Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. Hybrid exceeded 16 MiB by 24–32 KiB with `8,192 KiB` of `AnonHugePages`, versus 14.03 MiB RSS with `6,144 KiB` of `AnonHugePages`. The 2 MiB step explains much of the variation, but RSS also varies at the same huge-page count. Live Go `HeapAlloc` for a static scene was ~1.2–1.3 MiB. In the subsequent independent audit series, all modes stayed within 16 MiB (max 16,292 KiB / **15.91 MiB** overall, Hybrid max 16,256 KiB / **15.88 MiB**). The 16 MiB budget remains unchanged; the historical +32 KiB overshoot under `THP=always` is an owner-approved documented exception.
 
 ## v0.5.0 development checkpoint
 
