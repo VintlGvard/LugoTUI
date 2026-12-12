@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 import json
 import pathlib
+import re
 import sys
+import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
+from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIST = ROOT / "site/.vitepress/dist"
+BASE = "https://vintlgvard.github.io/LugoTUI/"
 
 REQUIRED_FILES = [
     "index.html",
@@ -54,9 +58,21 @@ class PageParser(HTMLParser):
         self.og_title: str | None = None
         self.og_desc: str | None = None
         self._in_jsonld = False
+        self.ids: set[str] = set()
+        self.h1 = 0
+        self.og_url = None
+        self.og_image = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         d = dict(attrs)
+        if element_id := d.get("id"):
+            self.ids.add(element_id)
+        if tag == "h1":
+            self.h1 += 1
+        if tag == "meta" and d.get("property") == "og:url":
+            self.og_url = d.get("content")
+        if tag == "meta" and d.get("property") == "og:image":
+            self.og_image = d.get("content")
         if tag == "a" and d.get("href"):
             self.links.append(d["href"])  # type: ignore[arg-type]
         elif tag == "img" and d.get("src"):
@@ -93,6 +109,8 @@ def main() -> None:
     descs: dict[str, list[str]] = {}
     meta_descs: dict[str, list[str]] = {}
     issues: list[tuple[str, str]] = []
+    pages = {}
+    links = []
 
     html_files = sorted(DIST.rglob("*.html"))
     for hf in html_files:
@@ -102,8 +120,14 @@ def main() -> None:
         parser = PageParser()
         parser.feed(hf.read_text(encoding="utf-8"))
 
-        if not parser.canon:
-            issues.append((rel, "missing canonical link"))
+        url = BASE if rel == "index.html" else BASE + rel
+        pages[url] = parser.ids
+        if parser.canon != url or parser.og_url != url:
+            issues.append((rel, "canonical or og:url mismatch"))
+        if parser.og_image != BASE + "social-preview.png":
+            issues.append((rel, "unexpected og:image"))
+        if parser.h1 != 1:
+            issues.append((rel, f"expected one h1, got {parser.h1}"))
         if not parser.meta_desc:
             issues.append((rel, "missing meta description"))
         if not parser.og_title or not parser.og_desc:
@@ -128,22 +152,28 @@ def main() -> None:
                 if ld.get("@type") != "SoftwareApplication":
                     issues.append((rel, f"unexpected JSON-LD @type: {ld.get('@type')}"))
 
-        for attr in parser.links + parser.imgs:
-            if attr.startswith(("http://", "https://", "mailto:", "#", "data:")):
-                continue
-            clean = attr.split("#", 1)[0].split("?", 1)[0]
-            if not clean:
-                continue
-            if clean.startswith("/LugoTUI/"):
-                target = DIST / clean[len("/LugoTUI/"):]
-            elif clean.startswith("/"):
-                target = DIST / clean[1:]
-            else:
-                target = (hf.parent / clean).resolve()
-            if target.is_dir():
-                target = target / "index.html"
-            if not target.exists():
-                issues.append((rel, f"broken reference {attr} -> {target}"))
+        links.extend((rel, urljoin(url, attr)) for attr in parser.links + parser.imgs)
+
+    sitemap = ET.parse(DIST / "sitemap.xml")
+    locations = sitemap.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")
+    if len(locations) != len(pages) or {loc.text for loc in locations} != set(pages):
+        issues.append(("sitemap.xml", "expected every canonical page exactly once"))
+    if f"Sitemap: {BASE}sitemap.xml" not in (DIST / "robots.txt").read_text():
+        issues.append(("robots.txt", "incorrect sitemap URL"))
+    llms = (DIST / "llms.txt").read_text()
+    links.extend(("llms.txt", urljoin(BASE, attr)) for attr in re.findall(r"\]\(([^)]+)\)", llms))
+    for rel, link in links:
+        parts = urlsplit(link)
+        if parts.netloc != urlsplit(BASE).netloc:
+            continue
+        url = parts._replace(query="", fragment="").geturl()
+        if not url.startswith(BASE):
+            issues.append((rel, f"outside Pages base: {url}"))
+        elif url in pages:
+            if parts.fragment and unquote(parts.fragment) not in pages[url]:
+                issues.append((rel, f"unknown anchor: {link}"))
+        elif not (DIST / unquote(url.removeprefix(BASE))).is_file():
+            issues.append((rel, f"broken reference: {link}"))
 
     dup_titles = {k: v for k, v in titles.items() if len(v) > 1}
     dup_descs = {k: v for k, v in descs.items() if len(v) > 1}

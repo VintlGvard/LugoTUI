@@ -7,7 +7,8 @@
 - [Overview & Quickstart](https://vintlgvard.github.io/LugoTUI/quickstart.html): Install the CLI, Go library, or Lua runner and build a first reactive app.
 - [CLI Installation](https://vintlgvard.github.io/LugoTUI/docs/install.html): Prebuilt 6-platform release archives, SHA256 verification, PATH setup, and Go source builds.
 - [Pure Go Guide](https://vintlgvard.github.io/LugoTUI/pure-go.html): Fluent Pure-Go View Builder DSL, reactive `WithViewFunc`, `Memo`, `Canvas`, and `tuitest.Pilot`.
-- [Lua Applications](https://vintlgvard.github.io/LugoTUI/docs/lua-apps.html): Retained `view`, reactive `render(state)`, `watch` callbacks, multi-file `WithLuaRoot`/`WithLuaFS`, 150 ms hot reload, and LuaLS types.
+- [Lua Applications](https://vintlgvard.github.io/LugoTUI/docs/lua-apps.html): Retained `view`, reactive `render(state)`, `watch` callbacks, file-backed reload and LuaLS types.
+- [Reload test](https://vintlgvard.github.io/LugoTUI/examples/README.html#request-trace): Reproduce a hybrid chart change and rollback with Pilot.
 - [Hybrid Go/Lua Slots](https://vintlgvard.github.io/LugoTUI/docs/hybrid-slots.html): Mount native Go widgets and `Canvas` inside Lua layouts via `WithSlot` and `ui.slot`.
 - [Go and Lua API Parity](https://vintlgvard.github.io/LugoTUI/docs/go-lua-parity.html): Shared runtime capabilities and language boundaries.
 - [Widgets & DSL Contract](https://vintlgvard.github.io/LugoTUI/docs/widgets.html): Flex, Grid, overlays, modals, editors, atomic spans, collections, and rich documents.

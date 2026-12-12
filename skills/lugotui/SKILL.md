@@ -5,7 +5,7 @@ description: Build, test, debug or migrate LugoTUI terminal apps in Pure Go or G
 
 # LugoTUI v0.5.0
 
-Check the consumer's module version before suggesting APIs. This guide describes v0.5.0; follow the pinned revision's source and `--help` on an older app. Lua `api_version` and IPC `protocol_version` remain `1`. See the [v0.4.1 migration guide](../../docs/migrate-0.5.0.md) for runnable old and new code.
+Check the consumer's module version before suggesting APIs. This guide describes v0.5.0; follow the pinned revision's source and `--help` on an older app. Lua `api_version` and IPC `protocol_version` remain `1`. See the [v0.4.1 migration guide](https://vintlgvard.github.io/LugoTUI/docs/migrate-0.5.0.html) for runnable old and new code.
 
 ## Choose the view model
 
@@ -17,7 +17,7 @@ Check the consumer's module version before suggesting APIs. This guide describes
 | Reactive Lua | Same host; return `render = function(state) ... end` **instead of** `view` | Write the model with `ui.set` in actions; render reads a detached draft snapshot. |
 | Hybrid | `WithSlot("workspace", builder)` and `ui.slot("workspace", {...})` | Go and Lua share one tree and one runtime. The slot factory runs on mount, not every model change. |
 
-Use a managed `Program` for terminal and lifecycle control. For headless Go embedding use `tui.Load`, `LoadView` or `LoadViewFunc`; the embedder owns input, drawing, task delivery and closing. Go source contracts are in [`tui/`](../../tui/) and the [root facade](../../lugotui.go). For Lua, read the [schema](../../docs/component-schema.md), [LuaLS annotations](../../docs/lugotui.d.lua) and [Go/Lua parity](../../docs/go-lua-parity.md) before inventing a property or constructor. The annotations are for the editor, not `require`.
+Use a managed `Program` for terminal and lifecycle control. For headless Go embedding use `tui.Load`, `LoadView` or `LoadViewFunc`; the embedder owns input, drawing, task delivery and closing. Check [`tui`](https://pkg.go.dev/github.com/VintlGvard/LugoTUI@v0.5.0/tui) and the [root facade](https://pkg.go.dev/github.com/VintlGvard/LugoTUI@v0.5.0). For Lua, verify properties and constructors against the [schema](https://vintlgvard.github.io/LugoTUI/docs/component-schema.html), [LuaLS annotations](https://github.com/VintlGvard/LugoTUI/blob/v0.5.0/docs/lugotui.d.lua) and [Go/Lua parity](https://vintlgvard.github.io/LugoTUI/docs/go-lua-parity.html). The annotations are for the editor, not `require`.
 
 ## Use the existing widgets
 
@@ -26,7 +26,7 @@ Use a managed `Program` for terminal and lifecycle control. For headless Go embe
 - For a composer choose `Textarea(...).SubmitOnEnter(true)` / `submit_on_enter = true`. `Ctrl+J` adds a hard newline if the terminal cannot report modified Enter. Keep ordinary typing and terminal paste usable; add app shortcuts deliberately. `AppReservedKeys()` lets Ctrl+C reach the editor; the default managed runner reserves it for quit. A command palette does not install a global shortcut by itself.
 - Use `RichView` (Lua `ui.viewport{document=...}`), `MarkdownStream`, `CodeBlock` and `DiffView` for rich content. Start with `VirtualList` for a large passive list; its bounded row cache can rebuild on resize or eviction. Go `Canvas` extensions are optional interfaces, not new required methods.
 
-[Harbor Log](../../examples/reference/README.md) combines these widgets, key chords and a terminal handoff. The [widget guide](../../docs/widgets.md) describes overlay priority, focus restoration, close reasons and scroll. Use [terminal fallbacks](../../docs/terminal.md) for keyboards without modified Enter, monochrome and mouse/clipboard limits.
+[Harbor Log](https://vintlgvard.github.io/LugoTUI/examples/reference/README.html) combines these widgets, key chords and a terminal handoff. The [widget guide](https://vintlgvard.github.io/LugoTUI/docs/widgets.html) describes overlay priority, focus restoration, close reasons and scroll. Use [terminal fallbacks](https://vintlgvard.github.io/LugoTUI/docs/terminal.html) for keyboards without modified Enter, monochrome and mouse/clipboard limits.
 
 ## Keep work on the right side of a commit
 
@@ -35,25 +35,25 @@ Use a managed `Program` for terminal and lifecycle control. For headless Go embe
 3. Keep interactive `Exec` / `Suspend`, system clipboard and files in trusted Go. Queue handoff from an owner callback or call `Program.ExecContext` from a worker, as Harbor Log does. Give Lua only the capabilities it needs; `ui.clipboard_get` can read the configured adapter in actions and `ui.clipboard_set` stages a write. Default OSC 52 reads the last local write, not the system clipboard.
 4. In a reactive view, memoize an expensive subtree only if its inputs are stable. Change the `Memo` / `ui.memo` key when captured values change; configure the node inside the builder and mount it once. Keys are not widget IDs. Only mounted entries from the last successful render survive; reload starts with an empty memo cache. Retained Lua's `ui.memo` does not cache.
 
-For file-backed Lua use `WithLuaRoot` or `--lua-root` to allow confined imports, `WithLuaFS` for a trusted Go filesystem. Load new imports during initialization; hot reload watches the dependency graph and preserves the last valid app. Without that explicit filesystem, only `require("ui")` is supported. The in-process VM is not a security boundary. Use the stock static CLI with [Linux `--sandbox`](../../docs/sandbox.md) for untrusted scripts, without a socket, DevTools, module filesystem or Go hooks.
+For file-backed Lua use `WithLuaRoot` or `--lua-root` to allow confined imports, `WithLuaFS` for a trusted Go filesystem. Load new imports during initialization; hot reload watches the dependency graph and preserves the last valid app. Without that explicit filesystem, only `require("ui")` is supported. The in-process VM is not a security boundary. Use the stock static CLI with [Linux `--sandbox`](https://vintlgvard.github.io/LugoTUI/docs/sandbox.html) for untrusted scripts, without a socket, DevTools, module filesystem or Go hooks.
 
 ## Verify before claiming success
 
 ```sh
 lugotui --app app.lua --check
 lugotui --app app.lua --snapshot
-go run ./examples/reference -hybrid -check
-go test ./examples/reference
 ```
 
-`--check` loads, lays out and paints one headless frame. `--snapshot` prints semantic JSON, not the terminal content. For interactive tests, drive `tuitest.Pilot` with keyboard, paste, clicks, resize and `Advance`; assert text, focus, bounds and clipping. Use `WithProgramFactory` to run the same options as the app alongside the harness options. Synchronize worker completion separately from the virtual clock. A green headless test or cross-build does not replace a native terminal handoff/restore test. Review the [architecture and test contracts](../../docs/architecture.md#deterministic-tests).
+`--check` loads, lays out and paints one headless frame. `--snapshot` prints semantic JSON, not the terminal content. Use these commands for standalone trusted Lua only. For a Go host, run the consumer's Go tests. Only in a LugoTUI checkout, try `go run ./examples/reference -hybrid -check` and `go test ./examples/reference`.
 
-When editing component metadata or Lua bindings, regenerate the catalog/JSON Schema and LuaLS from [the documented commands](../../docs/widgets.md#component-schema-and-generated-references), then run the drift and parity tests. Do not hand-edit generated files. When authoring Lua, [configure LuaLS](../../docs/lua-apps.md#lua-language-server) and run a runtime check too.
+For interactive tests, drive `tuitest.Pilot` with keyboard, paste, clicks, resize and `Advance`; assert text, focus, bounds and clipping. Use `WithProgramFactory` to run the same options as the app alongside the harness options. Synchronize worker completion separately from the virtual clock. A green headless test or cross-build does not replace a native terminal handoff/restore test. Review the [architecture and test contracts](https://vintlgvard.github.io/LugoTUI/docs/architecture.html#deterministic-tests).
+
+When editing component metadata or Lua bindings, regenerate the catalog/JSON Schema and LuaLS from [the documented commands](https://vintlgvard.github.io/LugoTUI/docs/widgets.html#component-schema-and-generated-references), then run the drift and parity tests. Do not hand-edit generated files. When authoring Lua, [configure LuaLS](https://vintlgvard.github.io/LugoTUI/docs/lua-apps.html#lua-language-server) and run a runtime check too.
 
 ## Inspect a running app safely
 
 - For visual geometry and focus, start with `--dev-tools` or `WithDevTools()`, then F12. Use `--dev-tools-key` if needed. It is local and does not enable the socket. Model values are not shown by default; do not opt secrets into the model allowlist or use them as node IDs.
-- For agent automation, use a private local `--socket` / `WithSocket(path)` endpoint and the [v1 wire contract](../../docs/socket-protocol.md). Send one JSON object per line. Socket clients are trusted: `message` can invoke app actions, `apply` can mutate retained trees, and `events` drains the only queue (if Go `OnEvent` does not consume it). Do not forward the socket over a network.
+- For agent automation, use a private local `--socket` / `WithSocket(path)` endpoint and the [v1 wire contract](https://vintlgvard.github.io/LugoTUI/docs/socket-protocol.html). Send one JSON object per line. Socket clients are trusted: `message` can invoke app actions, `apply` can mutate retained trees, and `events` drains the only queue (if Go `OnEvent` does not consume it). Do not forward the socket over a network.
 
 ```jsonl
 {"method":"snapshot"}
@@ -61,4 +61,4 @@ When editing component metadata or Lua bindings, regenerate the catalog/JSON Sch
 {"method":"inspect_metrics"}
 ```
 
-Use `snapshot.result.Revision` in `packet.revision` for `apply`, and check `LayoutValid` before using `Bounds`. Reactive views reject `apply`; register an action that updates the model instead. Use the `payload` field for `message`, not `event`. `inspect_metrics` needs explicit `--debug-ipc` or `WithIPCDebug(true)` and a live socket; without it expect `unknown_command`. It returns frame timings and bounded event categories, not payloads, text, geometry, or the model. No debug write method exists. See [DevTools and diagnostics](../../docs/dev-tools.md) for redaction limits and check error `code` rather than matching the prose.
+Use `snapshot.result.Revision` in `packet.revision` for `apply`, and check `LayoutValid` before using `Bounds`. Reactive views reject `apply`; register an action that updates the model instead. Use the `payload` field for `message`, not `event`. `inspect_metrics` needs explicit `--debug-ipc` or `WithIPCDebug(true)` and a live socket; without it expect `unknown_command`. It returns frame timings and bounded event categories, not payloads, text, geometry, or the model. No debug write method exists. See [DevTools and diagnostics](https://vintlgvard.github.io/LugoTUI/docs/dev-tools.html) for redaction limits and check error `code` rather than matching the prose.

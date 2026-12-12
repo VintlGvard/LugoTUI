@@ -7,11 +7,13 @@ description: Build declarative, reactive, and zero-CGO terminal UIs in Pure Go w
 
 LugoTUI ships a fluent, type-safe Go DSL (`github.com/VintlGvard/LugoTUI`) built on top of `tcell` with zero CGO (`CGO_ENABLED=0`). Choose between retained trees (`QuickView` / `WithView`) and reactive state-derived views (`QuickViewFunc` / `WithViewFunc`).
 
-<!--@include: ../README.md{57,88}-->
+<!--@include: ../README.md#go-->
 
 ## DSL Constructors & Layout Primitives
 
-<!--@include: ../docs/widgets.md{20,180}-->
+Start with a `Column` for vertical flow and a `Row` for horizontal flow. Set `Gap` on the parent and `Grow` on the child that should take spare space. Give interactive nodes stable IDs so focus and tests survive layout changes.
+
+See the [constructor list](/docs/widgets#constructors), [grid and wrapping](/docs/widgets#grid-and-wrapping-flex-containers), [memoization](/docs/widgets#memoizing-a-subtree-in-a-go-viewfunc) and [custom Canvas API](/docs/widgets#custom-canvas-api-canvas).
 
 ## Further reading
 

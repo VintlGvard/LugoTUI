@@ -8,7 +8,7 @@ const repoRoot = path.resolve(here, '../..')
 const siteUrl = 'https://vintlgvard.github.io/LugoTUI'
 
 const pageDescriptions: Record<string, string> = {
-  'index.md': 'Declarative terminal UI (TUI) framework for Go 1.24+ and Lua 5.1 with reactive rendering, 150 ms hot reload, rich widgets, AI-agent IPC/DevTools, and zero CGO.',
+  'index.md': 'Build terminal UIs in Go and reload Lua layouts around native widgets. Replay a real Pilot test, then try the CLI, Go counter and embedded Lua examples.',
   'quickstart.md': 'Get started with LugoTUI v0.5.0 using the standalone CLI, Pure Go View Builder DSL, or hot-reloadable Lua views.',
   'pure-go.md': 'Build declarative and reactive terminal UIs in Pure Go with LugoTUI View DSL, WithViewFunc, Memo, Canvas, and tuitest.Pilot.',
   'ai-agents.md': 'Connect AI coding agents to LugoTUI via local JSON Lines IPC (--socket), F12 DevTools, Linux bubblewrap sandbox, and Agent Skills.',
@@ -16,7 +16,7 @@ const pageDescriptions: Record<string, string> = {
   'changelog.md': 'LugoTUI release history following Keep a Changelog and Semantic Versioning.',
   'contributing.md': 'Development setup, test commands, schema regeneration, and contribution guidelines for LugoTUI.',
   'docs/install.md': 'Install the LugoTUI CLI from verified 6-platform release archives or build from Go 1.24+ source.',
-  'docs/lua-apps.md': 'Author multi-file Lua apps with WithLuaRoot, WithLuaFS, 150 ms hot reload, watch callbacks, reactive render(state), and LuaLS.',
+  'docs/lua-apps.md': 'Author multi-file Lua apps with WithLuaRoot, WithLuaFS, file-backed hot reload, watch callbacks, reactive render(state), and LuaLS.',
   'docs/hybrid-slots.md': 'Mount native Go widgets and Canvas surfaces inside Lua layouts using WithSlot and ui.slot in one unified runtime tree.',
   'docs/go-lua-parity.md': 'Capability matrix and language boundaries across Pure Go and Lua 5.1 in LugoTUI.',
   'docs/widgets.md': 'Complete guide to LugoTUI containers, Flexbox, Grid, overlays, modals, editors, atomic spans, collections, and rich views.',
@@ -55,10 +55,14 @@ function rewriteRepoLinksPlugin(md: { core: { ruler: { after: (name: string, rul
       for (const child of token.children) {
         if (child.type !== 'link_open') continue
         const href = child.attrGet('href')
-        if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('#') || href.startsWith('mailto:')) {
+        if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:')) {
           continue
         }
-        const [rawPath, hash] = href.split('#')
+        const [rawPath, fragment] = href.split('#')
+        const hash = fragment?.replace(/[_-]+/g, '-').replace(/^(\d)/, '_$1')
+        if (hash && (rawPath === '' || rawPath.endsWith('.md'))) {
+          child.attrSet('href', `${rawPath}#${hash}`)
+        }
         if (!rawPath || rawPath.startsWith('/')) continue
         const resolved = path.posix.normalize(path.posix.join(fileDir.split(path.sep).join('/'), rawPath))
         const targetFs = path.resolve(repoRoot, resolved)
