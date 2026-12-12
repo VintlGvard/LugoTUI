@@ -20,9 +20,15 @@ type nodeLocation struct {
 }
 
 type treeIndex struct {
-	locations map[string]nodeLocation
-	textBytes int
-	anonymous int
+	locations   map[string]nodeLocation
+	boundIDs    map[string]struct{}
+	textBytes   int
+	anonymous   int
+	hasOverlays bool
+}
+
+func nodeHasOverlay(n *widgets.Node) bool {
+	return widgets.IsPortalNode(n) || widgets.Flag(n, "modal")
 }
 
 func indexCommittedTree(root *widgets.Node, size int) *treeIndex {
@@ -37,6 +43,15 @@ func indexCommittedTree(root *widgets.Node, size int) *treeIndex {
 			anonymous = append(slices.Clone(location.anonymous), location.slot)
 		} else {
 			idx.locations[n.ID] = location
+			if widgets.Str(n, "bind", "") != "" {
+				if idx.boundIDs == nil {
+					idx.boundIDs = make(map[string]struct{})
+				}
+				idx.boundIDs[n.ID] = struct{}{}
+			}
+		}
+		if !idx.hasOverlays && nodeHasOverlay(n) {
+			idx.hasOverlays = true
 		}
 		idx.textBytes += nodeTextBytes(n)
 		for i, child := range n.Children {
@@ -64,6 +79,32 @@ type treeEdit struct {
 	copiedChildren map[*widgets.Node]bool
 	ownedAnonymous map[*widgets.Node]bool
 	ownsLocations  bool
+	ownsBoundIDs   bool
+}
+
+func (e *treeEdit) setBoundID(id string, bound bool) {
+	if bound {
+		if _, ok := e.index.boundIDs[id]; ok {
+			return
+		}
+		if !e.ownsBoundIDs {
+			e.index.boundIDs = maps.Clone(e.index.boundIDs)
+			e.ownsBoundIDs = true
+		}
+		if e.index.boundIDs == nil {
+			e.index.boundIDs = make(map[string]struct{})
+		}
+		e.index.boundIDs[id] = struct{}{}
+		return
+	}
+	if _, ok := e.index.boundIDs[id]; !ok {
+		return
+	}
+	if !e.ownsBoundIDs {
+		e.index.boundIDs = maps.Clone(e.index.boundIDs)
+		e.ownsBoundIDs = true
+	}
+	delete(e.index.boundIDs, id)
 }
 
 func newTreeEdit(r *Runtime) treeEdit {
@@ -170,6 +211,7 @@ func (e *treeEdit) replace(op widgets.Operation, last bool) bool {
 		}
 		delete(e.index.locations, node.ID)
 		delete(e.nodes, node.ID)
+		e.setBoundID(node.ID, false)
 		e.changed[node.ID] = true
 	}
 	replacement := widgets.CloneNode(op.Tree)
@@ -194,6 +236,10 @@ func (e *treeEdit) replace(op widgets.Operation, last bool) bool {
 		}
 		e.nodes[n.ID] = n
 		e.index.locations[n.ID] = at
+		e.setBoundID(n.ID, widgets.Str(n, "bind", "") != "")
+		if !e.index.hasOverlays && nodeHasOverlay(n) {
+			e.index.hasOverlays = true
+		}
 		e.changed[n.ID] = true
 		for i, child := range n.Children {
 			if !add(child, nodeLocation{parent: n.ID, slot: i, depth: at.depth + 1}) {
@@ -307,6 +353,10 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 			next.Cache.AnchorUnresolved = false
 		}
 		candidate.inspectNodeFeatures(next)
+		if !edit.index.hasOverlays && nodeHasOverlay(next) {
+			edit.index.hasOverlays = true
+		}
+		edit.setBoundID(id, widgets.Str(next, "bind", "") != "")
 		textBytes, valid := validateEditedNode(next)
 		if !valid || candidate.validateNodeActions(next) != nil {
 			return false
@@ -319,10 +369,19 @@ func (r *Runtime) tryCommitCow(staged []widgets.Operation) bool {
 	if candidate.needsFocusLayout() && candidate.layoutSizeKnown && (!candidate.inAction || candidate.focusLifecycle.hasAuto) {
 		return false
 	}
-	for id, n := range candidate.Nodes {
-		if edit.changed[id] || widgets.Str(n, "bind", "") != "" {
-			if !candidate.restoreEditedWidget(r, n, edit.changed[id]) {
+	for id := range edit.changed {
+		if n := candidate.Nodes[id]; n != nil {
+			if !candidate.restoreEditedWidget(r, n, true) {
 				return false
+			}
+		}
+	}
+	for id := range edit.index.boundIDs {
+		if !edit.changed[id] {
+			if n := candidate.Nodes[id]; n != nil {
+				if !candidate.restoreEditedWidget(r, n, false) {
+					return false
+				}
 			}
 		}
 	}

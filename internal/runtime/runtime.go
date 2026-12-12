@@ -677,6 +677,13 @@ func (r *Runtime) Generation() uint64 {
 	return r.generation
 }
 
+func (r *Runtime) buildOverlayIndex(sd uint64) *widgets.OverlayIndex {
+	if r.treeIndex != nil && !r.treeIndex.hasOverlays {
+		return widgets.BuildRootOnlyOverlayIndex(r.Root, r.Revision, sd)
+	}
+	return widgets.BuildOverlayIndex(r.Root, r.Revision, sd)
+}
+
 func (r *Runtime) OverlayIndex() *widgets.OverlayIndex {
 	if r == nil || r.Root == nil {
 		return nil
@@ -685,7 +692,7 @@ func (r *Runtime) OverlayIndex() *widgets.OverlayIndex {
 	if r.overlayIndex != nil && r.overlayIndex.Matches(r.Root, r.Revision, sd) {
 		return r.overlayIndex
 	}
-	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, sd)
+	r.overlayIndex = r.buildOverlayIndex(sd)
 	return r.overlayIndex
 }
 
@@ -748,7 +755,7 @@ func (r *Runtime) placeLayoutWithCache(w, h int, cache *layout.MeasureCache) {
 	r.lastLayoutH = h
 	r.lastLayoutRev = r.Revision
 	r.lastScrollDigest = r.scrollDigest()
-	r.overlayIndex = widgets.BuildOverlayIndex(r.Root, r.Revision, r.lastScrollDigest)
+	r.overlayIndex = r.buildOverlayIndex(r.lastScrollDigest)
 	if r.selection.Active && !r.selectionSource.Fits(r.Nodes[r.selection.NodeID]) {
 		r.clearTextSelection()
 	}

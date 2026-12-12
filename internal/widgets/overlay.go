@@ -86,6 +86,22 @@ func BuildOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
 	return idx
 }
 
+func BuildRootOnlyOverlayIndex(root *Node, rev, scrollDigest uint64) *OverlayIndex {
+	idx := &OverlayIndex{
+		Root:           root,
+		Rev:            rev,
+		ScrollDigest:   scrollDigest,
+		activeModalIdx: -1,
+	}
+	if root != nil && !Hidden(root) {
+		idx.Entries = []OverlayEntry{{
+			Node:   root,
+			ZIndex: Num(root, "z_index", 0),
+		}}
+	}
+	return idx
+}
+
 func FillOverlayIndex(idx *OverlayIndex, root *Node, rev, scrollDigest uint64) {
 	if idx == nil {
 		return
