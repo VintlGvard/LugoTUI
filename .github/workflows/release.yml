@@ -58,6 +58,7 @@ jobs:
 
   update-packages:
     needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -77,14 +78,16 @@ jobs:
           python3 .github/scripts/update_packages.py --version "$TAG" --checksums "$RUNNER_TEMP/SHA256SUMS.txt"
           python3 .github/scripts/update_packages.py --version "$TAG" --checksums "$RUNNER_TEMP/SHA256SUMS.txt" --verify
       - name: Publish Homebrew Tap formula
-        if: vars.HOMEBREW_TAP_REPO != '' && !contains(github.ref_name, '-')
+        if: vars.HOMEBREW_TAP_REPO != ''
         env:
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           if [[ -z "$TAP_TOKEN" ]]; then echo "HOMEBREW_TAP_TOKEN not set; skipping"; exit 0; fi
           trap 'rm -rf "$RUNNER_TEMP/homebrew-tap"' EXIT
           AUTH=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 | tr -d '\n')
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone "https://github.com/${{ vars.HOMEBREW_TAP_REPO }}.git" "$RUNNER_TEMP/homebrew-tap"
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone "https://github.com/$TAP_REPO.git" "$RUNNER_TEMP/homebrew-tap"
           mkdir -p "$RUNNER_TEMP/homebrew-tap/Formula"
           cp packaging/homebrew/Formula/lugotui.rb "$RUNNER_TEMP/homebrew-tap/Formula/lugotui.rb"
           cd "$RUNNER_TEMP/homebrew-tap"
@@ -93,14 +96,16 @@ jobs:
           git add Formula/lugotui.rb
           git diff --cached --quiet || (git commit -m "chore(lugotui): update formula to $TAG" && git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push)
       - name: Publish Scoop Bucket manifest
-        if: vars.SCOOP_BUCKET_REPO != '' && !contains(github.ref_name, '-')
+        if: vars.SCOOP_BUCKET_REPO != ''
         env:
+          BUCKET_REPO: ${{ vars.SCOOP_BUCKET_REPO }}
           SCOOP_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
         run: |
           if [[ -z "$SCOOP_TOKEN" ]]; then echo "SCOOP_BUCKET_TOKEN not set; skipping"; exit 0; fi
           trap 'rm -rf "$RUNNER_TEMP/scoop-bucket"' EXIT
           AUTH=$(printf 'x-access-token:%s' "$SCOOP_TOKEN" | base64 | tr -d '\n')
-          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone "https://github.com/${{ vars.SCOOP_BUCKET_REPO }}.git" "$RUNNER_TEMP/scoop-bucket"
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone "https://github.com/$BUCKET_REPO.git" "$RUNNER_TEMP/scoop-bucket"
           mkdir -p "$RUNNER_TEMP/scoop-bucket/bucket"
           cp packaging/scoop/lugotui.json "$RUNNER_TEMP/scoop-bucket/bucket/lugotui.json"
           cd "$RUNNER_TEMP/scoop-bucket"
@@ -109,20 +114,23 @@ jobs:
           git add bucket/lugotui.json
           git diff --cached --quiet || (git commit -m "chore(lugotui): update manifest to $TAG" && git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push)
       - name: Publish AUR lugotui-bin package
-        if: vars.AUR_PACKAGE_NAME != '' && !contains(github.ref_name, '-')
+        if: vars.AUR_PACKAGE_NAME != ''
         env:
           AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_HOST: ${{ vars.AUR_KNOWN_HOSTS }}
+          AUR_PACKAGE: ${{ vars.AUR_PACKAGE_NAME }}
         run: |
           if [[ -z "$AUR_KEY" ]]; then echo "AUR_SSH_PRIVATE_KEY not set; skipping"; exit 0; fi
-          trap 'rm -rf ~/.ssh/aur_key "$RUNNER_TEMP/aur-pkg"' EXIT
-          mkdir -p ~/.ssh
-          printf '%s\n' "$AUR_KEY" > ~/.ssh/aur_key
-          chmod 600 ~/.ssh/aur_key
-          ssh-keyscan -H aur.archlinux.org >> ~/.ssh/known_hosts
-          GIT_SSH_COMMAND="ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes" git clone "ssh://aur@aur.archlinux.org/${{ vars.AUR_PACKAGE_NAME }}.git" "$RUNNER_TEMP/aur-pkg"
+          if [[ -z "$AUR_HOST" ]]; then echo "::warning::AUR_KNOWN_HOSTS not set; skipping"; exit 0; fi
+          umask 077
+          trap 'rm -rf "$RUNNER_TEMP/aur_key" "$RUNNER_TEMP/aur_hosts" "$RUNNER_TEMP/aur-pkg"' EXIT
+          printf '%s\n' "$AUR_KEY" > "$RUNNER_TEMP/aur_key"
+          printf '%s\n' "$AUR_HOST" > "$RUNNER_TEMP/aur_hosts"
+          export GIT_SSH_COMMAND='ssh -i "$RUNNER_TEMP/aur_key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/aur_hosts"'
+          git clone "ssh://aur@aur.archlinux.org/$AUR_PACKAGE.git" "$RUNNER_TEMP/aur-pkg"
           cp packaging/aur/lugotui-bin/PKGBUILD packaging/aur/lugotui-bin/.SRCINFO "$RUNNER_TEMP/aur-pkg/"
           cd "$RUNNER_TEMP/aur-pkg"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add PKGBUILD .SRCINFO
-          git diff --cached --quiet || (git commit -m "chore: update to $TAG" && GIT_SSH_COMMAND="ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes" git push)
+          git diff --cached --quiet || (git commit -m "chore: update to $TAG" && git push)

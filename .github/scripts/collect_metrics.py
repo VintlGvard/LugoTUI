@@ -52,6 +52,35 @@ def resolve_token() -> str | None:
         return None
 
 
+def release_counts(token: str | None) -> tuple[int, int, dict | None]:
+    latest_status, latest = api_get(f"repos/{REPO}/releases/latest", token)
+    if latest_status not in (200, 404):
+        raise SystemExit(f"Latest release unavailable (HTTP {latest_status})")
+    total = archives = 0
+    summary = None
+    page = 1
+    while True:
+        status, releases = api_get(f"repos/{REPO}/releases?per_page=100&page={page}", token)
+        if status != 200 or not isinstance(releases, list):
+            raise SystemExit(f"Releases page {page} unavailable (HTTP {status})")
+        for release in releases:
+            if release["draft"]:
+                continue
+            assets = release["assets"]
+            downloads = sum(a["download_count"] for a in assets)
+            packages = sum(a["download_count"] for a in assets if a["name"].endswith((".tar.gz", ".zip")))
+            total += downloads
+            archives += packages
+            if latest_status == 200 and release["id"] == latest["id"]:
+                summary = {
+                    "tag": release["tag_name"], "published_at": release["published_at"],
+                    "downloads": downloads, "archive_downloads": packages,
+                }
+        if len(releases) < 100:
+            return total, archives, summary
+        page += 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--json-out", type=Path)
@@ -60,20 +89,7 @@ def main() -> None:
 
     token = resolve_token()
     _, repo_data = api_get(f"repos/{REPO}", token)
-    _, releases_data = api_get(f"repos/{REPO}/releases?per_page=100", token)
-
-    release_summary = []
-    total_downloads = 0
-    if isinstance(releases_data, list):
-        for rel in releases_data:
-            assets = rel.get("assets", [])
-            dl = sum(int(a.get("download_count", 0)) for a in assets)
-            total_downloads += dl
-            release_summary.append({
-                "tag": rel.get("tag_name"),
-                "published_at": rel.get("published_at"),
-                "downloads": dl,
-            })
+    total_downloads, archives, latest = release_counts(token)
 
     views_status, views_data = api_get(f"repos/{REPO}/traffic/views", token)
     clones_status, clones_data = api_get(f"repos/{REPO}/traffic/clones", token)
@@ -87,7 +103,7 @@ def main() -> None:
 
     pkg_status, _ = check_url(PKG_GO_DEV)
     skills_status, skills_body = check_url(SKILLS_SH)
-    skills_indexed = skills_status == 200 and "lugotui" in skills_body.lower() and "NEXT_HTTP_ERROR_FALLBACK" not in skills_body
+    skills_visible = skills_status == 200 and "lugotui — vintlgvard/lugotui" in skills_body.lower()
 
     metrics = {
         "collected_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -97,7 +113,8 @@ def main() -> None:
         "watchers": repo_data.get("subscribers_count") if isinstance(repo_data, dict) else None,
         "open_issues": repo_data.get("open_issues_count") if isinstance(repo_data, dict) else None,
         "release_downloads_total": total_downloads,
-        "latest_release": release_summary[0] if release_summary else None,
+        "archive_downloads_total": archives,
+        "latest_release": latest,
         "traffic": {
             "views_14d": views_data if views_status == 200 else {"unavailable_status": views_status},
             "clones_14d": clones_data if clones_status == 200 else {"unavailable_status": clones_status},
@@ -107,7 +124,7 @@ def main() -> None:
             "site_sitemap_status": sitemap_status,
             "site_sitemap_urls": sitemap_urls,
             "pkg_go_dev_status": pkg_status,
-            "skills_sh_indexed": skills_indexed,
+            "skills_sh_page_visible": skills_visible,
         },
     }
 
@@ -119,13 +136,16 @@ def main() -> None:
         f"| Stars | {metrics['stars']} |",
         f"| Forks | {metrics['forks']} |",
         f"| Watchers | {metrics['watchers']} |",
-        f"| Total Release Downloads (all tags) | {total_downloads} |",
-        f"| Latest Release (`{release_summary[0]['tag'] if release_summary else 'n/a'}`) Downloads | {release_summary[0]['downloads'] if release_summary else 0} |",
+        f"| Published asset downloads (including checksums and prereleases) | {total_downloads} |",
+        f"| ZIP and tar.gz downloads (including prereleases) | {archives} |",
+        f"| Latest stable (`{latest['tag']}`) archive downloads | {latest['archive_downloads']} |" if latest else "| Latest stable | n/a |",
         f"| Views (14d count / uniques) | {views_data.get('count', 'n/a')} / {views_data.get('uniques', 'n/a')} |" if views_status == 200 and isinstance(views_data, dict) else f"| Views (14d) | unavailable (HTTP {views_status}) |",
         f"| Clones (14d count / uniques) | {clones_data.get('count', 'n/a')} / {clones_data.get('uniques', 'n/a')} |" if clones_status == 200 and isinstance(clones_data, dict) else f"| Clones (14d) | unavailable (HTTP {clones_status}) |",
         f"| Sitemap URLs (`{SITE_SITEMAP}`) | {sitemap_urls} (HTTP {sitemap_status}) |",
         f"| `pkg.go.dev` Status | HTTP {pkg_status} |",
-        f"| `skills.sh` Indexed | {skills_indexed} (HTTP {skills_status}) |",
+        f"| `skills.sh` page recognized | {skills_visible} (HTTP {skills_status}) |",
+        "",
+        "Traffic and downloads include automation and repeated requests. They do not measure installations or active users.",
     ]
     md = "\n".join(md_lines) + "\n"
 
