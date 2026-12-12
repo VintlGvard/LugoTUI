@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-12
 
 Lua `api_version` and IPC `protocol_version` stay at `1`. Keep existing retained apps, or adopt reactive rendering incrementally. Use keyed literals for public structs with new fields. See the [v0.4.1 → v0.5.0 guide](docs/migrate-0.5.0.md).
 
