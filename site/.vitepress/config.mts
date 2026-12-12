@@ -153,18 +153,9 @@ export default defineConfig({
 
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/LugoTUI/favicon.svg' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
-    [
-      'link',
-      {
-        rel: 'stylesheet',
-        media: 'print',
-        onload: "this.media='all'",
-        href: 'https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap',
-      },
-    ],
-    ['meta', { name: 'theme-color', content: '#0e698a' }],
+    ['link', { rel: 'preload', as: 'font', href: '/LugoTUI/spline.woff2', type: 'font/woff2', crossorigin: '' }],
+    ['meta', { name: 'theme-color', content: '#ffbf40', media: '(prefers-color-scheme: light)' }],
+    ['meta', { name: 'theme-color', content: '#232420', media: '(prefers-color-scheme: dark)' }],
   ],
 
   transformPageData(pageData) {
