@@ -149,14 +149,25 @@ export default defineConfig({
 
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/LugoTUI/favicon.svg' }],
-    ['meta', { name: 'theme-color', content: '#0ea5e9' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
+    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
+    [
+      'link',
+      {
+        rel: 'stylesheet',
+        media: 'print',
+        onload: "this.media='all'",
+        href: 'https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap',
+      },
+    ],
+    ['meta', { name: 'theme-color', content: '#0e698a' }],
   ],
 
   transformPageData(pageData) {
     const rel = pageData.relativePath
     const isHome = rel === 'index.md'
     const pageTitle = isHome
-      ? 'LugoTUI — Declarative TUI Framework for Go and Lua'
+      ? 'LugoTUI | Declarative TUI Framework for Go and Lua'
       : `${pageData.title} | LugoTUI`
     const desc = pageData.frontmatter.description || pageDescriptions[rel] || pageDescriptions['index.md']
     const urlPath = rel === 'index.md' ? '' : rel.replace(/\.md$/, '.html')
@@ -217,7 +228,6 @@ export default defineConfig({
 
   themeConfig: {
     siteTitle: 'LugoTUI',
-    logo: '/favicon.svg',
     search: { provider: 'local' },
     editLink: {
       pattern: 'https://github.com/VintlGvard/LugoTUI/edit/main/:path',
@@ -228,14 +238,14 @@ export default defineConfig({
     ],
     footer: {
       message: 'Released under the MPL-2.0 License.',
-      copyright: 'LugoTUI v0.5.0 · Go 1.24+ & Embedded Lua 5.1',
+      copyright: 'LugoTUI v0.5.0 | Go 1.24+ and Embedded Lua 5.1',
     },
     nav: [
       { text: 'Quickstart', link: '/quickstart' },
       { text: 'Widgets', link: '/docs/widget-gallery' },
       { text: 'Examples', link: '/examples/README' },
-      { text: 'Comparison', link: '/docs/comparison' },
-      { text: 'AI Agents', link: '/ai-agents' },
+      { text: 'Compare', link: '/docs/comparison' },
+      { text: 'Agents', link: '/ai-agents' },
       { text: 'API', link: '/api-reference' },
     ],
     sidebar: [

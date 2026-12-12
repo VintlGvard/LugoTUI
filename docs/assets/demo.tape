@@ -8,23 +8,17 @@ Set Padding 16
 Set Theme "TokyoNight"
 Set TypingSpeed 30ms
 Set Framerate 24
-Set WindowBar Colorful
-Set BorderRadius 10
+Set BorderRadius 6
 
 Hide
 Type "CGO_ENABLED=0 go build -o /tmp/lugo-harbor ./examples/reference && CGO_ENABLED=0 go build -o /tmp/lugo-chat ./examples/ai_chat && CGO_ENABLED=0 go build -o /tmp/lugo-reactive ./examples/reactive && CGO_ENABLED=0 go build -o /tmp/lugo-cli ./cmd/lugotui && clear"
 Enter
 Sleep 2.5s
-Show
-
-Type "go run ./examples/reference -hybrid"
-Sleep 350ms
-Hide
-Ctrl+U
 Type "/tmp/lugo-harbor -hybrid"
-Show
 Enter
-Sleep 1.0s
+Sleep 600ms
+Show
+Sleep 600ms
 
 Tab
 Sleep 200ms

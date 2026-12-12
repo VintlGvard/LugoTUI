@@ -1,0 +1,147 @@
+:root {
+  color-scheme: light dark;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 136px;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 1.875rem;
+  --text-display-s: clamp(2rem, 3.2vw + 0.75rem, 3rem);
+  --text-display: clamp(2.35rem, 3.6vw + 0.85rem, 3.55rem);
+  --text-section: clamp(1.75rem, 2.2vw + 0.75rem, 2.5rem);
+  --text-title: clamp(1.125rem, 0.7vw + 0.85rem, 1.375rem);
+  --text-lead: clamp(1.0625rem, 0.35vw + 0.95rem, 1.25rem);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+
+  --container: 1240px;
+  --gutter: 40px;
+  --gap-columns: 32px;
+  --section-gap-s: 120px;
+  --section-gap: 128px;
+  --section-gap-l: 144px;
+
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+
+  --color-paper: oklch(98.4% 0.005 225);
+  --color-paper-2: oklch(95.2% 0.008 225);
+  --color-paper-3: oklch(91.6% 0.011 225);
+  --color-ink: oklch(18.5% 0.018 235);
+  --color-ink-2: oklch(33% 0.018 235);
+  --color-muted: oklch(45.5% 0.016 235);
+  --color-rule: oklch(84% 0.014 228);
+  --color-control-border: oklch(54% 0.018 230);
+
+  --color-accent: oklch(43.5% 0.135 222);
+  --color-accent-hover: oklch(37% 0.135 222);
+  --color-accent-ink: oklch(98.8% 0.004 225);
+  --color-accent-soft: color-mix(in oklab, oklch(43.5% 0.135 222) 12%, transparent);
+  --color-focus: oklch(43.5% 0.16 222);
+
+  --color-error: oklch(49% 0.19 27);
+  --color-success: oklch(45% 0.13 152);
+
+  --color-term-bg: oklch(19% 0.018 238);
+  --color-term-fg: oklch(93% 0.008 225);
+  --color-term-muted: oklch(72% 0.014 225);
+  --color-term-border: oklch(34% 0.020 236);
+  --color-term-kw: oklch(77% 0.13 212);
+  --color-term-fn: oklch(84% 0.12 162);
+  --color-term-str: oklch(83% 0.11 85);
+  --color-term-num: oklch(79% 0.12 310);
+
+  --font-display: "Archivo", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-card: 4px;
+  --radius-pill: 4px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+  --tracking-display: -0.025em;
+
+  --vp-font-family-base: var(--font-body);
+  --vp-font-family-mono: var(--font-mono);
+  --vp-c-bg: var(--color-paper);
+  --vp-c-bg-alt: var(--color-paper-2);
+  --vp-c-bg-elv: var(--color-paper);
+  --vp-c-bg-soft: var(--color-paper-2);
+  --vp-c-text-1: var(--color-ink);
+  --vp-c-text-2: var(--color-ink-2);
+  --vp-c-text-3: var(--color-muted);
+  --vp-c-divider: var(--color-rule);
+  --vp-c-gutter: var(--color-rule);
+  --vp-c-brand-1: var(--color-accent);
+  --vp-c-brand-2: var(--color-accent-hover);
+  --vp-c-brand-3: var(--color-accent);
+  --vp-c-brand-soft: var(--color-accent-soft);
+  --vp-button-brand-bg: var(--color-accent);
+  --vp-button-brand-text: var(--color-accent-ink);
+  --vp-button-brand-hover-bg: var(--color-accent-hover);
+  --vp-button-brand-hover-text: var(--color-accent-ink);
+  --vp-button-alt-bg: var(--color-paper-2);
+  --vp-button-alt-text: var(--color-ink);
+  --vp-button-alt-hover-bg: var(--color-paper-3);
+  --vp-button-alt-hover-text: var(--color-ink);
+  --vp-code-block-bg: var(--color-paper-2);
+  --vp-code-bg: var(--color-paper-2);
+  --vp-nav-bg-color: var(--color-paper);
+  --vp-sidebar-bg-color: var(--color-paper-2);
+}
+
+:root.dark {
+  --color-paper: oklch(15.5% 0.016 238);
+  --color-paper-2: oklch(19.5% 0.019 238);
+  --color-paper-3: oklch(24.0% 0.021 238);
+  --color-ink: oklch(94.5% 0.007 225);
+  --color-ink-2: oklch(82% 0.011 225);
+  --color-muted: oklch(71% 0.013 225);
+  --color-rule: oklch(30% 0.020 236);
+  --color-control-border: oklch(61% 0.018 228);
+
+  --color-accent: oklch(74% 0.13 212);
+  --color-accent-hover: oklch(81% 0.12 212);
+  --color-accent-ink: oklch(15.5% 0.016 238);
+  --color-accent-soft: color-mix(in oklab, oklch(74% 0.13 212) 14%, transparent);
+  --color-focus: oklch(79% 0.14 212);
+
+  --color-error: oklch(72% 0.17 27);
+  --color-success: oklch(74% 0.13 152);
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: 24px;
+    --section-gap-s: 80px;
+    --section-gap: 96px;
+    --section-gap-l: 120px;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --gutter: 16px;
+    --gap-columns: 20px;
+    --section-gap-s: 64px;
+    --section-gap: 72px;
+    --section-gap-l: 88px;
+  }
+}
