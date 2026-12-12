@@ -1,0 +1,8 @@
+go test fuzz v1
+byte('\x00')
+byte('\x00')
+byte('}')
+int8(41)
+int8(0)
+byte('\x02')
+[]byte("0")
