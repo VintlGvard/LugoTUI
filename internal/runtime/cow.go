@@ -430,7 +430,7 @@ func (r *Runtime) validateEditedFeatures(previous *Runtime) bool {
 func (r *Runtime) restoreEditedWidget(previous *Runtime, n *widgets.Node, edited bool) bool {
 	old := previous.Nodes[n.ID]
 	current := previous.State[n.ID]
-	if old == nil || old.Type != n.Type || current == nil {
+	if !sameWidgetIdentity(old, n) || current == nil {
 		current = initialWidgetState(n)
 	} else if edited {
 		current = state.CloneWidgetState(current)

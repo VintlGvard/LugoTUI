@@ -13,6 +13,52 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
+func TestEditorRebindIsolatesSensitiveValueAndHistory(t *testing.T) {
+	for _, mode := range []string{"password", "none"} {
+		for _, path := range []string{"replace", "patch", "unbind", "reconcile", "reveal"} {
+			t.Run(mode+"/"+path, func(t *testing.T) {
+				data := map[string]any{"secret": "private", "public": "visible"}
+				r, err := LoadNode(widgets.Input("secret").SetID("edit").Echo(mode), data, nil, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer r.Close()
+				if err := r.Paste("x"); err != nil {
+					t.Fatal(err)
+				}
+				if len(r.State["edit"].Undo) == 0 {
+					t.Fatal("expected an edit in history")
+				}
+				want := ""
+				switch path {
+				case "replace":
+					err = r.Replace("edit", widgets.Input("missing").SetID("edit"))
+				case "patch":
+					want = "visible"
+					err = r.Patch("edit", map[string]any{"bind": "public", "echo": "normal"})
+				case "unbind":
+					err = r.Replace("edit", widgets.Input("").SetID("edit"))
+				case "reconcile":
+					err = r.ReconcileTree(widgets.Input("missing").SetID("edit"))
+				case "reveal":
+					want = r.String("secret")
+					err = r.Patch("edit", map[string]any{"echo": "normal"})
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				s := r.State["edit"]
+				if s.Value != want || r.String("missing") != "" || r.String("public") != "visible" {
+					t.Fatal("editor value crossed binding boundary")
+				}
+				if (len(s.Undo)+len(s.Redo) > 0) != (path == "reveal") {
+					t.Fatal("history did not follow binding identity")
+				}
+			})
+		}
+	}
+}
+
 func TestTextareaAltEnterRespectsLimit(t *testing.T) {
 	r, err := Load(`return {view=ui.textarea{id='edit',text='x',char_limit=1}}`)
 	if err != nil {

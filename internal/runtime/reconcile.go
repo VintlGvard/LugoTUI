@@ -425,6 +425,16 @@ func (r *Runtime) EditorSpans(id string) []core.EditorSpan {
 	return nil
 }
 
+func sameWidgetIdentity(before, n *widgets.Node) bool {
+	if before == nil || before.Type != n.Type {
+		return false
+	}
+	if before != n && (n.Type == "input" || n.Type == "textarea") {
+		return widgets.Str(before, "bind", "") == widgets.Str(n, "bind", "")
+	}
+	return true
+}
+
 func initialWidgetState(n *widgets.Node) *state.WidgetState {
 	s := &state.WidgetState{Anchor: -1, Selected: max(0, int(widgets.Num(n, "selected", 0)))}
 	if def, ok := widgets.DefaultRegistry().Lookup(n.Type); ok && def.InitialValue != nil {
@@ -486,7 +496,7 @@ func (r *Runtime) restoreState(old *Runtime, reuse bool) error {
 		}
 		var s *state.WidgetState
 		shared := false
-		if before != nil && before.Type == n.Type && old.State[id] != nil {
+		if sameWidgetIdentity(before, n) && old.State[id] != nil {
 			shared = reuse && before == n
 			s = old.State[id]
 			if !shared {
