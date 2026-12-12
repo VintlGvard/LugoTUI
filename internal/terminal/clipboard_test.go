@@ -213,6 +213,23 @@ func (s *spyClipboardScreen) SetClipboard(data []byte) {
 	s.osc = append(s.osc, string(data))
 }
 
+func TestClipboardReadLargerThanPipe(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("requires sh")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	exact, err := runClipboardCommand(ctx, sh, []string{"-c", "printf 1234"}, "", false, 4)
+	if err != nil || exact != "1234" {
+		t.Fatalf("read at limit: %q, %v", exact, err)
+	}
+	out, err := runClipboardCommand(ctx, sh, []string{"-c", "while printf '%4096s' x; do :; done"}, "", false, 64)
+	if !errors.Is(err, ErrClipboardOversize) || out != "" {
+		t.Fatalf("overflow should stop the writer and discard clipboard data, got %d bytes, %v", len(out), err)
+	}
+}
+
 func TestCompositeClipboardFallbackAndOSC52Policy(t *testing.T) {
 	primaryEmpty := &stubClipboard{readVal: ""}
 	fallbackFilled := &stubClipboard{readVal: "stale-fallback"}

@@ -261,48 +261,45 @@ func sanitizeClipboardError(backend string, err error) error {
 	return fmt.Errorf("%s: clipboard command failed", backend)
 }
 
+type clipboardOutput struct {
+	text     strings.Builder
+	limit    int
+	oversize bool
+}
+
+func (out *clipboardOutput) Write(data []byte) (int, error) {
+	if len(data) > out.limit-out.text.Len() {
+		out.oversize = true
+		return 0, ErrClipboardOversize
+	}
+	return out.text.Write(data)
+}
+
 func runClipboardCommand(ctx context.Context, name string, args []string, stdin string, isWrite bool, maxBytes int) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.WaitDelay = 100 * time.Millisecond
+	cmd.Stderr = io.Discard
+	if maxBytes <= 0 {
+		maxBytes = core.MaxText
+	}
+	out := clipboardOutput{limit: maxBytes}
 	if isWrite {
 		cmd.Stdin = strings.NewReader(stdin)
 		cmd.Stdout = io.Discard
-		cmd.Stderr = io.Discard
-		if err := cmd.Run(); err != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return "", ctxErr
-			}
-			return "", err
-		}
-		return "", nil
+	} else {
+		cmd.Stdout = &out
 	}
-	stdout, err := cmd.StdoutPipe()
+	err := cmd.Run()
+	if ctxErr := ctx.Err(); ctxErr != nil && (!isWrite || err != nil) {
+		return "", ctxErr
+	}
+	if out.oversize {
+		return "", ErrClipboardOversize
+	}
 	if err != nil {
 		return "", err
 	}
-	cmd.Stderr = io.Discard
-	if err := cmd.Start(); err != nil {
-		return "", err
-	}
-	limit := int64(maxBytes)
-	if limit <= 0 {
-		limit = core.MaxText
-	}
-	data, readErr := io.ReadAll(io.LimitReader(stdout, limit+1))
-	waitErr := cmd.Wait()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return "", ctxErr
-	}
-	if readErr != nil {
-		return "", readErr
-	}
-	if int64(len(data)) > limit {
-		return "", ErrClipboardOversize
-	}
-	if waitErr != nil {
-		return "", waitErr
-	}
-	return string(data), nil
+	return out.text.String(), nil
 }
 
 type CompositeWritePolicy int
