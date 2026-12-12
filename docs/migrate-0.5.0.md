@@ -124,3 +124,17 @@ See [Lua modules, watch callbacks and reload](lua-apps.md) for the restrictions 
 | A local child or system clipboard | Use the [managed runner](architecture.md#3-managed-runner-integration) and [clipboard policy](terminal.md#clipboard). Keep process and clipboard capabilities in the trusted Go host. |
 | Streamed text, code or diff views | Use the existing viewport state with a `StyledDocument` / `RichView`, `MarkdownStream`, `CodeBlock` or `DiffView`. [Harbor Log](../examples/reference/README.md) exercises these in one app. |
 | Native widgets in Lua | Pair `WithSlot` and `ui.slot` in a [trusted Go host](hybrid-slots.md). Add file imports explicitly with `WithLuaRoot` or `WithLuaFS`. |
+
+## Goluam refactoring handoff (verified v0.5.0 APIs)
+
+Compatibility of Goluam (`a076672`) against LugoTUI v0.5.0 is verified without modifying Goluam sources. When refactoring Goluam in its own cycle, use the verified LugoTUI v0.5.0 APIs below by subsystem:
+
+- **Clipboard and terminal lifecycle**: `NewSystemClipboard` / `NewSystemClipboardWithOptions`, `NewCompositeClipboard` with `WithClipboard`, `Program.ExecContext` / `Runtime.ExecContext`, `Program.SuspendContext` / `Runtime.SuspendContext`, `Program.SetMouse` / `Runtime.SetMouse`, `Program.SetTitle` / `Runtime.SetTitle`, and `WithReservedKeys(AppReservedKeys())` when Ctrl+C must reach focused editors or stop-turn handlers instead of quitting immediately.
+- **Modals, focus scopes, fuzzy selection, and layout**: `Dialog` / `ConfirmDialog` / `Modal` with `OnClose`, `CloseOnBackdrop`, `OnBackdropClick`, `Backdrop`, `Layer`, `ZIndex`, `AnchorTo` / `AnchorSpec`, `Select`, `CommandPalette` backed by `KeyBinding`, `RichList` / `List` with `ListItem`, `Filterable`, and `AlwaysFilter`, plus `Grid`, `Wrap`, `Split`, `Tabs`, `Runtime.Memo`, and `Runtime.Batch`.
+- **Composer and autocomplete**: `Textarea` / `Input` with `WordWrap`, `WrapMode`, `SubmitOnEnter`, `AutoHeight`, `MinHeight`, `MaxHeight`, `CursorStyle`, and `EditorSpans` (`EditorSpan` with `Atomic` and `Tag` for non-business-logic token ranges).
+- **Rich content and scrolling**: `StyledDocument`, `ParseANSI`, `RichView`, `MarkdownStream`, `CodeBlock`, `DiffView`, `SyntaxHighlighter`, `VirtualList`, `StickyBottom`, and `ShowScrollbar`.
+
+Keep Goluam domain components and already-fixed infrastructure in Goluam:
+- **`dirtyTracker`** was already fixed in Goluam Phase 0 and must **not** be listed for removal.
+- **`timelineViewport`** remains recommended for Goluam's chat timeline in this cycle: in matched 10,000-entry (`120×36`) benchmarks, `timelineViewport` was faster on per-token `streaming_append` (~296 µs / 46.8 KB vs ~464 µs / 145.2 KB) and in-place `scroll_step` (~221 µs vs ~533 µs) due to direct `streamText` tail measurement and domain tool grouping, whereas LugoTUI `VirtualList` was faster on `warm_tail` (~124 µs / 368 B vs ~220 µs / 19.0 KB), ~9.9× faster on `resize_toggle` (~0.96 ms / 1.14 MB vs ~9.51 ms / 6.23 MB), and ~3× lower in steady heap (~2.43 MiB vs ~7.31 MiB). Adopt `VirtualList` selectively where resize speed or generic virtualized lists dominate rather than rewriting `timelineViewport` unnecessarily.
+- **Domain logic stays in Goluam**: `ToolCardRegistry`, `redact.Scrubber`, `draftManager`, `daemon`/RPC, `/connect` and provider/model catalog flows, `TimeMachine`, `TraceInspector`, `Handoff`, `@file` resolution, and slash command business logic.
