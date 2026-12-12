@@ -77,39 +77,44 @@ jobs:
           python3 .github/scripts/update_packages.py --version "$TAG" --checksums "$RUNNER_TEMP/SHA256SUMS.txt"
           python3 .github/scripts/update_packages.py --version "$TAG" --checksums "$RUNNER_TEMP/SHA256SUMS.txt" --verify
       - name: Publish Homebrew Tap formula
-        if: vars.HOMEBREW_TAP_REPO != ''
+        if: vars.HOMEBREW_TAP_REPO != '' && !contains(github.ref_name, '-')
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           if [[ -z "$TAP_TOKEN" ]]; then echo "HOMEBREW_TAP_TOKEN not set; skipping"; exit 0; fi
-          git clone "https://x-access-token:${TAP_TOKEN}@github.com/${{ vars.HOMEBREW_TAP_REPO }}.git" "$RUNNER_TEMP/homebrew-tap"
+          trap 'rm -rf "$RUNNER_TEMP/homebrew-tap"' EXIT
+          AUTH=$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone "https://github.com/${{ vars.HOMEBREW_TAP_REPO }}.git" "$RUNNER_TEMP/homebrew-tap"
           mkdir -p "$RUNNER_TEMP/homebrew-tap/Formula"
           cp packaging/homebrew/Formula/lugotui.rb "$RUNNER_TEMP/homebrew-tap/Formula/lugotui.rb"
           cd "$RUNNER_TEMP/homebrew-tap"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/lugotui.rb
-          git diff --cached --quiet || (git commit -m "chore(lugotui): update formula to $TAG" && git push)
+          git diff --cached --quiet || (git commit -m "chore(lugotui): update formula to $TAG" && git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push)
       - name: Publish Scoop Bucket manifest
-        if: vars.SCOOP_BUCKET_REPO != ''
+        if: vars.SCOOP_BUCKET_REPO != '' && !contains(github.ref_name, '-')
         env:
           SCOOP_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
         run: |
           if [[ -z "$SCOOP_TOKEN" ]]; then echo "SCOOP_BUCKET_TOKEN not set; skipping"; exit 0; fi
-          git clone "https://x-access-token:${SCOOP_TOKEN}@github.com/${{ vars.SCOOP_BUCKET_REPO }}.git" "$RUNNER_TEMP/scoop-bucket"
+          trap 'rm -rf "$RUNNER_TEMP/scoop-bucket"' EXIT
+          AUTH=$(printf 'x-access-token:%s' "$SCOOP_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" clone "https://github.com/${{ vars.SCOOP_BUCKET_REPO }}.git" "$RUNNER_TEMP/scoop-bucket"
           mkdir -p "$RUNNER_TEMP/scoop-bucket/bucket"
           cp packaging/scoop/lugotui.json "$RUNNER_TEMP/scoop-bucket/bucket/lugotui.json"
           cd "$RUNNER_TEMP/scoop-bucket"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add bucket/lugotui.json
-          git diff --cached --quiet || (git commit -m "chore(lugotui): update manifest to $TAG" && git push)
+          git diff --cached --quiet || (git commit -m "chore(lugotui): update manifest to $TAG" && git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push)
       - name: Publish AUR lugotui-bin package
-        if: vars.AUR_PACKAGE_NAME != ''
+        if: vars.AUR_PACKAGE_NAME != '' && !contains(github.ref_name, '-')
         env:
           AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
           if [[ -z "$AUR_KEY" ]]; then echo "AUR_SSH_PRIVATE_KEY not set; skipping"; exit 0; fi
+          trap 'rm -rf ~/.ssh/aur_key "$RUNNER_TEMP/aur-pkg"' EXIT
           mkdir -p ~/.ssh
           printf '%s\n' "$AUR_KEY" > ~/.ssh/aur_key
           chmod 600 ~/.ssh/aur_key

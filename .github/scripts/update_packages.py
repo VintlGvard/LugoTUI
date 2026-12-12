@@ -85,6 +85,7 @@ def render_homebrew(tag: str, ver: str, sums: dict[str, str]) -> str:
   test do
     assert_match "lugotui {tag}", shell_output("#{{bin}}/lugotui --version")
     system "#{{bin}}/lugotui", "--check"
+    system "#{{bin}}/lugotui", "--app", "#{{pkgshare}}/demo.lua", "--check"
   end
 end
 """

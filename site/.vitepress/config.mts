@@ -163,6 +163,7 @@ export default defineConfig({
     const canonical = `${siteUrl}/${urlPath}`
     const ogImage = `${siteUrl}/social-preview.png`
 
+    pageData.description = desc
     pageData.frontmatter.head ??= []
     pageData.frontmatter.head.push(
       ['link', { rel: 'canonical', href: canonical }],

@@ -32,5 +32,6 @@ class Lugotui < Formula
   test do
     assert_match "lugotui v0.5.0", shell_output("#{bin}/lugotui --version")
     system "#{bin}/lugotui", "--check"
+    system "#{bin}/lugotui", "--app", "#{pkgshare}/demo.lua", "--check"
   end
 end
