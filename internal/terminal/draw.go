@@ -26,7 +26,7 @@ func Put(s tcell.Screen, x, y int, text string, st tcell.Style, clip core.Rect) 
 				if isBuf {
 					cb.PutCellWidth(x, y, rune(text[i]), "", 1, st)
 				} else {
-					s.SetContent(x, y, rune(text[i]), nil, st)
+					s.Put(x, y, string([]byte{text[i]}), st)
 				}
 			}
 			x++

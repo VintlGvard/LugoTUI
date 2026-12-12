@@ -202,6 +202,35 @@ func TestModalBackdropScrimLayering(t *testing.T) {
 	}
 }
 
+func TestDirectCanvasASCIIClipsWithoutAllocations(t *testing.T) {
+	sim := tcell.NewSimulationScreen("UTF-8")
+	if err := sim.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Fini()
+	sim.SetSize(8, 2)
+	sim.Fill('.', tcell.StyleDefault)
+	style := tcell.StyleDefault.Bold(true)
+	canvas := canvasImpl{
+		screen: sim,
+		cr:     core.Rect{X: 1, Y: 1, W: 6, H: 1},
+		clip:   core.Rect{X: 2, Y: 1, W: 4, H: 1},
+		baseSt: style,
+	}
+	allocs := testing.AllocsPerRun(100, func() {
+		canvas.Print(-1, 0, "ab ~09cd")
+	})
+	for x, want := range ".. ~09.." {
+		ch, _, st, width := sim.GetContent(x, 1)
+		if ch != want || width != 1 || (st == style) != (x >= 2 && x < 6) {
+			t.Fatalf("cell %d: %q, width %d, style %v", x, ch, width, st)
+		}
+	}
+	if allocs != 0 {
+		t.Fatalf("warm direct ASCII print: %v allocations", allocs)
+	}
+}
+
 func TestCanvasFastPathClippingAndBorrowedLifetime(t *testing.T) {
 	sim := tcell.NewSimulationScreen("UTF-8")
 	if err := sim.Init(); err != nil {
