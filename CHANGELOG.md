@@ -19,11 +19,17 @@ Lua `api_version` and IPC `protocol_version` stay at `1`. Keep existing retained
 - Add opt-in local DevTools and separate read-only `inspect_metrics` on trusted local IPC sockets. Neither is enabled by default.
 
 ### Changed
+- Reuse the active focus traversal during reconciliation and eliminate per-cell allocations in direct ASCII canvas prints.
 - File-backed Lua reload tracks imported modules, validates a candidate before swapping, and keeps the last valid app on failure.
 - Retained sparse edits can validate path-copied branches using indexed bound widgets and overlay presence; layout and viewport projections reuse bounded caches, and model `Set`/`Update` snapshots avoid eager widget-state deep clones when no drag capture is active. See the [checkpoint benchmarks](docs/benchmarks.md) for measured workloads and open budgets.
 - Documented the Goluam v0.5.0 refactoring handoff and `timelineViewport` vs `VirtualList` comparison in [the migration guide](docs/migrate-0.5.0.md#goluam-refactoring-handoff-verified-v050-apis).
 
 ### Fixed
+- Reset editor values and undo history when a reused widget ID changes binding, preventing masked input from appearing in another field.
+- Roll back the outer transaction even when the caller recovers a nested `Batch` panic.
+- Reject synchronous `Exec` and `Suspend` on the owner goroutine during initial view construction and teardown.
+- Stop reading oversized system clipboard output without waiting for a blocked producer to time out.
+- Preserve UTF-8 input and avoid an extra trailing newline in the PowerShell clipboard adapter.
 - Report schema validation paths and Lua callsites when known without echoing unknown property spellings or values. Keep masked editor values out of selection copies and error diagnostics.
 - Discard stale asynchronous clipboard results on a focus, modal or runtime change. Restore input and terminal modes after a child exits, including error paths.
 

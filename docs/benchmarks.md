@@ -1,10 +1,14 @@
 # Performance & Benchmarks
 
+## v0.5.0 independent audit
+
+See the [pre-release audit](../PRE_RELEASE_AUDIT.md#performance) for the paired W0 comparison, individual sparse p95 results and idle RSS samples. After `43990bf`, `RenderDiffPass` measured 234.75 µs, 544 B and 10 allocations per operation. After `8649ab6`, all three `CanvasPrintASCII` fixtures (`direct`, `direct-buffer`, `draw`) measured 0 B and 0 allocations per operation.
+
 ## v0.5.0 pre-release comparison (W7-12)
 
-Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). W0 is baseline `9dc3118`, W7-06 is `fddc9dd`, and W7-12 is current `develop/0.5.0` after CoW overlay/binding indexing (`df8b964`) and model snapshot cloning optimization (`c8c17ea`), with DevTools off.
+Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchmem -benchtime=250ms -count=5` (medians across 5 runs). W0 is baseline `9dc3118`, W7-06 is `fddc9dd`, and W7-12 is the pre-audit checkpoint after CoW overlay/binding indexing (`df8b964`) and model snapshot cloning optimization (`c8c17ea`), with DevTools off.
 
-| Fixture | W0 `9dc3118` | W7-06 `fddc9dd` | W7-12 current |
+| Fixture | W0 `9dc3118` | W7-06 `fddc9dd` | W7-12 pre-audit |
 | --- | ---: | ---: | ---: |
 | InitLoad | 5.336 ms / 2,596,159 / 35,556 | 5.285 ms / 2,662,300 / 35,956 | 5.210 ms / 2,662,284 / 35,956 |
 | RenderDiffPass | 195.63 µs / 160 / 7 | 248.23 µs / 1,040 / 20 | 242.88 µs / 1,040 / 20 |
@@ -14,10 +18,10 @@ Measured on Linux amd64, Core i5-12450H, Go `1.27.4-X:nodwarf5`, `-cpu=1 -benchm
 | Sparse patch, 4,000 leaves (median / p95) | 12.479 ms / p95 16.471 ms / 5,395,600 / 24,159 | 1.188 ms / p95 1.861 ms / 482,057 / 64 | 0.611 ms / p95 1.095 ms / 480,906 / 64 |
 | Memo, 1,000 leaves (full → memo) | — | — | 4.257 ms / 2,819,056 → 0.786 ms / 482,184 (−81.5% / −82.9%) |
 | LuaRender, 200-node memo (full → memo) | — | — | 1.017 ms / 597,940 → 0.111 ms / 63,177 (−89.1% / −89.4%) |
-| CanvasPrintASCII/draw & MatchKeymap/* | 2.70 µs / 784 / 37; 2.51 µs / 768 / 49 | 0 B/op, 0 allocs/op | 0 B/op, 0 allocs/op |
+| CanvasPrintASCII & MatchKeymap/* | direct: 2.70 µs / 784 / 37; keymap: 2.51 µs / 768 / 49 | draw & keymap: 0 B/op, 0 allocs/op | draw & keymap: 0 B/op, 0 allocs/op |
 
 Stripped static Linux/amd64 CLI (`CGO_ENABLED=0 -buildvcs=false -trimpath -ldflags='-s -w'`): **8,425,632 B (8.04 MiB)** vs 10 MiB budget.
-Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. The Hybrid 24–32 KiB overshoot above 16 MiB comes from Linux `THP=always` 2 MiB `AnonHugePages` alignment steps (`8,192 KiB` vs `6,144 KiB` on 3 THPs, where Hybrid measured 14.03 MiB); live Go `HeapAlloc` for a static scene is ~1.2–1.3 MiB.
+Linux PTY idle RSS (`GOMAXPROCS=2`, watcher off, THP `[always] madvise never`, 3 alternating runs, 5 s idle window with 0 PTY bytes and (0, 0) ctxt switches): Pure Go **15,900 KiB median / 16,324 KiB (15.94 MiB) max**, Lua retained **16,224 / 16,268 KiB (15.89 MiB)**, Lua reactive **16,268 / 16,308 KiB (15.93 MiB)**, Hybrid **16,408 / 16,416 KiB (16.03 MiB)**. Hybrid exceeded 16 MiB by 24–32 KiB with `8,192 KiB` of `AnonHugePages`, versus 14.03 MiB RSS with `6,144 KiB` of `AnonHugePages`. The 2 MiB step explains much of the variation, but RSS also varies at the same huge-page count. Live Go `HeapAlloc` for a static scene was ~1.2–1.3 MiB.
 
 ## v0.5.0 development checkpoint
 
