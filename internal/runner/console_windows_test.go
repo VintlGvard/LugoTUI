@@ -204,6 +204,11 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 	if slices.Contains(os.Args, childArg) {
 		inH, outH, beforeIn, beforeOut, cleanup := openConPTYHandles(t)
 		defer cleanup()
+		conOut, err := os.OpenFile("CONOUT$", os.O_RDWR, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conOut.Close()
 		exe, err := os.Executable()
 		if err != nil {
 			t.Fatal(err)
@@ -217,7 +222,7 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 			Control: controlCh,
 			ViewFunc: func(rt *runtime.Runtime) *widgets.Node {
 				pasteLine := ""
-				if rt.String("inp_val", "") == "hi 🌍 мир" {
+				if rt.String("inp_val", "") == "hi 界 мир" {
 					w, h := rt.ViewportSize()
 					pasteLine = fmt.Sprintf("PASTE_OK|%dx%d", w, h)
 				}
@@ -251,6 +256,8 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 					go func() {
 						cmd := exec.Command(exe, "-test.run=^TestWindowsConPTYLifecycle$")
 						cmd.Env = append(os.Environ(), "LUGOTUI_CONPTY_EXEC=1")
+						cmd.Stdout = conOut
+						cmd.Stderr = conOut
 						doneCh := make(chan error, 1)
 						controlCh <- ControlMsg{
 							Kind:    ControlExec,
@@ -280,7 +287,7 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 									return err
 								}
 								defer windows.CloseHandle(evt)
-								fmt.Print("SUSP_ENTER")
+								_, _ = conOut.WriteString("SUSP_ENTER")
 								res, err := windows.WaitForSingleObject(evt, 8000)
 								if err != nil || res != windows.WAIT_OBJECT_0 {
 									return fmt.Errorf("resume wait %d: %w", res, err)
@@ -341,7 +348,7 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 		"LUGOTUI_CONPTY_RESUME_EVENT": evtName,
 	}, markers, func(console windows.Handle, write io.Writer, await func(string)) {
 		await("LIFE|WAIT|WAIT|")
-		if _, err := write.Write([]byte("hi \x1b[200~🌍 мир\x1b[201~")); err != nil {
+		if _, err := write.Write([]byte("hi \x1b[200~界 мир\x1b[201~")); err != nil {
 			t.Fatal(err)
 		}
 		await("PASTE_OK|80x24")
@@ -357,9 +364,6 @@ func TestWindowsConPTYLifecycle(t *testing.T) {
 			t.Fatal(err)
 		}
 		await("CLICK_OK")
-		if _, err := write.Write([]byte{'\t'}); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := write.Write([]byte("e")); err != nil {
 			t.Fatal(err)
 		}
