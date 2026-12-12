@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,6 +129,61 @@ func compareDifferentialLayout(t testing.TB, actual, reference *Runtime, w, h in
 		!reflect.DeepEqual(state.CloneStateMap(actual.State), state.CloneStateMap(reference.State)) ||
 		!reflect.DeepEqual(actual.Data, reference.Data) || !reflect.DeepEqual(actual.focusStack, reference.focusStack) {
 		t.Fatalf("committed runtimes differ at %dx%d: snapshot errors %v, %v; focus %q, %q", w, h, gotErr, wantErr, actual.Focus, reference.Focus)
+	}
+}
+
+func TestReplaceIndexesSurviveLateRollback(t *testing.T) {
+	load := func() *Runtime {
+		root := widgets.Column(widgets.Box(widgets.Input("a").SetID("old")).SetID("slot"),
+			widgets.Button("stay").SetID("stay")).SetID("root").ZIndex(3)
+		r, err := LoadNode(root, map[string]any{"a": "original", "b": "new"}, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { r.Close() })
+		return r
+	}
+	r, reference := load(), load()
+	replace := func(tree *widgets.Node) {
+		t.Helper()
+		ops := []widgets.Operation{{ID: "slot", Replace: true, Tree: tree}}
+		r.Staged = ops
+		if err := r.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if err := commitReference(reference, ops); err != nil {
+			t.Fatal(err)
+		}
+		compareDifferentialLayout(t, r, reference, 32, 8)
+	}
+	replace(widgets.Box(widgets.Input("b").SetID("edit")).SetID("slot"))
+	index, overlay := r.treeIndex, r.overlayIndex
+	wantIDs := map[string]struct{}{"edit": {}}
+	if index == nil || index.hasOverlays || !reflect.DeepEqual(index.boundIDs, wantIDs) {
+		t.Fatalf("incorrect root-only index: %+v", index)
+	}
+	full := widgets.BuildOverlayIndex(r.Root, overlay.Rev, overlay.ScrollDigest)
+	if !reflect.DeepEqual(overlay.Entries, full.Entries) || len(overlay.Modals) != 0 {
+		t.Fatal("root-only overlay differs from full traversal")
+	}
+	dialog := widgets.Modal("slot", "confirm", widgets.Input("a").SetID("modalEdit")).Size(16, 5)
+	err := r.Batch(func() error {
+		return r.Batch(func() error {
+			if err := r.Replace("slot", dialog); err != nil {
+				return err
+			}
+			return r.ScrollTo("missing", 1)
+		})
+	})
+	if err == nil || !strings.Contains(err.Error(), "missing") || r.treeIndex != index || r.overlayIndex != overlay ||
+		index.hasOverlays || !reflect.DeepEqual(index.boundIDs, wantIDs) {
+		t.Fatalf("failed commit changed indexes: %v, %+v", err, index)
+	}
+	compareDifferentialLayout(t, r, reference, 18, 6)
+	replace(dialog)
+	if r.treeIndex == nil || !r.treeIndex.hasOverlays || r.Focus != "modalEdit" ||
+		!reflect.DeepEqual(r.treeIndex.boundIDs, map[string]struct{}{"modalEdit": {}}) {
+		t.Fatalf("retry lost bindings or modal focus: %+v, %q", r.treeIndex, r.Focus)
 	}
 }
 

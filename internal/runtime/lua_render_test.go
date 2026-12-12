@@ -2,10 +2,13 @@ package runtime
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/VintlGvard/LugoTUI/internal/state"
 	"github.com/VintlGvard/LugoTUI/internal/widgets"
+	"github.com/gdamore/tcell/v2"
 )
 
 func TestLuaRenderMemoStateResizeRollback(t *testing.T) {
@@ -66,6 +69,51 @@ return {
 	}
 	if err := r.Set("key", "c"); err != nil || text("section") != "2" || r.State["editor"].Value != "retained" {
 		t.Fatalf("memo miss or state preservation: %v", err)
+	}
+}
+
+func TestLuaMemoBoundRollbackWithDrag(t *testing.T) {
+	for _, drag := range []bool{false, true} {
+		t.Run(fmt.Sprintf("drag=%t", drag), func(t *testing.T) {
+			r, err := LoadWithConfig(`
+local calls = 0
+return {render = function(state)
+  calls = calls + 1
+  local edit = ui.memo("fixed", function() return ui.input{id="edit", bind="draft"} end)
+  if state.draft == "bad" then error("reject draft") end
+  return ui.column{edit, ui.text{id="count", text=tostring(calls)}}
+end}`, "drag.lua", map[string]any{"draft": "initial"}, nil, false, Viewport{Width: 24, Height: 6})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			if err := r.Layout(24, 6); err != nil {
+				t.Fatal(err)
+			}
+			if drag {
+				if err := r.Mouse(tcell.NewEventMouse(2, 0, tcell.Button1, 0)); err != nil || r.dragID != "edit" {
+					t.Fatalf("capture: %q, %v", r.dragID, err)
+				}
+			}
+			before, revision, capture := state.CloneStateMap(r.State), r.Revision, r.dragID
+			editor, root := r.Nodes["edit"], r.Root
+			set := func() error { return r.Set("draft", "bad") }
+			update := func() error { return r.Update(map[string]any{"draft": "bad", "extra": true}) }
+			nested := func() error { return r.Batch(func() error { return r.Batch(update) }) }
+			for _, attempt := range []func() error{set, update, nested} {
+				if err := attempt(); err == nil || !strings.Contains(err.Error(), "reject draft") {
+					t.Fatalf("render: %v", err)
+				}
+				if r.Root != root || r.Revision != revision || r.dragID != capture || r.Data["draft"] != "initial" ||
+					r.Data["extra"] != nil || !reflect.DeepEqual(before, state.CloneStateMap(r.State)) {
+					t.Fatal("failed render modified committed state")
+				}
+			}
+			if err := r.Set("draft", "next"); err != nil || r.Nodes["edit"] != editor ||
+				r.State["edit"].Value != "next" || widgets.Str(r.Nodes["count"], "text", "") != "2" {
+				t.Fatalf("retry lost memo, binding or Lua upvalue: %v", err)
+			}
+		})
 	}
 }
 
