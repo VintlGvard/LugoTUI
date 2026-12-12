@@ -875,7 +875,14 @@ func (r *Runtime) Batch(fn func() error) error {
 		return nil
 	}
 	if r.inAction {
+		returned := false
+		defer func() {
+			if !returned && r.nestedTxnErr == nil {
+				r.nestedTxnErr = errors.New("nested batch panicked")
+			}
+		}()
 		err := fn()
+		returned = true
 		if err != nil && !errors.Is(err, ErrQuit) && r.nestedTxnErr == nil {
 			r.nestedTxnErr = err
 		}

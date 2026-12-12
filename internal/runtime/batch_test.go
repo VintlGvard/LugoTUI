@@ -152,6 +152,34 @@ func TestBatchRollbackOnErrorAndPanic(t *testing.T) {
 	}
 }
 
+func TestRecoveredNestedBatchPanicAbortsOuterCommit(t *testing.T) {
+	r, err := LoadNode(widgets.Input("name").SetID("edit"), map[string]any{"name": "initial"}, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	rev := r.Revision
+	err = r.Batch(func() error {
+		defer func() {
+			if recover() != "inner" {
+				t.Fatal("nested panic did not propagate")
+			}
+		}()
+		return r.Batch(func() error {
+			if err := r.Set("name", "partial"); err != nil {
+				t.Fatal(err)
+			}
+			panic("inner")
+		})
+	})
+	if err == nil || r.Revision != rev || r.String("name") != "initial" || r.State["edit"].Value != "initial" {
+		t.Fatalf("recovered nested panic committed partial state: rev=%d name=%q err=%v", r.Revision, r.String("name"), err)
+	}
+	if err := r.Batch(func() error { return r.Set("name", "retry") }); err != nil || r.String("name") != "retry" {
+		t.Fatalf("retry failed: %v", err)
+	}
+}
+
 func TestBatchFlatteningNestedActionsAndObserverDepth(t *testing.T) {
 	viewCalls := 0
 	var nestedActionErr error
