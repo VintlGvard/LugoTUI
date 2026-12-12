@@ -1,0 +1,72 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'site/**'
+      - 'examples/**/README.md'
+      - 'skills/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'go.mod'
+      - '.github/workflows/pages.yml'
+      - '.github/scripts/check_site.py'
+      - '.github/scripts/gen_coverage.py'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Generate race-enabled coverage report
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          go test -race -coverprofile="$RUNNER_TEMP/coverage.out" -covermode=atomic ./...
+          python3 .github/scripts/gen_coverage.py --profile "$RUNNER_TEMP/coverage.out" --out-dir site/public
+      - name: Install site dependencies and build VitePress
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+      - name: Verify built HTML, SEO tags, and internal links
+        run: python3 .github/scripts/check_site.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/.vitepress/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

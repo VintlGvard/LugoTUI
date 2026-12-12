@@ -1,0 +1,33 @@
+name: Collect Adoption Metrics
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Collect repository, release, and discoverability metrics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_METRICS_TOKEN: ${{ secrets.GH_METRICS_TOKEN }}
+        run: |
+          python3 .github/scripts/collect_metrics.py \
+            --json-out "$RUNNER_TEMP/metrics.json" \
+            --md-out "$RUNNER_TEMP/metrics.md"
+          cat "$RUNNER_TEMP/metrics.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lugotui-metrics
+          path: |
+            ${{ runner.temp }}/metrics.json
+            ${{ runner.temp }}/metrics.md
+          retention-days: 90

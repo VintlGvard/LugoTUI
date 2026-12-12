@@ -44,6 +44,10 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - run: go run ./cmd/lugotui --check
       - run: go run ./cmd/lugotui --app internal/assets/demo.lua --check
+      - run: go run ./examples/reference -hybrid -check
+      - run: go run ./examples/ai_chat -check
+      - run: go run ./examples/reactive -check
+      - run: go run ./examples/worker -check
 
   native:
     strategy:
@@ -98,6 +102,10 @@ jobs:
           python3 .github/scripts/pty_smoke.py "$RUNNER_TEMP/lugotui-pty"
       - run: go run ./cmd/lugotui --check
       - run: go run ./cmd/lugotui --app internal/assets/demo.lua --check
+      - run: go run ./examples/reference -hybrid -check
+      - run: go run ./examples/ai_chat -check
+      - run: go run ./examples/reactive -check
+      - run: go run ./examples/worker -check
 
   cross-build:
     runs-on: ubuntu-latest
@@ -110,3 +118,27 @@ jobs:
           go-version: stable
       - name: Validate all six release targets without publishing
         run: python3 .github/scripts/release.py --local --version dev --output "$RUNNER_TEMP/release-check"
+
+  docs-and-packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Validate packaging manifests
+        run: |
+          python3 -m json.tool packaging/scoop/lugotui.json > /dev/null
+          bash -n packaging/aur/lugotui-bin/PKGBUILD
+          ruby -c packaging/homebrew/Formula/lugotui.rb
+      - name: Build VitePress site
+        working-directory: site
+        run: |
+          npm ci
+          npm run build
+      - name: Verify site SEO tags, sitemap, llms.txt, and internal links
+        run: python3 .github/scripts/check_site.py

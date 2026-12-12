@@ -1,0 +1,35 @@
+# LugoTUI
+
+> Declarative terminal UI (TUI) framework for Go (1.24+) and embedded Lua 5.1 with reactive rendering, hot reload, rich widgets, AI-agent IPC/DevTools, and zero CGO (`CGO_ENABLED=0`).
+
+## Documentation
+
+- [Overview & Quickstart](https://vintlgvard.github.io/LugoTUI/quickstart.html): Install the CLI, Go library, or Lua runner and build a first reactive app.
+- [CLI Installation](https://vintlgvard.github.io/LugoTUI/docs/install.html): Prebuilt 6-platform release archives, SHA256 verification, PATH setup, and Go source builds.
+- [Pure Go Guide](https://vintlgvard.github.io/LugoTUI/pure-go.html): Fluent Pure-Go View Builder DSL, reactive `WithViewFunc`, `Memo`, `Canvas`, and `tuitest.Pilot`.
+- [Lua Applications](https://vintlgvard.github.io/LugoTUI/docs/lua-apps.html): Retained `view`, reactive `render(state)`, `watch` callbacks, multi-file `WithLuaRoot`/`WithLuaFS`, 150 ms hot reload, and LuaLS types.
+- [Hybrid Go/Lua Slots](https://vintlgvard.github.io/LugoTUI/docs/hybrid-slots.html): Mount native Go widgets and `Canvas` inside Lua layouts via `WithSlot` and `ui.slot`.
+- [Go and Lua API Parity](https://vintlgvard.github.io/LugoTUI/docs/go-lua-parity.html): Shared runtime capabilities and language boundaries.
+- [Widgets & DSL Contract](https://vintlgvard.github.io/LugoTUI/docs/widgets.html): Flex, Grid, overlays, modals, editors, atomic spans, collections, and rich documents.
+- [Widget Gallery](https://vintlgvard.github.io/LugoTUI/docs/widget-gallery.html): Real terminal captures of Harbor Log, Offline AI Chat, Reactive Slots, Collections, Layout, and DevTools.
+- [Examples](https://vintlgvard.github.io/LugoTUI/examples/README.html): Runnable Pure Go, hybrid, reactive, offline AI chat, worker, and standalone Lua apps.
+- [Architecture & Engine Limits](https://vintlgvard.github.io/LugoTUI/docs/architecture.html): Package boundaries, transactional commit pipeline, `tuitest.Pilot`, and embedding contracts.
+- [Performance & Benchmarks](https://vintlgvard.github.io/LugoTUI/docs/benchmarks.html): Audited v0.5.0 latency, allocation, idle RSS, and binary size measurements.
+- [Framework Comparison](https://vintlgvard.github.io/LugoTUI/docs/comparison.html): Objective comparison of LugoTUI vs Bubble Tea (v2), OpenTUI, and tview.
+
+## AI Agent & Automation Tooling
+
+- [AI Agent Integration](https://vintlgvard.github.io/LugoTUI/ai-agents.html): Overview of DevTools, IPC socket, sandbox, and Agent Skill installation (`npx skills add VintlGvard/LugoTUI`).
+- [Agent IPC Socket Protocol](https://vintlgvard.github.io/LugoTUI/docs/socket-protocol.html): Local JSON Lines (`0600` Unix socket / Windows Named Pipe) `snapshot`, `apply`, `message`, `events`, and `inspect_metrics`.
+- [DevTools & Diagnostics](https://vintlgvard.github.io/LugoTUI/docs/dev-tools.html): Opt-in F12 inspector (Tree, Runtime, Events, Model) and schema error reporting.
+- [Linux Sandbox](https://vintlgvard.github.io/LugoTUI/docs/sandbox.html): Bubblewrap process isolation for untrusted Lua scripts.
+- [Agent Skill (SKILL.md)](https://vintlgvard.github.io/LugoTUI/skills/lugotui/SKILL.html): Coding-agent skill reference for building, testing, and debugging LugoTUI apps.
+
+## Reference & Releases
+
+- [API Reference](https://vintlgvard.github.io/LugoTUI/api-reference.html): Go packages on pkg.go.dev, component JSON Schema, and LuaLS annotations.
+- [Component Schema Catalog](https://vintlgvard.github.io/LugoTUI/docs/component-schema.html): Canonical component types, properties, and events generated from `internal/core`.
+- [Migration Guide (v0.4.1 to v0.5.0)](https://vintlgvard.github.io/LugoTUI/docs/migrate-0.5.0.html): Upgrading retained apps and adopting reactive rendering.
+- [Changelog](https://vintlgvard.github.io/LugoTUI/changelog.html): Release history following Keep a Changelog.
+- [GitHub Repository](https://github.com/VintlGvard/LugoTUI): Source code, issue tracker, and binary releases.
+- [Go Package Docs](https://pkg.go.dev/github.com/VintlGvard/LugoTUI): Official pkg.go.dev reference.
