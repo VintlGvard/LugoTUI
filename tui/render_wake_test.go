@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,6 +86,13 @@ func TestRequestRenderCoalescedFloodDuringPaintAndIdleWake(t *testing.T) {
 	}
 	waitDrawAtLeast(beforeFlood + 1)
 
+	// The first draw can precede the last PostSet or render wake. Flush both
+	// queues before counting redraws that occur while the program is idle.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := p.SyncContext(ctx); err != nil {
+		t.Fatalf("sync after render flood: %v", err)
+	}
 	settled := draws.Load()
 	idleTimer := time.NewTimer(80 * time.Millisecond)
 	defer idleTimer.Stop()
