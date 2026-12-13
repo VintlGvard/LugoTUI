@@ -6,7 +6,10 @@ on:
     paths:
       - 'docs/**'
       - 'site/**'
-      - 'examples/**/README.md'
+      - 'examples/**'
+      - '**/*.go'
+      - 'internal/assets/**'
+      - 'go.sum'
       - 'skills/**'
       - 'README.md'
       - 'CHANGELOG.md'
@@ -21,8 +24,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -56,12 +57,14 @@ jobs:
           npm run build
       - name: Verify built HTML, SEO tags, and internal links
         run: python3 .github/scripts/check_site.py
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/.vitepress/dist
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

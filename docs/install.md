@@ -95,7 +95,7 @@ go install github.com/VintlGvard/LugoTUI/cmd/lugotui@latest
 go env GOBIN GOPATH
 ```
 
-Add `GOBIN` to `PATH`, or the `bin` subdirectory of `GOPATH` when `GOBIN` is empty. This installs the Lua runner; custom Go callbacks require your own Go host. See [README](../README.md#1-go-library) and [IPC](socket-protocol.md) for those paths.
+Add `GOBIN` to `PATH`, or the `bin` subdirectory of `GOPATH` when `GOBIN` is empty. This installs the Lua runner; custom Go callbacks require your own Go host. See [README](../README.md#go-library) and [IPC](socket-protocol.md) for those paths.
 
 To try the checked-out version instead of the latest release, build from the repository root:
 

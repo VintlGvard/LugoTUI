@@ -1,203 +1,142 @@
 # LugoTUI
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/VintlGvard/LugoTUI.svg)](https://pkg.go.dev/github.com/VintlGvard/LugoTUI)
-[![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-blue.svg)](LICENSE)
-[![GitHub Release](https://img.shields.io/github/v/release/VintlGvard/LugoTUI)](https://github.com/VintlGvard/LugoTUI/releases/latest)
-[![CI](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml/badge.svg)](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https://vintlgvard.github.io/LugoTUI/coverage.json)](https://vintlgvard.github.io/LugoTUI/coverage.html)
+**Build terminal UIs in Go. Reload Lua without losing focus.**
 
-**Build rich terminal applications in Go and Lua.**
+[Run Orbit in your browser](https://vintlgvard.github.io/LugoTUI/#orbit). Type `Aλ` and press **F2**. Lua moves the Go input to the top. In place of Saturn, a Go canvas draws your bytes: `41 CE BB`. Try **Break slot**, then keep typing. The last working layout stays on screen.
 
-LugoTUI is a declarative terminal UI (TUI) framework for Go 1.24+ with reactive rendering, hot-reloadable Lua views, native Go widgets, and zero CGO. It is designed for interactive CLI tools, dashboards, and AI-agent interfaces.
+[![Orbit running in Go/WASM: a Lua column, a terminal rendering of Saturn and a focused flight log](docs/assets/orbit.png)](https://vintlgvard.github.io/LugoTUI/#orbit)
 
-[Documentation](https://vintlgvard.github.io/LugoTUI/) · [Quickstart](#quickstart) · [Widget Gallery](docs/widget-gallery.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance) · [Examples](examples/README.md) · [Latest release](https://github.com/VintlGvard/LugoTUI/releases/latest)
+Orbit accepts a small subset of Lua in the browser. For the full language, run `go run ./examples/orbit` from a checkout and [edit the layout](examples/README.md#orbit). Prefer Go alone? The same widgets, layout and test harness work without writing Lua.
 
-![LugoTUI Demo](docs/assets/demo.gif)
+Try the built-in widget catalog with Go 1.24+ (Ctrl+C to quit):
 
----
+```sh
+go run github.com/VintlGvard/LugoTUI/cmd/lugotui@v0.5.0
+```
 
-## What comes with it
+[Quickstart](#quickstart) · [Download CLI](https://github.com/VintlGvard/LugoTUI/releases/latest) · [Go reference](https://pkg.go.dev/github.com/VintlGvard/LugoTUI) · [Agent Skill](skills/lugotui/SKILL.md)
 
-- Flex and grid layout, anchored popups, stacked dialogs with focus restoration, and configurable key chords.
-- A multiline composer, virtual lists, draggable splits, Markdown streaming, code blocks and unified diffs. Draw custom Go widgets with `Canvas`.
-- Pure Go, retained or reactive Lua, and hybrid Go/Lua views in the same rendering, focus and state tree.
-- Transactional model and view updates. File-backed Lua reloads keep the last valid app on failure and migrate compatible widget state on success.
-- Deterministic keyboard, mouse and clock tests with `tuitest.Pilot`. Opt-in DevTools and local JSON Lines IPC for inspection and automation.
-
----
-
-## Performance
-
-Selected v0.5.0 benchmark measurements on Linux amd64 (Intel Core i5-12450H), compared with v0.4.1 using matched fixtures:
-
-| Benchmark | v0.4.1 | v0.5.0 pre-audit |
-| --- | ---: | ---: |
-| Viewport, 5,000 lines | 66.621 ms | 0.124 ms |
-| Sparse patch, 4,000 leaves (median) | 12.479 ms | 0.611 ms |
-
-The final audit measured an 8.04 MiB stripped Linux/amd64 CLI binary and a maximum 15.91 MiB idle RSS across the four tested modes in the final Linux PTY series. These measurements are specific to the documented workloads and environment, not general performance guarantees. See [the full benchmark report](docs/benchmarks.md) for methodology, allocations, latency percentiles, and trade-offs.
-
----
+For a larger app, explore [Harbor Log](examples/reference/README.md), a Go workspace with an optional Lua frame. [Watch the terminal recording](docs/assets/demo.gif) or [browse the widgets](docs/widget-gallery.md).
 
 ## Quickstart
 
-Try the bundled interactive demo without cloning the repository:
+<!-- #region start -->
+### Run a Lua app
 
-```sh
-go install github.com/VintlGvard/LugoTUI/cmd/lugotui@latest
-lugotui
-```
-
-Or download a [prebuilt release](https://github.com/VintlGvard/LugoTUI/releases/latest) for Linux, macOS, or Windows (amd64 and arm64). See the [installation guide](docs/install.md) for PATH and checksum verification.
-
-### 1. Go library
-
-`@latest` installs the published release. Examples and development features documented here follow this checkout; build from source to try them before they are published.
-
-```sh
-go get github.com/VintlGvard/LugoTUI@latest
-```
-
-```go
-package main
-
-import (
-	"log"
-
-	lugo "github.com/VintlGvard/LugoTUI"
-)
-
-func main() {
-	err := lugo.QuickViewFunc(func(rt *lugo.Runtime) *lugo.Node {
-		return lugo.Column(
-			lugo.Panel("Service Monitor",
-				lugo.Textf("Filter: %s | Polls: %d", rt.String("query"), rt.Int("polls")).Bold(true).FG("cyan"),
-				lugo.Input("query").Placeholder("Filter services..."),
-				lugo.Row(
-					lugo.Button("Refresh").Chevrons().OnClickErr(func() error { return rt.AddInt("polls", 1) }),
-					lugo.Button("Quit").Plain().OnClickErr(rt.Quit),
-				).Gap(1),
-			).BorderStyle("rounded").BorderFG("cyan").Grow(1).Padding(1).Gap(1),
-		).Padding(1)
-	}, nil, lugo.WithState("polls", 1))
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-### 2. Lua view with Go actions
-
-Save the retained view as `app.lua`. The file-backed runner polls every 150 ms by default; a reload can take more than one poll.
-
-```lua
-local ui = require('ui')
-
-return {
-  api_version = 1,
-  view = function()
-    return ui.column {
-      padding = 1, gap = 1,
-      ui.text { bind = "status", fg = "green", height = 1 },
-      ui.input { id = "name_in", bind = "name", placeholder = "Type your name...", on_submit = "greet", height = 1 },
-      ui.button { id = "btn", text = "Greet", on_click = "greet", height = 1 }
-    }
-  end,
-}
-```
-
-Run from `main.go` with Go action handlers:
-
-```go
-package main
-
-import (
-	"log"
-
-	lugo "github.com/VintlGvard/LugoTUI"
-)
-
-func main() {
-	p := lugo.NewProgram(
-		lugo.WithAppFile("app.lua"),
-		lugo.WithState("status", "Ready"),
-		lugo.WithAction("greet", func(rt *lugo.Runtime, _ any) error {
-			return rt.Set("status", "Hello, "+rt.String("name")+"!")
-		}),
-	)
-	if err := p.Run(); err != nil {
-		log.Fatal(err)
-	}
-}
-```
-
-Use `ui.slot("name", layout)` and `WithSlot("name", builder)` when the Lua layout needs a native Go widget, not just a Go action. The widget lives in the same rendering, focus, and state tree. Run `go run ./examples/hybrid_slot` or see [Go/Lua slots](docs/hybrid-slots.md).
-
-Use `WithLuaRoot(dir)` or `--lua-root dir` to load local Lua modules. Hot reload tracks nested imports and keeps the last working app if a change fails. See [multi-file Lua applications](docs/lua-apps.md).
-
-For a view derived from state, use Go `WithViewFunc` or Lua `render(state)` instead of imperative tree patches. See the [v0.4.1 → v0.5.0 migration guide](docs/migrate-0.5.0.md) for both versions of the same example.
-
-### 3. Standalone CLI
-
-The CLI runs Lua apps that don't depend on Go callbacks or slots. Save a separate `standalone.lua` (the `app.lua` above needs the `greet` handler in its Go host):
+Save this as `app.lua`. The CLI embeds Lua, so no separate interpreter is needed.
 
 ```lua
 local ui = require("ui")
-return {view = ui.text {id = "hello", text = "Hello from Lua"}}
+return {
+  api_version = 1,
+  view = ui.column {
+    ui.text { text = "Draft" },
+    ui.input { id = "note", bind = "note", placeholder = "Type here" },
+  },
+}
 ```
 
 ```sh
-go install github.com/VintlGvard/LugoTUI/cmd/lugotui@latest
-
-lugotui --app standalone.lua          # Run UI
-lugotui --app standalone.lua --check  # Headless validation
-lugotui --app standalone.lua --snapshot
+go run github.com/VintlGvard/LugoTUI/cmd/lugotui@v0.5.0 --app app.lua
 ```
 
-See [installation and CLI usage](docs/install.md) for release binaries, source builds and platform notes. The Lua runtime does not expose arbitrary filesystem, network or process APIs, but it is not a process isolation boundary. Use the [Linux sandbox](docs/sandbox.md) for untrusted scripts.
+Type a note. Change `Draft` to `Review` in the file and save. The label changes and your note stays. Try a syntax error, then undo it. F5 requests a reload; Ctrl+C quits. The default 150 ms is a polling interval, not a latency guarantee.
 
----
+For repeated runs, install `go install github.com/VintlGvard/LugoTUI/cmd/lugotui@v0.5.0` and put `GOBIN` (default: `GOPATH/bin`) on `PATH`. Use `lugotui --app app.lua --check` without a terminal. Run only trusted files in the normal CLI.
 
-## Examples and reference
+<!-- #endregion start -->
+<!-- #region go -->
+### Go library
 
-Try [Harbor Log](examples/reference/README.md) (Pure Go and multi-file Lua with a Go slot) or the minimal [Offline AI Chat](examples/ai_chat/README.md):
+Start in an empty directory with Go 1.24 or newer:
 
 ```sh
-go run ./examples/reference
-go run ./examples/reference -hybrid
-go run ./examples/ai_chat
+go mod init example.com/counter
+go get github.com/VintlGvard/LugoTUI@v0.5.0
 ```
 
-- [Official documentation website](https://vintlgvard.github.io/LugoTUI/) and [Widget Gallery](docs/widget-gallery.md)
-- [Framework Comparison: LugoTUI vs Bubble Tea, OpenTUI, and tview](docs/comparison.md)
-- [More runnable examples](examples/README.md) and [widgets, layout and input](docs/widgets.md)
-- [Component schema](docs/component-schema.md), [JSON Schema](docs/component-schema.json), [LuaLS setup](docs/lua-apps.md#lua-language-server) and [Go/Lua parity](docs/go-lua-parity.md)
-- [Architecture, transactions and ownership](docs/architecture.md) and [benchmark measurements](docs/benchmarks.md)
-- [DevTools](docs/dev-tools.md), [IPC v1](docs/socket-protocol.md), and [package manager manifests](packaging/README.md)
+Save as `main.go`:
 
-### Coding Agent Skill
+```go
+package main
 
-Install the bundled [LugoTUI skill](skills/lugotui/SKILL.md) for compatible coding agents:
+import (
+	"log"
+
+	lugo "github.com/VintlGvard/LugoTUI"
+)
+
+func counter(rt *lugo.Runtime) *lugo.Node {
+	return lugo.Column(
+		lugo.Textf("Count: %d", rt.Int("count")),
+		lugo.Button("Add").SetID("add").AutoFocus().OnClickErr(func() error {
+			return rt.AddInt("count", 1)
+		}),
+	)
+}
+
+func main() {
+	if err := lugo.QuickViewFunc(counter, nil, lugo.WithState("count", 0)); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+Run `go run .` and press Enter. `AddInt` updates the model and LugoTUI calls `counter` again. Ctrl+C quits.
+
+### Test a keypress
+
+Save as `main_test.go` next to `main.go`, then run `go test .`. Pilot drives the same view in memory.
+
+```go
+package main
+
+import (
+	"testing"
+
+	lugo "github.com/VintlGvard/LugoTUI"
+	"github.com/VintlGvard/LugoTUI/tuitest"
+)
+
+func TestCounter(t *testing.T) {
+	p := tuitest.New(t, tuitest.WithProgramOption(
+		lugo.WithViewFunc(counter), lugo.WithState("count", 0),
+	))
+	p.AssertFocus("add")
+	p.Press("enter")
+	p.AssertContains("Count: 1")
+}
+```
+<!-- #endregion go -->
+
+### Mix Go and Lua
+
+From the current checkout (examples on `main` can be newer than the release):
 
 ```sh
-npx skills add VintlGvard/LugoTUI
+git clone https://github.com/VintlGvard/LugoTUI.git
+cd LugoTUI
+go run ./examples/trace
 ```
 
----
+Type a note. Set `details = true` in [trace.lua](examples/trace/trace.lua). Lua swaps a sparkline for a breakdown; the Go input mounted with `WithSlot("note", note)` keeps its draft. [Run the reload test](examples/trace/main_test.go) with `go test ./examples/trace`. The standalone CLI cannot supply Go slots.
+
+## Where to go next
+
+- [Examples](examples/README.md): Harbor Log, offline Markdown streaming, a worker with cancellation and a standalone Lua workbench.
+- [Widgets](docs/widgets.md): flex, grid, virtual lists, stacked dialogs, a multiline composer, diffs and custom Go canvases.
+- [Lua modules](docs/lua-apps.md), [hybrid slots](docs/hybrid-slots.md), [Go/Lua parity](docs/go-lua-parity.md), [schema](docs/component-schema.md) and [migration](docs/migrate-0.5.0.md).
+- [Architecture](docs/architecture.md): state ownership and transaction boundaries. [Linux sandbox](docs/sandbox.md) for untrusted scripts.
+- [CLI installation and checksums](docs/install.md), [package manifests](packaging/README.md) and [framework comparison](docs/comparison.md).
+- [Agent guide](https://vintlgvard.github.io/LugoTUI/ai-agents.html): install with `npx skills add VintlGvard/LugoTUI --skill lugotui`. Inspect with [DevTools](docs/dev-tools.md) or opt in to [local IPC](docs/socket-protocol.md).
+
+## Performance
+
+The v0.5.0 audit measured an 8.04 MiB stripped Linux/amd64 CLI and up to 15.91 MiB idle RSS in the final four-mode PTY series. The [benchmark report](docs/benchmarks.md) includes the earlier budget overshoot, workloads, allocations and latency trade-offs. Build with `CGO_ENABLED=0` for a pure Go binary.
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for full setup and PR guidelines.
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MPL-2.0](LICENSE)
 
-```sh
-make run      # Run the demo app
-make test     # Run test suite with race detector
-make cover    # Run race-enabled coverage report
-make check    # Headless parse/layout/render validation
-```
-
----
-
-## License
-
-Distributed under the **[Mozilla Public License 2.0 (MPL-2.0)](LICENSE)**.
+[![CI](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml/badge.svg)](https://github.com/VintlGvard/LugoTUI/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://vintlgvard.github.io/LugoTUI/coverage.json)](https://vintlgvard.github.io/LugoTUI/coverage.html)

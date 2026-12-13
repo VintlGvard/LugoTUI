@@ -9,11 +9,20 @@ description: GoDoc package index, generated component schema catalog, JSON Schem
 
 LugoTUI exposes its public Go API through three packages with zero CGO dependencies:
 
-| Package | Purpose | Reference |
-| --- | --- | --- |
-| `github.com/VintlGvard/LugoTUI` | Root facade re-exporting constructors, options, runtime, styles, Markdown/diff helpers, and theme tokens. | [pkg.go.dev/github.com/VintlGvard/LugoTUI](https://pkg.go.dev/github.com/VintlGvard/LugoTUI) |
-| `github.com/VintlGvard/LugoTUI/tui` | Core public runtime, `Program`, DSL builders, `Options`, and `StyledDocument` / `MarkdownStream` helpers. | [pkg.go.dev/github.com/VintlGvard/LugoTUI/tui](https://pkg.go.dev/github.com/VintlGvard/LugoTUI/tui) |
-| `github.com/VintlGvard/LugoTUI/tuitest` | Deterministic in-memory `Pilot` harness with `VirtualClock`, keyboard/mouse/paste simulation, and bounds assertions. | [pkg.go.dev/github.com/VintlGvard/LugoTUI/tuitest](https://pkg.go.dev/github.com/VintlGvard/LugoTUI/tuitest) |
+| Package | Start here to… |
+| --- | --- |
+| [LugoTUI](https://pkg.go.dev/github.com/VintlGvard/LugoTUI) | Build views, style widgets, mount slots and run a program. |
+| [tui](https://pkg.go.dev/github.com/VintlGvard/LugoTUI/tui) | Embed the runtime or work directly with `Program`, `StyledDocument` and `MarkdownStream`. |
+| [tuitest](https://pkg.go.dev/github.com/VintlGvard/LugoTUI/tuitest) | Drive keyboard, mouse, paste and virtual time with `Pilot`. |
+
+```go
+import (
+    lugo "github.com/VintlGvard/LugoTUI"
+    "github.com/VintlGvard/LugoTUI/tuitest"
+)
+```
+
+See the [counter and its first test](/quickstart#go-library).
 
 ## Generated Schema & Lua References
 

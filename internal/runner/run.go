@@ -1266,7 +1266,7 @@ func runScreenWithWatcher(options Options, screen tcell.Screen, r *runtime.Runti
 					}
 					return nil
 				}
-				if len(ownerSuspends) > 0 {
+				if msg.Kind == ControlAction || len(ownerSuspends) > 0 {
 					break drainLoop
 				}
 				if processed+1 >= maxControlBatch {

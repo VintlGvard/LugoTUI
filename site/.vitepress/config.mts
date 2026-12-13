@@ -8,7 +8,7 @@ const repoRoot = path.resolve(here, '../..')
 const siteUrl = 'https://vintlgvard.github.io/LugoTUI'
 
 const pageDescriptions: Record<string, string> = {
-  'index.md': 'Declarative terminal UI (TUI) framework for Go 1.24+ and Lua 5.1 with reactive rendering, 150 ms hot reload, rich widgets, AI-agent IPC/DevTools, and zero CGO.',
+  'index.md': 'Build terminal UIs in Go. Try Orbit in your browser: edit a Lua view, move a focused Go input and see what happens when a reload fails.',
   'quickstart.md': 'Get started with LugoTUI v0.5.0 using the standalone CLI, Pure Go View Builder DSL, or hot-reloadable Lua views.',
   'pure-go.md': 'Build declarative and reactive terminal UIs in Pure Go with LugoTUI View DSL, WithViewFunc, Memo, Canvas, and tuitest.Pilot.',
   'ai-agents.md': 'Connect AI coding agents to LugoTUI via local JSON Lines IPC (--socket), F12 DevTools, Linux bubblewrap sandbox, and Agent Skills.',
@@ -16,7 +16,7 @@ const pageDescriptions: Record<string, string> = {
   'changelog.md': 'LugoTUI release history following Keep a Changelog and Semantic Versioning.',
   'contributing.md': 'Development setup, test commands, schema regeneration, and contribution guidelines for LugoTUI.',
   'docs/install.md': 'Install the LugoTUI CLI from verified 6-platform release archives or build from Go 1.24+ source.',
-  'docs/lua-apps.md': 'Author multi-file Lua apps with WithLuaRoot, WithLuaFS, 150 ms hot reload, watch callbacks, reactive render(state), and LuaLS.',
+  'docs/lua-apps.md': 'Author multi-file Lua apps with WithLuaRoot, WithLuaFS, file-backed hot reload, watch callbacks, reactive render(state), and LuaLS.',
   'docs/hybrid-slots.md': 'Mount native Go widgets and Canvas surfaces inside Lua layouts using WithSlot and ui.slot in one unified runtime tree.',
   'docs/go-lua-parity.md': 'Capability matrix and language boundaries across Pure Go and Lua 5.1 in LugoTUI.',
   'docs/widgets.md': 'Complete guide to LugoTUI containers, Flexbox, Grid, overlays, modals, editors, atomic spans, collections, and rich views.',
@@ -55,10 +55,14 @@ function rewriteRepoLinksPlugin(md: { core: { ruler: { after: (name: string, rul
       for (const child of token.children) {
         if (child.type !== 'link_open') continue
         const href = child.attrGet('href')
-        if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('#') || href.startsWith('mailto:')) {
+        if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:')) {
           continue
         }
-        const [rawPath, hash] = href.split('#')
+        const [rawPath, fragment] = href.split('#')
+        const hash = fragment?.replace(/[_-]+/g, '-').replace(/^(\d)/, '_$1')
+        if (hash && (rawPath === '' || rawPath.endsWith('.md'))) {
+          child.attrSet('href', `${rawPath}#${hash}`)
+        }
         if (!rawPath || rawPath.startsWith('/')) continue
         const resolved = path.posix.normalize(path.posix.join(fileDir.split(path.sep).join('/'), rawPath))
         const targetFs = path.resolve(repoRoot, resolved)
@@ -149,18 +153,9 @@ export default defineConfig({
 
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/LugoTUI/favicon.svg' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
-    [
-      'link',
-      {
-        rel: 'stylesheet',
-        media: 'print',
-        onload: "this.media='all'",
-        href: 'https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap',
-      },
-    ],
-    ['meta', { name: 'theme-color', content: '#0e698a' }],
+    ['link', { rel: 'preload', as: 'font', href: '/LugoTUI/spline.woff2', type: 'font/woff2', crossorigin: '' }],
+    ['meta', { name: 'theme-color', content: '#ffbf40', media: '(prefers-color-scheme: light)' }],
+    ['meta', { name: 'theme-color', content: '#232420', media: '(prefers-color-scheme: dark)' }],
   ],
 
   transformPageData(pageData) {

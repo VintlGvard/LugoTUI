@@ -12,6 +12,7 @@ import (
 
 func (p *Pilot) Press(keys ...string) {
 	p.t.Helper()
+	var batch []tcell.Event
 	for _, entry := range keys {
 		tokens := strings.Fields(entry)
 		if len(tokens) == 0 && entry != "" {
@@ -23,16 +24,21 @@ func (p *Pilot) Press(keys ...string) {
 					p.t.Fatalf("tuitest: Press(%q) requires WithLeader", entry)
 				}
 				for _, ltok := range strings.Fields(p.leaderKey) {
-					ev := p.parseKeyEvent(ltok, entry)
-					_ = p.sim.PostEvent(ev)
+					batch = append(batch, p.parseKeyEvent(ltok, entry))
 				}
 				continue
 			}
-			ev := p.parseKeyEvent(tok, entry)
-			_ = p.sim.PostEvent(ev)
+			batch = append(batch, p.parseKeyEvent(tok, entry))
 		}
 	}
-	p.Drain()
+	p.sendBatch(func(send func(tcell.Event) bool) bool {
+		for _, key := range batch {
+			if !send(key) {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 func (p *Pilot) parseKeyEvent(tok, raw string) *tcell.EventKey {
@@ -146,28 +152,27 @@ func stripTestModifier(s string) (tcell.ModMask, string, bool) {
 
 func (p *Pilot) Type(text string) {
 	p.t.Helper()
-	for _, r := range text {
-		switch r {
-		case '\n':
-			_ = p.sim.PostEvent(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
-		case '\t':
-			_ = p.sim.PostEvent(tcell.NewEventKey(tcell.KeyTab, 0, tcell.ModNone))
-		default:
-			_ = p.sim.PostEvent(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
-		}
-	}
-	p.Drain()
+	p.sendBatch(func(send func(tcell.Event) bool) bool {
+		return sendText(text, send)
+	})
 }
 
 func (p *Pilot) Paste(text string) {
+	p.t.Helper()
+	p.sendBatch(func(send func(tcell.Event) bool) bool {
+		return send(tcell.NewEventPaste(true)) && sendText(text, send) && send(tcell.NewEventPaste(false))
+	})
+}
+
+func (p *Pilot) sendBatch(sendTo func(func(tcell.Event) bool) bool) {
 	p.t.Helper()
 	select {
 	case <-p.program.Done():
 		return
 	default:
 	}
-	if err := p.sim.PostEvent(&pasteBatch{text: text}); err != nil {
-		p.t.Fatalf("tuitest: enqueue paste: %v", err)
+	if err := p.sim.PostEvent(&inputBatch{sendTo: sendTo}); err != nil {
+		p.t.Fatalf("tuitest: enqueue input: %v", err)
 	}
 	p.Drain()
 }
@@ -236,10 +241,14 @@ func (p *Pilot) ScrollAt(x, y, delta int) {
 		btn = tcell.WheelUp
 		steps = -delta
 	}
-	for range steps {
-		_ = p.sim.PostEvent(tcell.NewEventMouse(x, y, btn, tcell.ModNone))
-	}
-	p.Drain()
+	p.sendBatch(func(send func(tcell.Event) bool) bool {
+		for range steps {
+			if !send(tcell.NewEventMouse(x, y, btn, tcell.ModNone)) {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 func (p *Pilot) Resize(w, h int) {

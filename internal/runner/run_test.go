@@ -777,6 +777,45 @@ return {
 	}
 }
 
+func TestQueuedActionsRenderBeforeSyncAndDispatchBeforeQuit(t *testing.T) {
+	r, err := enginert.Load(loopSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &observedScreen{SimulationScreen: tcell.NewSimulationScreen("UTF-8"), shows: make(chan string, 16)}
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	s.SetSize(30, 5)
+	control := make(chan ControlMsg, 4)
+	control <- ControlMsg{Kind: ControlAction, Action: "change"}
+	control <- ControlMsg{Kind: ControlSync}
+	control <- ControlMsg{Kind: ControlAction, Action: "done"}
+	control <- ControlMsg{Kind: ControlQuit}
+	var dispatched []string
+	err = runScreen(Options{
+		Control:      control,
+		ReservedKeys: testKeys(),
+		OnEvent: func(_ *enginert.Runtime, event enginert.HostEvent) error {
+			dispatched = append(dispatched, event.Action)
+			return nil
+		},
+	}, s, r, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dispatched) != 1 || dispatched[0] != "done" {
+		t.Errorf("expected one done event before quit, got %v", dispatched)
+	}
+	close(s.shows)
+	for frame := range s.shows {
+		if strings.Contains(frame, "changed") {
+			return
+		}
+	}
+	t.Fatal("sync did not present the change before the next action replaced it")
+}
+
 func TestRunCoalescesBurstControlSetAndPatch(t *testing.T) {
 	r, err := enginert.Load(`local ui = require('ui')
 return {

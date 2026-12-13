@@ -17,7 +17,7 @@ python3 .github/scripts/update_packages.py --version v0.5.0 --checksums /tmp/SHA
 
 ## Automated publishing setup
 
-The release workflow (`.github/workflows/release.yml`) includes an optional `publish-packages` job that updates external distribution repositories after a release tag is published. Each target runs only when its repository variable/secret is configured, so missing credentials never block releases.
+The release workflow (`.github/workflows/release.yml`) runs `update-packages` after publishing a stable release. Each destination needs its own variables and credentials. Manifests in this repository do not indicate publication. For an existing release, verify the checksums above, then commit the formula or manifest to its destination and test the install there before advertising it.
 
 ### 1. Homebrew Tap (`VintlGvard/homebrew-tap`)
 
@@ -52,7 +52,8 @@ scoop install lugotui
    cd lugotui-bin && git add PKGBUILD .SRCINFO && git commit -m "feat: initial lugotui-bin v0.5.0" && git push
    ```
 3. Add repository variable `AUR_PACKAGE_NAME=lugotui-bin` and secret `AUR_SSH_PRIVATE_KEY` (the corresponding SSH private key).
-4. Users install with:
+4. Set `AUR_KNOWN_HOSTS` to the complete `aur.archlinux.org` known_hosts entry after comparing its fingerprint with the one published on [AUR](https://aur.archlinux.org/). Publishing skips missing credentials or host pins and rejects a changed key.
+5. Users install with:
 
 ```sh
 yay -S lugotui-bin
