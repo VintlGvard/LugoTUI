@@ -92,7 +92,8 @@ jobs:
         if: matrix.race
         env:
           CGO_ENABLED: '1'
-        run: go test -race -count=1 -timeout=90s ./...
+        # Reduce package contention during time-bounded Lua loads on Intel macOS.
+        run: go test -race ${{ matrix.os == 'macos-15-intel' && '-p 1' || '' }} -count=1 -timeout=90s ./...
       - name: Real macOS PTY smoke
         if: runner.os == 'macOS'
         env:
