@@ -1,8 +1,12 @@
 # LugoTUI
 
-**Build terminal UIs in Go. Change the layout in Lua while the app runs.**
+**Build terminal UIs in Go. Reload Lua without losing focus.**
 
-Keep a native Go editor focused while you swap the chart above it. A bad Lua edit leaves the last working view on screen. Prefer Go alone? The same widgets, layout and test harness work without writing Lua.
+[Run Orbit in your browser](https://vintlgvard.github.io/LugoTUI/#orbit). Type `Aλ` and press **F2**. Lua moves the Go input to the top. In place of Saturn, a Go canvas draws your bytes: `41 CE BB`. Try **Break slot**, then keep typing. The last working layout stays on screen.
+
+[![Orbit running in Go/WASM: a Lua column, a terminal rendering of Saturn and a focused flight log](docs/assets/orbit.png)](https://vintlgvard.github.io/LugoTUI/#orbit)
+
+Orbit accepts a small subset of Lua in the browser. For the full language, run `go run ./examples/orbit` from a checkout and [edit the layout](examples/README.md#orbit). Prefer Go alone? The same widgets, layout and test harness work without writing Lua.
 
 Try the built-in widget catalog with Go 1.24+ (Ctrl+C to quit):
 
@@ -10,11 +14,9 @@ Try the built-in widget catalog with Go 1.24+ (Ctrl+C to quit):
 go run github.com/VintlGvard/LugoTUI/cmd/lugotui@v0.5.0
 ```
 
-[Replay a reload](https://vintlgvard.github.io/LugoTUI/) · [Quickstart](#quickstart) · [Download CLI](https://github.com/VintlGvard/LugoTUI/releases/latest) · [Go reference](https://pkg.go.dev/github.com/VintlGvard/LugoTUI) · [Agent Skill](skills/lugotui/SKILL.md)
+[Quickstart](#quickstart) · [Download CLI](https://github.com/VintlGvard/LugoTUI/releases/latest) · [Go reference](https://pkg.go.dev/github.com/VintlGvard/LugoTUI) · [Agent Skill](skills/lugotui/SKILL.md)
 
-[![Harbor Log: a Markdown journal and code diff in one terminal](docs/assets/gallery/harbor-log.png)](examples/reference/README.md)
-
-Above: [Harbor Log](examples/reference/README.md), a reference app with a Go workspace and optional Lua frame. [Watch the terminal recording](docs/assets/demo.gif) or [browse the widgets](docs/widget-gallery.md).
+For a larger app, explore [Harbor Log](examples/reference/README.md), a Go workspace with an optional Lua frame. [Watch the terminal recording](docs/assets/demo.gif) or [browse the widgets](docs/widget-gallery.md).
 
 ## Quickstart
 

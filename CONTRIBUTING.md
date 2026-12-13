@@ -53,6 +53,8 @@ go test ./internal/script/lua -run '^TestLuaLSReference$' -update-luals
 - Existing markdown files under `docs/`, `README.md`, `CHANGELOG.md`, and `examples/` are the single source of truth for the documentation website.
 - Avoid duplicating documentation across multiple markdown copies.
 - Run the site link and build checks if you touch documentation pages (see `.github/workflows/ci.yml`).
+- In `site/`, run `npm ci` and `npm run dev` or `npm run build` with Go 1.24+ on `PATH`. Both scripts capture Orbit at two terminal sizes, compile its Go/WASM worker and include the matching `wasm_exec.js`. Restart the dev server after changing the Go scene or worker. Generated files stay out of Git.
+- Test Orbit with `go test ./site/orbit`. Browser edits must pass the closed grammar in `site/orbit/session.go` before reaching Lua. A worker keeps the page responsive but does not impose a hard memory limit. Keep new constructs bounded and test rejected input as well as successful reloads.
 
 ## Pull request guidelines
 
