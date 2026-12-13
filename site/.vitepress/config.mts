@@ -8,7 +8,7 @@ const repoRoot = path.resolve(here, '../..')
 const siteUrl = 'https://vintlgvard.github.io/LugoTUI'
 
 const pageDescriptions: Record<string, string> = {
-  'index.md': 'Build terminal UIs in Go. Try Orbit in your browser: edit a Lua view, move a focused Go input and see what happens when a reload fails.',
+  'index.md': 'Build terminal UIs in Go and Lua. Try live layout changes in Orbit, explore Harbor Log and test keyboard interactions with Pilot.',
   'quickstart.md': 'Get started with LugoTUI v0.5.0 using the standalone CLI, Pure Go View Builder DSL, or hot-reloadable Lua views.',
   'pure-go.md': 'Build declarative and reactive terminal UIs in Pure Go with LugoTUI View DSL, WithViewFunc, Memo, Canvas, and tuitest.Pilot.',
   'ai-agents.md': 'Connect AI coding agents to LugoTUI via local JSON Lines IPC (--socket), F12 DevTools, Linux bubblewrap sandbox, and Agent Skills.',
@@ -101,6 +101,8 @@ export default defineConfig({
 
   srcExclude: [
     'README.md',
+    'README.ru.md',
+    'README.zh-CN.md',
     'CHANGELOG.md',
     'CONTRIBUTING.md',
     'packaging/**',
@@ -179,6 +181,10 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: desc }],
       ['meta', { property: 'og:url', content: canonical }],
       ['meta', { property: 'og:image', content: ogImage }],
+      ['meta', { property: 'og:image:width', content: '1280' }],
+      ['meta', { property: 'og:image:height', content: '640' }],
+      ['meta', { property: 'og:image:type', content: 'image/png' }],
+      ['meta', { property: 'og:image:alt', content: 'LugoTUI: Lua layout code beside Saturn drawn in a terminal' }],
       ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
       ['meta', { name: 'twitter:title', content: pageTitle }],
       ['meta', { name: 'twitter:description', content: desc }],

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { withBase } from 'vitepress'
-import { compact, preview, version } from '../../orbit.json'
+import { compact, preview, version, downloadMB } from '../../orbit.json'
 import relay from '../../../../examples/orbit/relay.lua?raw'
 
 const planet = relay.replaceAll('\r\n', '\n').split('view = ')[1].split(',\n}')[0].replaceAll('\n  ', '\n')
@@ -136,7 +136,7 @@ function run(view = code.value) {
   error.value = ''
   if (live.value) return request('reload', view)
   phase.value = 'loading'
-  notice.value = 'Downloading Go and Lua…'
+  notice.value = 'Loading the Go runtime…'
   try {
     worker = new Worker(withBase(`/vendor/orbit-worker.js?v=${version}`))
     worker.onerror = fail
@@ -145,6 +145,12 @@ function run(view = code.value) {
   } catch {
     fail()
   }
+}
+
+function restore() {
+  code.value = active.value
+  error.value = ''
+  focusLog('Working layout restored. Keep typing.')
 }
 
 function reset() {
@@ -172,15 +178,16 @@ function breakLayout() {
         <label for="view">relay.lua <span>Editable view</span></label>
         <div class="sheet">
           <textarea id="view" v-model="code" spellcheck="false" autocapitalize="off" autocomplete="off"
-            maxlength="512" aria-describedby="grammar" @keydown.ctrl.enter.prevent="run()"></textarea>
+            maxlength="512" @input="live && (error = '')" aria-describedby="grammar" @keydown.ctrl.enter.prevent="run()"></textarea>
           <div class="syntax" aria-hidden="true"><span v-for="(token, i) in code.split(/(&quot;[^&quot;]*&quot;|ui\.\w+)/g)"
             :key="i" :class="{ literal: token.startsWith('&quot;'), method: token.startsWith('ui.') }">{{ token }}</span></div>
         </div>
         <div class="controls">
           <button class="launch" :disabled="loading" @click="run()">{{ launchLabel }}</button>
-          <span v-if="!live">Go/WASM (3.4 MB)</span>
+          <span v-if="!live">Go/WASM ({{ downloadMB }} MB)</span>
           <template v-else>
-            <button @click="reset">Reset</button>
+            <button v-if="code !== active" @click="restore">Restore layout</button>
+            <button v-else @click="reset">Reset</button>
             <button @click="stop()">Stop</button>
           </template>
           <button v-if="loading" @click="stop()">Cancel</button>
@@ -203,12 +210,15 @@ function breakLayout() {
       </div>
       <div class="switches" role="group" aria-label="Try a Lua edit">
         <button v-for="(view, label) in { Planet: planet, Signal: signal, Split: both }" :key="label"
-          :disabled="loading" :aria-pressed="code === view" @click="run(view)">{{ label }}</button>
+          :disabled="loading" :aria-pressed="active === view" @click="run(view)">{{ label }}</button>
         <button :disabled="loading" @click="breakLayout">Break slot</button>
       </div>
       <div class="readout" role="status">
         <strong>{{ live ? `Go focus: ${frame.Focus}` : loading ? 'Starting' : 'Preview' }}</strong>
-        <span>{{ error ? (live ? 'Rejected. ' : '') + error : notice }}</span>
+        <span v-if="live && error">Layout unchanged. Your draft is intact.</span>
+        <span v-else-if="live && code !== active">Edited. Press Ctrl+Enter or select Reload Lua.</span>
+        <span v-else>{{ error || notice }}</span>
+        <details v-if="live && error"><summary>Error details</summary>{{ error }}</details>
       </div>
     </div>
     <div class="trail">

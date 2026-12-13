@@ -112,6 +112,15 @@ def main() -> None:
     pages = {}
     links = []
 
+    catalog = "go run github.com/VintlGvard/LugoTUI/cmd/lugotui@"
+    command = next(line for line in (ROOT / "site/quickstart.md").read_text().splitlines()
+                   if line.startswith(catalog) and " --app" not in line)
+    for name in ("README.md", "README.ru.md", "README.zh-CN.md"):
+        readme = (ROOT / name).read_text(encoding="utf-8")
+        if command not in readme.splitlines():
+            issues.append((name, "catalog command differs from Quickstart"))
+        links.extend((name, url) for url in re.findall(r"\]\((https://[^)]+)\)", readme) if url.startswith(BASE))
+
     html_files = sorted(DIST.rglob("*.html"))
     for hf in html_files:
         if hf.name in ("404.html", "coverage.html"):

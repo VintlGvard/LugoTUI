@@ -265,7 +265,17 @@
   border-radius: 4px;
 }
 
-.journal > a:hover {
+.journal figcaption {
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.journal button[aria-pressed=true] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+
+.journal a:hover img {
   outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }

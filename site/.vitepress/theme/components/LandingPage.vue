@@ -6,31 +6,35 @@ import overview from '../../../../examples/trace/testdata/overview.golden?raw'
 import details from '../../../../examples/trace/testdata/details.golden?raw'
 import rejected from '../../../../examples/trace/testdata/rejected.golden?raw'
 import host from '../../../../examples/trace/main.go?raw'
-import readme from '../../../../README.md?raw'
+import luaApp from '../../../../examples/quickstart/app.lua?raw'
+import goApp from '../../../../examples/quickstart/main.go?raw'
 import harbor from '../../../../docs/assets/gallery/harbor-log.png'
+import sourceView from '../../../../docs/assets/gallery/harbor-code.png'
+import palette from '../../../../docs/assets/gallery/harbor-palette.png'
 import recording from '../../../../docs/assets/demo.gif'
+
+const captures = [
+  { label: 'Diff', image: harbor, alt: 'A streamed report alongside a revision diff and a draft note' },
+  { label: 'Source', image: sourceView, alt: 'The same report alongside Lua source with line numbers' },
+  { label: 'Commands', image: palette, alt: 'The command palette over the Harbor Log workspace' },
+]
+const capture = ref(captures[0])
 
 const frames = [
   { action: 'Original', screen: overview, edit: 'local details = false', result: 'Pilot types a note. Try reloading the chart.' },
   { action: 'Reload Lua', screen: details, edit: 'local details = true', result: 'The chart changes. The Go input keeps focus.' },
-  { action: 'Break Lua', screen: rejected, edit: 'error("Bad layout")', result: 'Reload rejected. The breakdown and note survive.' },
+  { action: 'Rejected edit', screen: rejected, edit: 'error("Bad layout")', result: 'After a failed edit, the last valid breakdown and note remain.' },
 ]
 const frame = ref(frames[0])
 
-function example(language: string) {
-  const snippet = readme.split('```' + language + '\n')[1]?.split('```')[0]
-  if (!snippet) throw new Error(`Missing README ${language} example`)
-  return snippet.trimEnd()
-}
-
 const modes = [
   { name: 'Hybrid', file: 'examples/trace/main.go', source: host.trimEnd(), guide: '/docs/hybrid-slots.html', link: 'How slots work',
-    text: 'Go provides the input. Lua places it with ui.slot("note"). In a checkout, run the trace and change details to true in trace.lua.',
+    text: 'Go provides the input. Lua places it with ui.slot("note"). From the repository root on main, run the trace and change details to true in trace.lua.',
     command: 'go run ./examples/trace' },
-  { name: 'Lua', file: 'app.lua', source: example('lua'), guide: '/docs/lua-apps.html', link: 'Lua layouts and hot reload',
+  { name: 'Lua', file: 'app.lua', source: luaApp.trimEnd(), guide: '/docs/lua-apps.html', link: 'Lua layouts and hot reload',
     text: 'Save the file and run it with Go 1.24+. Edit the label while the input has focus. The CLI embeds Lua 5.1.',
     command: 'go run github.com/VintlGvard/LugoTUI/cmd/lugotui@v0.5.0 --app app.lua' },
-  { name: 'Go', file: 'main.go', source: example('go'), guide: '/pure-go.html', link: 'Pure Go guide',
+  { name: 'Go', file: 'main.go', source: goApp.trimEnd(), guide: '/pure-go.html', link: 'Pure Go guide',
     text: 'Save this counter in an empty directory. Press Enter to change the model and render the view again. No Lua or CGO required.',
     command: 'go mod init example.com/counter\ngo get github.com/VintlGvard/LugoTUI@v0.5.0\ngo run .' },
 ]
@@ -67,10 +71,32 @@ function panel(screen: string) {
 <template>
   <main class="lugo">
     <Orbit />
+    <section class="spread journal">
+      <figure>
+        <a :href="capture.image" :aria-label="'Enlarge: ' + capture.alt">
+          <img :src="capture.image" width="1200" height="720" loading="lazy" :alt="capture.alt">
+        </a>
+        <figcaption class="actions" role="group" aria-label="Harbor Log screenshots">
+          <button v-for="item in captures" :key="item.label" type="button"
+            :aria-pressed="capture.label === item.label" @click="capture = item">{{ item.label }}</button>
+        </figcaption>
+      </figure>
+      <div class="explain">
+        <h2>Harbor Log</h2>
+        <p>Stream a report beside a diff, switch to the Lua source, or search commands without leaving your draft.</p>
+        <p>Run <a :href="withBase('/examples/reference/README.html')">Harbor Log</a> from the repository root on main. Press F4 to start the replay.</p>
+        <pre>go run ./examples/reference -hybrid</pre>
+        <div class="actions">
+          <a :href="recording">Watch the recording</a>
+          <a :href="withBase('/docs/widget-gallery.html')">Widget gallery</a>
+        </div>
+        <p>For just the streaming composer, try the <a :href="withBase('/examples/ai_chat/README.html')">offline chat example</a>.</p>
+      </div>
+    </section>
     <section class="spread">
         <div class="explain">
-          <h2>Catch a bad reload</h2>
-          <p>Request Trace puts the same trick to work in a latency inspector. Replay three frames from a <a :href="withBase('/examples/README.html#request-trace')">Pilot test</a>. Watch the note as the chart changes.</p>
+          <h2>Test a failed reload</h2>
+          <p>See how a failed edit affects a latency inspector. Replay three frames from a <a :href="withBase('/examples/README.html#request-trace')">Pilot test</a>. Watch the note as the chart changes.</p>
           <pre>go test ./examples/trace</pre>
         </div>
         <figure class="trace">
@@ -107,22 +133,6 @@ function panel(screen: string) {
         </div>
         <pre>{{ mode.source }}</pre>
         <p role="status">{{ copyingCode ? message : '' }}</p>
-      </div>
-    </section>
-    <section class="spread journal">
-      <a :href="withBase('/examples/reference/README.html')">
-        <img :src="harbor" width="1200" height="720" loading="lazy"
-          alt="Open Harbor Log: streamed Markdown and a revision diff above the composer">
-      </a>
-      <div class="explain">
-        <h2>Inside Harbor Log</h2>
-        <p>Stream a journal entry beside a code diff, resize the split, then open a dialog over your draft. Run the same workspace in Go or mount it inside a Lua frame.</p>
-        <pre>go run ./examples/reference -hybrid</pre>
-        <div class="actions">
-          <a :href="recording">Watch the recording</a>
-          <a :href="withBase('/docs/widget-gallery.html')">Widget gallery</a>
-        </div>
-        <p>For just the streaming composer, try the <a :href="withBase('/examples/ai_chat/README.html')">offline chat example</a>.</p>
       </div>
     </section>
     <section class="spread tools">
