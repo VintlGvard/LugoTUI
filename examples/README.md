@@ -4,6 +4,7 @@ Run these from the repository root. Harbor Log, the reactive app, the offline AI
 
 | Example | Run | What it shows |
 | --- | --- | --- |
+| [Orbit](orbit/) | `go run ./examples/orbit` | Type a flight note, then change `"planet"` to `"signal"` in [relay.lua](orbit/relay.lua). Both views are Go canvases with synthetic data. Try `"missing"` to reject a reload. |
 | [Request trace](trace/) | `go run ./examples/trace` | Change a Lua chart around a focused Go input. Includes a [Pilot test](trace/main_test.go) for reload and rollback. |
 | [Harbor Log](reference/README.md) | `go run ./examples/reference` or `go run ./examples/reference -hybrid` | Pure Go and embedded multi-file Lua frames with the same Go workspace. Try streamed Markdown, diff/code, a composer, mouse resize, stacked dialogs and a local terminal handoff. |
 | [Offline AI Chat](ai_chat/README.md) | `go run ./examples/ai_chat` | Minimal offline chat UI with reactive `WithViewFunc`, simulated `MarkdownStream` chunking, `RichView`, fenced code highlighting, and a `SubmitOnEnter` multiline composer. |

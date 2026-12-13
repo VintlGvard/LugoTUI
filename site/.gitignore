@@ -3,3 +3,6 @@ node_modules/
 .vitepress/dist/
 public/coverage.html
 public/coverage.json
+public/vendor/orbit.bin
+public/vendor/orbit-worker.js
+.vitepress/orbit.json
