@@ -8,7 +8,7 @@ const repoRoot = path.resolve(here, '../..')
 const siteUrl = 'https://vintlgvard.github.io/LugoTUI'
 
 const pageDescriptions: Record<string, string> = {
-  'index.md': 'Build terminal UIs in Go and reload Lua layouts around native widgets. Replay a real Pilot test, then try the CLI, Go counter and embedded Lua examples.',
+  'index.md': 'Build terminal UIs in Go. Try Orbit in your browser: edit a Lua view, move a focused Go input and see what happens when a reload fails.',
   'quickstart.md': 'Get started with LugoTUI v0.5.0 using the standalone CLI, Pure Go View Builder DSL, or hot-reloadable Lua views.',
   'pure-go.md': 'Build declarative and reactive terminal UIs in Pure Go with LugoTUI View DSL, WithViewFunc, Memo, Canvas, and tuitest.Pilot.',
   'ai-agents.md': 'Connect AI coding agents to LugoTUI via local JSON Lines IPC (--socket), F12 DevTools, Linux bubblewrap sandbox, and Agent Skills.',

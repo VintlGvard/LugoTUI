@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { withBase } from 'vitepress'
+import Orbit from './Orbit.vue'
 import overview from '../../../../examples/trace/testdata/overview.golden?raw'
 import details from '../../../../examples/trace/testdata/details.golden?raw'
 import rejected from '../../../../examples/trace/testdata/rejected.golden?raw'
@@ -65,15 +66,12 @@ function panel(screen: string) {
 
 <template>
   <main class="lugo">
-    <section class="poster">
-      <div class="spread">
-        <div>
-          <h1>Terminal UIs<br>in Go and Lua</h1>
-          <p>Reload a Lua layout without losing focus in a Go widget.</p>
-          <div class="actions">
-            <a class="start" :href="withBase('/quickstart.html')">Quickstart</a>
-            <a href="https://github.com/VintlGvard/LugoTUI">GitHub</a>
-          </div>
+    <Orbit />
+    <section class="spread">
+        <div class="explain">
+          <h2>Catch a bad reload</h2>
+          <p>Request Trace puts the same trick to work in a latency inspector. Replay three frames from a <a :href="withBase('/examples/README.html#request-trace')">Pilot test</a>. Watch the note as the chart changes.</p>
+          <pre>go test ./examples/trace</pre>
         </div>
         <figure class="trace">
           <figcaption>Request trace <span>Pilot test replay</span></figcaption>
@@ -89,12 +87,11 @@ function panel(screen: string) {
           </div>
           <p role="status">{{ frame.result }}</p>
         </figure>
-      </div>
     </section>
     <section class="spread source">
       <div class="explain">
-        <h2>Run the trace</h2>
-        <p>Replay frames come from a <a :href="withBase('/examples/README.html#request-trace')">reload test</a> with sample data. Try it locally or start with <a :href="withBase('/pure-go.html')">pure Go</a> or <a :href="withBase('/docs/lua-apps.html')">standalone Lua</a>.</p>
+        <h2>{{ mode.name === 'Hybrid' ? 'Run the trace' : mode.name === 'Lua' ? 'Run a Lua view' : 'Run a Go counter' }}</h2>
+        <p>Run the trace or start with <a :href="withBase('/pure-go.html')">pure Go</a> or <a :href="withBase('/docs/lua-apps.html')">standalone Lua</a>.</p>
         <div class="actions" role="group" aria-label="Choose a runnable example">
           <button v-for="item in modes" :key="item.name" type="button" :aria-pressed="item.name === mode.name"
             @click="mode = item; message = ''">{{ item.name }}</button>

@@ -1,0 +1,343 @@
+.orbit {
+  width: min(var(--container), 100% - 2 * var(--gutter));
+  margin: auto;
+}
+
+.mast, .trail, .controls, .switches, .readout, .editor label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.mast {
+  padding-block: clamp(28px, 3.2vw, 48px);
+}
+
+.lugo .mast .start {
+  background: transparent;
+  color: var(--color-ink);
+  border: 1px solid currentColor;
+}
+
+.lugo .mast h1 {
+  font-size: clamp(4rem, 9.7vw, 8rem);
+  font-weight: 700;
+  letter-spacing: -.065em;
+  margin: -.08em 0 0 -.044em;
+}
+
+.mast p {
+  font-size: clamp(1.1rem, 2.05vw, 1.7rem);
+  line-height: 1.25;
+  letter-spacing: -.027em;
+}
+
+.deck {
+  --color-focus: var(--peach);
+  --inset: clamp(20px, 2.6vw, 38px);
+  display: grid;
+  grid-template-columns: minmax(0, .74fr) minmax(0, 1fr);
+  align-items: center;
+  background: var(--terminal);
+  color: var(--output);
+  padding: var(--inset) var(--inset) 0;
+  column-gap: var(--inset);
+  border-radius: 8px;
+}
+
+.editor label {
+  font-weight: 550;
+  font-size: 1.12rem;
+}
+
+.deck :is(label, .controls) span, .readout {
+  color: var(--wire);
+  font-size: .9375rem;
+  font-weight: 400;
+}
+
+.sheet {
+  position: relative;
+  margin-block: 20px;
+}
+
+.sheet textarea, .syntax {
+  display: block;
+  width: 100%;
+  height: 10em;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--edge);
+  white-space: pre;
+  overflow: auto;
+  font: clamp(.88rem, 1.36vw, 1.18rem)/1.75 var(--font-mono);
+  caret-color: var(--peach);
+  resize: none;
+}
+
+.syntax {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--terminal);
+}
+
+.sheet textarea:focus + .syntax {
+  display: none;
+}
+
+.method, .readout strong {
+  color: var(--iris);
+}
+
+.literal {
+  color: var(--peach);
+}
+
+.controls, .switches, .readout {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.deck button {
+  white-space: nowrap;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-weight: 550;
+}
+
+.deck .launch {
+  background: var(--peach);
+  color: var(--terminal);
+  padding: 12px 24px;
+  border-radius: 5px;
+}
+
+.deck button:hover {
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+
+.viewport {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.display {
+  --columns: 88;
+  position: relative;
+  width: 100%;
+  font: calc(164cqw / var(--columns))/1 var(--font-mono);
+}
+
+.compact {
+  display: none;
+}
+
+.line {
+  height: 1em;
+  white-space: pre;
+  overflow: clip;
+}
+
+.display input {
+  position: absolute;
+  top: calc((var(--y) + .5) / var(--rows) * 100%);
+  transform: translateY(-50%);
+  inset-inline: 1ch;
+  width: calc(98.4% - 2ch);
+  height: 1.12em;
+  background: var(--terminal);
+  color: var(--output);
+  caret-color: var(--peach);
+  cursor: text;
+}
+
+.display input:focus {
+  outline: 1px solid var(--peach);
+  outline-offset: 0;
+}
+
+@media (pointer: coarse) {
+  .display input {
+    height: 1.625em;
+    border-block: 4px solid transparent;
+    background-clip: padding-box;
+    font-size: max(16px, 1em);
+  }
+
+  .display input:focus {
+    outline-offset: -4px;
+  }
+}
+
+.switches, .readout {
+  margin-top: var(--inset);
+  border-top: 1px solid var(--edge);
+  padding-block: 12px;
+  min-height: 74px;
+  align-self: stretch;
+}
+
+.switches {
+  gap: 8px;
+  margin-right: calc(-1 * var(--inset));
+}
+
+.switches [aria-pressed=true] {
+  color: var(--peach);
+  box-shadow: inset 0 -2px;
+}
+
+.readout {
+  line-height: 1.3;
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
+}
+
+.readout strong {
+  font-weight: 550;
+}
+
+.trail {
+  padding-block: 20px 36px;
+  border-bottom: 1px solid var(--color-rule);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.trail summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+
+.trail details {
+  flex: 1 1 38%;
+}
+
+.trail p {
+  max-width: 58ch;
+  margin-top: 12px;
+}
+
+@media (max-width: 1099px) {
+  .display {
+    --columns: 40;
+  }
+
+  .wide {
+    display: none;
+  }
+
+  .compact {
+    display: block;
+  }
+
+  .deck {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
+  }
+
+  .controls, .switches {
+    gap: 8px;
+  }
+
+  .readout {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 900px) {
+  .mast {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .mast p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 1.32rem;
+  }
+
+  .mast br {
+    display: none;
+  }
+
+  .deck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .viewport {
+    grid-row: 1;
+    max-width: 440px;
+    margin: 0 auto 20px;
+  }
+
+  .sheet {
+    margin-block: 12px;
+  }
+
+  .sheet textarea, .syntax {
+    height: 8em;
+    font-size: clamp(.8rem, 3.5vw, 1rem);
+    line-height: 1.55;
+  }
+
+  .controls {
+    gap: 12px;
+  }
+
+  .switches {
+    margin-right: 0;
+    justify-content: space-between;
+    padding-block: 4px;
+    min-height: 54px;
+  }
+
+  .readout {
+    margin: 0;
+    min-height: 88px;
+  }
+}
+
+@media (max-width: 540px) {
+  .sheet textarea, .syntax {
+    padding-left: 8px;
+  }
+
+  .mast {
+    gap: 16px 8px;
+    padding-block: 20px;
+  }
+
+  .lugo .mast h1 {
+    font-size: 14vw;
+  }
+
+  .mast .start, .deck .launch {
+    padding: 12px;
+    font-size: .9375rem;
+  }
+
+  .mast p {
+    font-size: 1.16rem;
+  }
+
+  .mast br {
+    display: initial;
+  }
+
+  .deck {
+    --inset: 14px;
+  }
+
+  .switches button, .controls button:not(.launch) {
+    padding-inline: 4px;
+    font-size: .9375rem;
+  }
+
+  .trail details {
+    flex-basis: 100%;
+  }
+}

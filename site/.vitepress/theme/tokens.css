@@ -8,20 +8,20 @@
 :root {
   --font-body: "Spline Sans", system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --color-paper: #faf9f4;
-  --color-soft: #efeee7;
-  --color-ink: #1b1c19;
-  --color-muted: #55564f;
-  --color-rule: #cfcec4;
-  --color-accent: #904300;
-  --color-accent-soft: #ffdf97;
-  --color-focus: #904300;
-  --amber: #ffbf40;
-  --poster: var(--amber);
-  --terminal: #171916;
-  --wire: #a1a79a;
-  --output: #faf9ee;
-  --edge: #74776d;
+  --color-paper: #f0efff;
+  --color-soft: #e5e3fa;
+  --color-ink: #19162f;
+  --color-muted: #56516a;
+  --color-rule: #c4bfd9;
+  --color-accent: #5535b6;
+  --color-accent-soft: #d7ceff;
+  --color-focus: var(--color-accent);
+  --peach: #ffab77;
+  --iris: #bdadff;
+  --terminal: #131128;
+  --wire: #b6b1ce;
+  --output: #fffaf0;
+  --edge: #79738d;
   --container: 1192px;
   --gutter: clamp(16px, 5vw, 72px);
   --gap: clamp(32px, 5vw, 80px);
@@ -43,13 +43,11 @@
 }
 
 :root.dark {
-  --color-paper: #1c1e1b;
-  --color-soft: #272a25;
-  --color-ink: #faf9ee;
-  --color-muted: #c3c4b8;
-  --color-rule: #494b44;
-  --color-accent: var(--amber);
-  --color-accent-soft: #654214;
-  --color-focus: var(--amber);
-  --poster: #30291d;
+  --color-paper: #201d38;
+  --color-soft: #2c2846;
+  --color-ink: #f3efff;
+  --color-muted: #c6c1dc;
+  --color-rule: #554f70;
+  --color-accent: var(--iris);
+  --color-accent-soft: #45366c;
 }

@@ -1,12 +1,13 @@
-/* Hallmark · shape: test replay · genre: modern-minimal · theme: custom · redesign: full · job: try · idea: "Change a chart while a Go note holds focus in a recorded Pilot test." · vibe: "amber print on a graphite console"
- * paper: #faf9f4 · accent: #ffbf40 · display: Spline Sans · body: Spline Sans · hero: headline opposite replay · nav: VitePress wordmark and docs · footer: license · imagery: real Pilot frames and Harbor Log · signature: Break Lua with a draft in focus
- * axes: light/grotesk-sans/chromatic-amber · posture: Stage · hero-review: fix · 2 findings · 2 resolved · finish-review: subagent · 2 resolved, CLI install stays in tools after Quickstart · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, keep the 40-cell capture at terminal scale even on narrow screens. */
+/* Hallmark · shape: flight console · genre: modern-minimal · theme: custom · redesign: full · job: try · idea: "Type through the moment a Lua layout moves a live Go input." · vibe: "peach phosphor over deep orbital ink"
+ * paper: #f0efff · accent: #ffab77 · display: Spline Sans · body: Spline Sans · hero: wordmark over a working terminal · nav: VitePress wordmark and docs · footer: license · imagery: Go Canvas, Pilot frames and Harbor Log · signature: F2 replaces Saturn with the bytes of a live draft
+ * axes: light/grotesk-sans/chromatic-peach · posture: Stage · hero-review: fix · 3 resolved · finish-review: subagent · 3 resolved · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, keep the flight log readable on narrow screens. */
 /* Hallmark · dropped installLibCmd, installCliCmd, installSkillCmd, activeSnippet(), selectMode(, handleTabKeydown( · Shared copy actions and native pressed buttons replace the bespoke tab handlers. */
 /* Hallmark · waive 72 · .listing pre scrolls inside 16–28px padding · wrapping would split the examples/trace/main.go input string and the LugoTUI import */
 
 @import "./tokens.css";
 @import "./base.css";
+@import "./orbit.css";
 
 .VPNavBarTitle .title {
   font-size: 1.4rem;
@@ -55,22 +56,6 @@
   padding-block: clamp(48px, 6vw, 88px);
 }
 
-.poster {
-  background: var(--poster);
-  --color-focus: var(--color-ink);
-}
-
-.poster h1 {
-  font-size: clamp(3rem, 6.35vw, 5.4rem);
-}
-
-.poster h1 + p {
-  margin-block: 24px 32px;
-  font-size: clamp(1.2rem, 1.8vw, 1.55rem);
-  line-height: 1.35;
-  max-width: 30ch;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -97,7 +82,7 @@
 }
 
 .dark .start {
-  background: var(--amber);
+  background: var(--peach);
 }
 
 .start:hover {
@@ -143,7 +128,7 @@
 }
 
 .screen .signal, .screen .draft, .trace code {
-  color: var(--amber);
+  color: var(--peach);
 }
 
 .draft {
@@ -186,9 +171,9 @@
 }
 
 .actions button[aria-pressed=true] {
-  background: var(--amber);
+  background: var(--peach);
   color: var(--terminal);
-  border-color: var(--amber);
+  border-color: var(--peach);
 }
 
 .trace p {
@@ -319,11 +304,4 @@
     grid-row: 1;
   }
 
-  .poster h1 {
-    font-size: clamp(2.55rem, 12vw, 4.5rem);
-  }
-
-  .poster h1 + p {
-    margin-block: 16px 20px;
-  }
 }
