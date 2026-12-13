@@ -23,8 +23,8 @@ try {
   rmSync(target, { force: true })
 }
 const version = createHash('sha256').update(bytes).update(worker).digest('hex').slice(0, 12)
-const preview = JSON.parse(execFileSync('go', ['run', './orbit'], { encoding: 'utf8' }))
+const frames = JSON.parse(execFileSync('go', ['run', './orbit'], { encoding: 'utf8' }))
 mkdirSync('public/vendor', { recursive: true })
 publish('public/vendor/orbit.bin', gzipSync(bytes, { level: 9 }))
 publish('public/vendor/orbit-worker.js', worker)
-publish('.vitepress/orbit.json', JSON.stringify({ preview, version }))
+publish('.vitepress/orbit.json', JSON.stringify({ ...frames, version }))

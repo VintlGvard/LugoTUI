@@ -22,7 +22,11 @@ func capture() {
 		log.Fatal(err)
 	}
 	defer s.close()
-	if err := json.NewEncoder(os.Stdout).Encode(s.frame()); err != nil {
+	preview := s.frame()
+	if err := s.resize(40); err != nil {
+		log.Fatal(err)
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(map[string]frame{"preview": preview, "compact": s.frame()}); err != nil {
 		log.Fatal(err)
 	}
 }

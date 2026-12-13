@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/gdamore/tcell/v2"
@@ -22,7 +23,7 @@ var (
 	peach = ink(0xffab77)
 	coral = ink(0xff7357)
 	iris  = ink(0xb7a5ff)
-	dusk  = ink(0x7964d9)
+	dusk  = ink(0x907aea)
 )
 
 func Planet(c Surface) {
@@ -87,20 +88,32 @@ func pixel(x, y, noise float64) (rune, tcell.Style) {
 	}
 }
 
-func Signal(c Surface) {
+func Signal(c Surface, draft string) {
 	w, h := c.Width(), c.Height()
-	for x := range w {
-		f := float64(x)/float64(w) - .5
-		power := .08 + .7*math.Exp(-280*f*f) + .32*math.Exp(-500*math.Pow(math.Abs(f)-.21, 2))
-		n := int((power + .07*math.Sin(f*157)) * float64(h-2))
-		for i := range n {
-			style := iris
-			if i > h/4 {
-				style = peach
-			}
-			c.SetCell(x, h-3-i, '▓', style)
-		}
+	if h < 1 || w < 3 {
+		return
 	}
-	c.Print(0, h-2, "8400 MHz", cream)
-	c.Print(w-8, h-2, "8410 MHz", cream)
+	if draft == "" {
+		c.Print(0, h/2, "Type a note to see its UTF-8 bytes", iris)
+		return
+	}
+	data := draft[max(0, len(draft)-w/3):]
+	x := (w - len(data)*3) / 2
+	for i := 0; i < len(data); i++ {
+		value := data[i]
+		style := iris
+		if value >= 128 {
+			style = peach
+		}
+		for row := range h - 1 {
+			mask := byte(1 << (row * 8 / (h - 1)))
+			if value&mask == 0 {
+				c.Print(x, h-2-row, "░░", dusk)
+			} else {
+				c.Print(x, h-2-row, "██", style)
+			}
+		}
+		c.Print(x, h-1, fmt.Sprintf("%02X", value), cream)
+		x += 3
+	}
 }

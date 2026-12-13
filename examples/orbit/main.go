@@ -12,8 +12,8 @@ func main() {
 		lugo.WithSlot("planet", func(*lugo.Runtime) *lugo.Node {
 			return lugo.Custom(func(c lugo.Canvas) { scene.Planet(c) }).Grow(1)
 		}),
-		lugo.WithSlot("signal", func(*lugo.Runtime) *lugo.Node {
-			return lugo.Custom(func(c lugo.Canvas) { scene.Signal(c) }).Grow(1)
+		lugo.WithSlot("signal", func(rt *lugo.Runtime) *lugo.Node {
+			return lugo.Custom(func(c lugo.Canvas) { scene.Signal(c, rt.String("draft")) }).Grow(1)
 		}),
 		lugo.WithSlot("log", func(*lugo.Runtime) *lugo.Node {
 			input := lugo.Input("draft", "Type a flight note").SetID("draft").AutoFocus()

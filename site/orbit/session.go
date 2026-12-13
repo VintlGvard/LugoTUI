@@ -20,7 +20,7 @@ const (
 )
 
 var column = regexp.MustCompile(`^\s*ui\.column\s*\{\s*` + child + `(?:\s*,\s*` + child + `){1,4}\s*,?\s*\}\s*$`)
-var logSlot = regexp.MustCompile(`ui\.slot\s*\(\s*"log"\s*\)`)
+var logSlot = regexp.MustCompile(`ui\.slot\s*\(\s*"log"`)
 
 func allowed(view string) bool {
 	return len(view) <= 512 && column.MatchString(view) && len(logSlot.FindAllStringIndex(view, 2)) == 1
@@ -36,8 +36,8 @@ func start(source string) (*session, error) {
 		"planet": func(*runtime.Runtime) *widgets.Node {
 			return widgets.Custom(func(c terminal.Canvas) { scene.Planet(c) }).Grow(1)
 		},
-		"signal": func(*runtime.Runtime) *widgets.Node {
-			return widgets.Custom(func(c terminal.Canvas) { scene.Signal(c) }).Grow(1)
+		"signal": func(rt *runtime.Runtime) *widgets.Node {
+			return widgets.Custom(func(c terminal.Canvas) { scene.Signal(c, rt.String("draft")) }).Grow(1)
 		},
 		"log": func(*runtime.Runtime) *widgets.Node {
 			input := widgets.Input("draft", "Type a flight note").SetID("draft").AutoFocus()
